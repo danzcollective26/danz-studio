@@ -7,6 +7,7 @@ import { Inicio } from './screens/Inicio'
 import { Yo } from './screens/Yo'
 import { Proximamente } from './screens/Proximamente'
 import { Notas } from './screens/Notas'
+import { Mesa } from './screens/Mesa'
 
 const TABS = [
   { id: 'inicio', label: 'Inicio', icon: '◎' },
@@ -93,7 +94,7 @@ export function App() {
       <main className="content">
         {tab === 'inicio' && <Inicio member={member} />}
         {tab === 'notas' && <Notas member={member} startNew={startNew} />}
-        {tab === 'mesa' && <Proximamente title="Mesa" text="La pizarra con las ideas de todo el colectivo, ordenadas por el agente de mesa." />}
+        {tab === 'mesa' && <Mesa member={member} />}
         {tab === 'material' && <Proximamente title="Material" text="Ropa, piezas 3D, filamento y préstamos, con avisos para devolver." />}
         {tab === 'yo' && <Yo member={member} />}
       </main>

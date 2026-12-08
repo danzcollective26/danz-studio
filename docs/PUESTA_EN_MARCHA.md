@@ -46,3 +46,13 @@ código por privado.
 - `npm run build`: compilación.
 - `supabase/tests/permissions.sql`: permisos con datos sintéticos (lo ejecuta la
   CI en un PostgreSQL limpio).
+
+## 4. Conectar la IA (agente de mesa)
+1. Crea una clave en [platform.claude.com](https://platform.claude.com) → API Keys
+   y compra el mínimo de créditos (5 USD). En **Limits** pon un límite de gasto
+   mensual (por ejemplo 20 USD): es un tope real, no solo un aviso.
+2. En Supabase → **Edge Functions → Secrets**, añade `ANTHROPIC_API_KEY` con esa
+   clave. Nunca la pegues en el chat, en Git ni en la app.
+3. Opcional: `MESA_MODEL` para cambiar de modelo (por defecto `claude-haiku-5-5`,
+   el más barato).
+4. En la app, pestaña Mesa → «Revisar notas ahora» (solo administradores).
