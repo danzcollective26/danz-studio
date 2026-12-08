@@ -14,8 +14,10 @@ GitHub es la fuente compartida de verdad, no las conversaciones privadas.
 - Una tarea por issue y rama (`feat/`, `fix/`, `docs/`, `mesa/`). Indicar módulos
   afectados y responsable. No trabajar sobre `main` salvo la carpeta `mesa/`
   (ver abajo).
-- Sin force-push, sin borrar ramas ajenas, Claude puede fusionar sus propios PR cuando la CI está en verde; seguridad, gastos y borrado de datos necesitan aprobación del propietario.
-  otra persona. Los agentes no aprueban sus propios cambios.
+- Sin force-push y sin borrar ramas ajenas.
+- Claude puede fusionar sus propios PR cuando la CI está en verde; seguridad,
+  gastos y borrado de datos necesitan aprobación del propietario. Los demás
+  agentes no aprueban sus propios cambios.
 - Si hay solapamiento de archivos, contratos, migraciones o datos, coordinar en
   el issue y detener solo la parte conflictiva. No resolver conflictos
   descartando cambios ajenos.

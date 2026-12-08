@@ -199,5 +199,24 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
 select pg_temp.check((select count(*) from storage.objects) = 0, 'el VIP no ve adjuntos');
 reset role;
 
+-- Código del atajo: se crea para uno mismo, se guarda solo el hash, nadie lee la tabla.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check(left(public.studio_new_capture_token(), 5) = 'danz_', 'un miembro crea su código');
+select pg_temp.check(public.studio_has_capture_token(), 'consta que tiene código');
+do $$ begin
+  perform count(*) from public.studio_capture_tokens;
+  raise exception 'FALLO: un miembro leyó la tabla de códigos';
+exception when insufficient_privilege then null; end $$;
+reset role;
+select pg_temp.check((select count(*) from public.studio_capture_tokens where token_hash like 'danz_%') = 0, 'solo se guarda el hash');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+do $$ begin
+  perform public.studio_new_capture_token();
+  raise exception 'FALLO: un VIP creó un código';
+exception when others then
+  if sqlerrm like 'FALLO%' then raise; end if;
+end $$;
+reset role;
+
 rollback;
 \echo 'Permisos OK'

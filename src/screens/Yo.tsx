@@ -2,6 +2,7 @@ import { useEffect, useState, type FormEvent } from 'react'
 import { LENGTHS, TONES, greetingFor, type AgentSettings } from '../domain/rules'
 import { supabase, type Member } from '../supabase'
 import { useAgentSettings } from '../useAgentSettings'
+import { AtajoIphone } from './AtajoIphone'
 
 const HUMOR = ['Serio', 'Un toque', 'Con gracia', 'Sin filtro']
 
@@ -95,6 +96,8 @@ export function Yo({ member }: { member: Member }) {
         <button className="button" disabled={!ready}>Guardar</button>
         {status && <p role="status" className="muted">{status}</p>}
       </form>
+
+      {member.role !== 'vip' && <AtajoIphone />}
 
       <button className="button ghost" onClick={() => void supabase?.auth.signOut()}>Cerrar sesión</button>
     </section>
