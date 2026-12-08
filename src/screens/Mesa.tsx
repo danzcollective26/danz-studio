@@ -1,8 +1,11 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase, type Member } from '../supabase'
+import { IconoBombilla, IconoCheck, IconoDebate, IconoPausa } from '../brand/Iconos'
 
 type Column = 'nuevas' | 'debate' | 'aceptadas' | 'aparcadas'
 type Item = { id: string; title: string; summary: string; area: string | null; board_column: Column; note_count: number; updated_at: string }
+
+const ICONS = { nuevas: IconoBombilla, debate: IconoDebate, aceptadas: IconoCheck, aparcadas: IconoPausa }
 
 const COLUMNS: { id: Column; label: string; help: string }[] = [
   { id: 'nuevas', label: 'Nuevas', help: 'Lo último que ha salido de las notas.' },
@@ -95,12 +98,15 @@ export function Mesa({ member }: { member: Member }) {
       )}
       {status && <p role="status" className="muted">{status}</p>}
 
-      <div className="chips" role="tablist" aria-label="Columnas de la pizarra">
+      <div className="baldosas cuatro" role="tablist" aria-label="Columnas de la pizarra">
         {COLUMNS.map((c) => {
           const n = items.filter((item) => item.board_column === c.id).length
+          const Icon = ICONS[c.id]
           return (
-            <button key={c.id} role="tab" aria-selected={column === c.id} className={column === c.id ? 'chip on' : 'chip'} onClick={() => setColumn(c.id)}>
-              {c.label} ({n})
+            <button key={c.id} role="tab" aria-selected={column === c.id} className={`baldosa col-${c.id}${column === c.id ? ' elegida' : ''}`} onClick={() => setColumn(c.id)}>
+              <Icon className="baldosa-icono" />
+              <span className="baldosa-nombre">{c.label}</span>
+              <span className="baldosa-detalle">{n}</span>
             </button>
           )
         })}
@@ -112,7 +118,7 @@ export function Mesa({ member }: { member: Member }) {
       )}
       <ul className="notes">
         {shown.map((item) => (
-          <li key={item.id} className="card note">
+          <li key={item.id} className={`card note idea col-${item.board_column}`}>
             <p className="note-meta">
               {item.area && <span>{item.area}</span>}
               <span>{item.note_count} {item.note_count === 1 ? 'nota' : 'notas'}</span>

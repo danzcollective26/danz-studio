@@ -20,7 +20,7 @@ type Note = {
 const VISIBILITIES: Visibility[] = ['publica', 'privada', 'solo_yo']
 
 /** Bloc de notas: escribir o dictar, elegir quién lo ve y repasar lo del colectivo. */
-export function Notas({ member, startNew }: { member: Member; startNew: boolean }) {
+export function Notas({ member, startNew, startDictation = false }: { member: Member; startNew: boolean; startDictation?: boolean }) {
   const [body, setBody] = useState('')
   const [visibility, setVisibility] = useState<Visibility>('publica')
   const [area, setArea] = useState('')
@@ -49,7 +49,9 @@ export function Notas({ member, startNew }: { member: Member; startNew: boolean 
 
   useEffect(() => {
     if (startNew) field.current?.focus()
-  }, [startNew])
+    if (startDictation && dictation.supported) dictation.toggle()
+    // Solo al entrar desde una baldosa de Inicio.
+  }, [startNew, startDictation])
 
   // Lo que llega con «Compartir → DANZ Studio» desde WhatsApp u otra app.
   useEffect(() => {

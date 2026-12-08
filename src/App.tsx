@@ -10,15 +10,17 @@ import { Notas } from './screens/Notas'
 import { Mesa } from './screens/Mesa'
 import { Carta } from './screens/Carta'
 import { useWelcome } from './useWelcome'
+import { IconoCara, IconoCaja, IconoFlecha, IconoNota, IconoPizarra, IconoBandera } from './brand/Iconos'
 
 const TABS = [
-  { id: 'inicio', label: 'Inicio', icon: '◎' },
-  { id: 'notas', label: 'Notas', icon: '✎' },
-  { id: 'mesa', label: 'Mesa', icon: '▦' },
-  { id: 'material', label: 'Material', icon: '◫' },
-  { id: 'yo', label: 'Yo', icon: '☺' },
+  { id: 'inicio', label: 'Inicio', Icon: IconoBandera },
+  { id: 'notas', label: 'Notas', Icon: IconoNota },
+  { id: 'mesa', label: 'Mesa', Icon: IconoPizarra },
+  { id: 'material', label: 'Material', Icon: IconoCaja },
+  { id: 'yo', label: 'Yo', Icon: IconoCara },
 ] as const
-type Tab = (typeof TABS)[number]['id']
+export type Tab = (typeof TABS)[number]['id']
+export type NotaModo = 'nueva' | 'dictar' | null
 
 const startNew = new URLSearchParams(window.location.search).get('nueva') === '1'
 
@@ -34,6 +36,7 @@ export function App() {
   const [loadError, setLoadError] = useState(false)
   const [tab, setTab] = useState<Tab>(initialTab)
   const [letterOpen, setLetterOpen] = useState(false)
+  const [notaModo, setNotaModo] = useState<NotaModo>(startNew ? 'nueva' : null)
   const welcome = useWelcome(member && member !== 'cargando' ? member.id : null)
 
   const refreshMember = useCallback(async () => {
@@ -106,11 +109,17 @@ export function App() {
     )
   }
 
+  const go = (next: Tab, modo: NotaModo = null) => {
+    setNotaModo(modo)
+    setTab(next)
+    window.scrollTo(0, 0)
+  }
+
   return (
     <div className="app">
       <main className="content">
-        {tab === 'inicio' && <Inicio member={member} welcome={welcome} onOpenLetter={() => setLetterOpen(true)} />}
-        {tab === 'notas' && <Notas member={member} startNew={startNew} />}
+        {tab === 'inicio' && <Inicio member={member} welcome={welcome} onGo={go} onOpenLetter={() => setLetterOpen(true)} />}
+        {tab === 'notas' && <Notas key={notaModo ?? 'lista'} member={member} startNew={notaModo !== null} startDictation={notaModo === 'dictar'} />}
         {tab === 'mesa' && <Mesa member={member} />}
         {tab === 'material' && <Proximamente title="Material" text="Ropa, piezas 3D, filamento y préstamos, con avisos para devolver." />}
         {tab === 'yo' && <Yo member={member} />}
@@ -121,14 +130,14 @@ export function App() {
             key={item.id}
             className={item.id === tab ? 'tab active' : 'tab'}
             aria-current={item.id === tab ? 'page' : undefined}
-            onClick={() => setTab(item.id)}
+            onClick={() => go(item.id)}
           >
-            <span aria-hidden="true">{item.icon}</span>
+            <item.Icon className="tab-icono" />
             {item.label}
           </button>
         ))}
         <a className="tab" aria-label="Abrir DANZ Collective App" href={DANZ_APP_URL} target="_blank" rel="noopener noreferrer">
-          <span aria-hidden="true">↗</span>
+          <IconoFlecha className="tab-icono" />
           DANZ
         </a>
       </nav>
