@@ -204,6 +204,7 @@ textarea:focus-visible, select:focus-visible, input:focus-visible, button:focus-
 .carta-papel::after { inset: 16px; border: 0.5px solid color-mix(in srgb, var(--laton) 28%, transparent); }
 .membrete { gap: 12px; }
 .membrete svg { width: 52px; height: 52px; color: #ebe3d1; filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .9)) drop-shadow(0 -1px 0 rgba(70, 55, 30, .28)) drop-shadow(0 0 .5px rgba(70, 55, 30, .25)); }
+.membrete-logo { width: min(190px, 52%); height: auto; filter: brightness(0) opacity(.82); }
 .membrete span { font-family: 'EB Garamond', Georgia, serif; font-weight: 500; font-size: .74rem; letter-spacing: .5em; padding-left: .5em; color: var(--tinta); }
 .carta-fecha { font-feature-settings: 'onum' 1, 'liga' 1; letter-spacing: .02em; margin: 8px 0 0; }
 .carta-fecha::after { display: none; }

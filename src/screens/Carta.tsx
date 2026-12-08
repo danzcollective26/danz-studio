@@ -74,7 +74,7 @@ export function Carta({ letter, name, onClose }: { letter: Letter; name: string;
       <article className="carta-papel">
         <header className="membrete">
           <DanzFlower />
-          <span>DANZ Collective</span>
+          <img className="membrete-logo" src="/brand/danz-collective-wordmark.png" alt="DANZ Collective" />
         </header>
         <p className="carta-fecha mano"><Mano text={today()} /></p>
         <Ornamento />
