@@ -130,5 +130,25 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
 select pg_temp.check((select count(*) from public.studio_agent_settings) = 0, 'no ve la personalización ajena');
 reset role;
 
+-- Pizarra: miembros leen y mueven; VIP no; nadie crea tarjetas desde el navegador.
+insert into public.studio_board_items(id, title) values ('20000000-0000-0000-0000-000000000001', 'Tarjeta de prueba');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check((select count(*) from public.studio_board_items) = 1, 'un miembro ve la pizarra');
+update public.studio_board_items set board_column = 'debate';
+do $$ begin
+  insert into public.studio_board_items(title) values ('creada desde el navegador');
+  raise exception 'FALLO: un miembro creó una tarjeta';
+exception when insufficient_privilege then null; end $$;
+do $$ begin
+  update public.studio_board_items set title = 'cambiado';
+  raise exception 'FALLO: un miembro cambió el título';
+exception when insufficient_privilege then null; end $$;
+select pg_temp.check((select count(*) from public.studio_agent_runs) = 0, 'un miembro no ve el registro de costes');
+reset role;
+select pg_temp.check((select board_column from public.studio_board_items) = 'debate', 'un miembro mueve tarjetas');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check((select count(*) from public.studio_board_items) = 0, 'el VIP no ve la pizarra');
+reset role;
+
 rollback;
 \echo 'Permisos OK'

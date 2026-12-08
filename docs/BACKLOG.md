@@ -20,8 +20,10 @@
 - [ ] Generar package-lock.json y pasar la CI a npm ci.
 
 ## P1 — Mesa (primer módulo con código)
-- [ ] PWA mínima con cuentas por persona y apartado «Mesa»: ideas, peticiones,
-      notas (públicas o privadas) y pizarra.
+- [x] PWA con cuentas por persona, Notas (públicas, privadas, solo para mí) y pizarra en Mesa.
+- [x] Agente de mesa v1 (`mesa-review`). Falta la clave de Claude para activarlo.
+- [ ] Revisión automática diaria (pg_cron) en lugar de botón.
+- [ ] Agente personal por miembro con memoria y límite diario generoso.
 - [ ] Base de datos con permisos por persona (notas privadas visibles solo para su autor); tests de permisos.
 - [ ] Revisión privada antes de publicar: aviso solo al autor con propuesta de redacción.
 - [ ] Bot de Telegram para captura rápida (D013).

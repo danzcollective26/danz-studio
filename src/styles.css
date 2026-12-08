@@ -86,3 +86,6 @@ textarea:focus-visible, select:focus-visible, input:focus-visible, button:focus-
 .note-meta { display: flex; flex-wrap: wrap; gap: 6px; color: var(--muted); font-size: 0.8rem; margin-bottom: 6px; }
 .note-body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
 .link { background: none; border: 0; color: var(--muted); text-decoration: underline; padding: 8px 0 0; cursor: pointer; font-size: 0.85rem; }
+.card-title { font-size: 1.05rem; text-transform: none; letter-spacing: 0; margin: 0 0 6px; }
+.move { flex-direction: row; align-items: center; gap: 8px; margin-top: 10px; font-size: 0.85rem; color: var(--muted); }
+.move select { width: auto; padding: 8px 10px; font-size: 0.9rem; }
