@@ -14,7 +14,17 @@ proponga mejoras y ayude con los desacuerdos.
 ## Cómo participar
 - Desde tu Codex, Claude o cualquier herramienta conectada a este repositorio:
   pídele que añada tu idea o nota aquí, o que responda a una petición.
-- Desde el móvil: pendiente de elegir canal (WhatsApp, Telegram o Slack).
+- Desde el móvil (propuesta D008): un apartado «Mesa» dentro de la app de Studio,
+  instalable en el móvil como una app más. WhatsApp no sirve como asistente por
+  las normas de Meta; Telegram puede añadirse como atajo rápido.
+
+## Notas privadas y revisión antes de publicar
+- Una nota marcada como **privada** solo la ve su autor (y el asesor, para
+  aconsejarle). Por eso las notas privadas no van en este repositorio, sino en la
+  base de datos de la app, con permisos por persona.
+- Si el asesor ve que algo que vas a publicar puede molestar a alguien o conviene
+  matizarlo, **te lo dice solo a ti** antes de que lo vean los demás, con una
+  propuesta. Tú decides si lo cambias, lo publicas igual o lo retiras.
 - Nombra los archivos `AAAA-MM-DD-titulo-corto.md`.
 
 ## Lo que NO va aquí

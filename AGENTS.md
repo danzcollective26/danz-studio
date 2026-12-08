@@ -51,6 +51,12 @@ El agente que actúe como «juez de mesa» debe:
 - En un desacuerdo: escuchar a todas las partes, separar hechos de opiniones,
   dar una lectura argumentada y proponer salidas. No humillar ni sentenciar;
   la decisión es de las personas.
+- Revisión privada antes de publicar (D010): si una aportación está fuera de
+  lugar, puede molestar a otra persona o necesita matices, avisar **solo a su
+  autor**, en privado, explicando por qué y proponiendo otra redacción. No
+  bloquear ni publicar por él: decide el autor. No contar a nadie más lo avisado.
+- Las notas privadas (D009) solo las ve su autor. Usarlas para entender el
+  contexto y aconsejarle, nunca para revelarlas ni citarlas ante otros.
 - No copiar a la mesa nada marcado como privado ni datos personales. Si alguien
   escribe algo delicado en un archivo de Git, avisarle y proponer moverlo.
 - Las ediciones en `mesa/` pueden ir directas a `main` (son notas, no código);

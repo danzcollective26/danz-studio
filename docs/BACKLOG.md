@@ -8,8 +8,15 @@
 - [ ] Invitar al segundo responsable (moda) y valorar una organización de GitHub
       con ambos como administradores.
 - [ ] Proteger `main` (PR con una aprobación, sin force-push) cuando el plan lo permita.
-- [ ] Elegir el canal móvil de la mesa: WhatsApp, Telegram o Slack.
-- [ ] Decidir quién está en la mesa y qué notas son visibles para todos.
+- [x] Canal móvil y notas privadas: ver D008, D009 y D010.
+- [ ] Decidir quién está en la mesa.
+
+## P1 — Mesa (primer módulo con código)
+- [ ] PWA mínima con cuentas por persona y apartado «Mesa»: ideas, peticiones,
+      notas (públicas o privadas) y pizarra.
+- [ ] Base de datos con permisos por persona (notas privadas visibles solo para su autor); tests de permisos.
+- [ ] Revisión privada antes de publicar: aviso solo al autor con propuesta de redacción.
+- [ ] Opcional: bot de Telegram para captura rápida.
 - [ ] Acordar glosario, flujos reales y criterios de aceptación; prototipo de UX.
 - [ ] Evaluar InvenTree frente a desarrollo propio.
 
