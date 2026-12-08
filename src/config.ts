@@ -24,3 +24,8 @@ const appUrl = typeof env.VITE_DANZ_APP_URL === 'string' && env.VITE_DANZ_APP_UR
   ? env.VITE_DANZ_APP_URL
   : 'https://danzcollectiveapp.vercel.app'
 export const DANZ_APP_URL = appUrl
+
+/** Enlace de iCloud del Atajo «Compartir con DANZ» (se configura en Vercel cuando exista). */
+export const ATAJO_URL = typeof env.VITE_ATAJO_URL === 'string' && env.VITE_ATAJO_URL.startsWith('https://www.icloud.com/shortcuts/')
+  ? env.VITE_ATAJO_URL
+  : null

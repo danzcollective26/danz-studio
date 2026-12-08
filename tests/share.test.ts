@@ -24,3 +24,10 @@ test('nombres y rutas seguros', () => {
   assert.equal(kindOf('m/n/0-a.opus'), 'audio')
   assert.equal(kindOf('m/n/1-b.JPG'), 'imagen')
 })
+
+test('la copia de share.ts de la función del atajo es idéntica a la de la app', async () => {
+  const { readFile } = await import('node:fs/promises')
+  const app = await readFile(new URL('../src/domain/share.ts', import.meta.url), 'utf8')
+  const fn = await readFile(new URL('../supabase/functions/capturar/share.ts', import.meta.url), 'utf8')
+  assert.equal(fn, app)
+})

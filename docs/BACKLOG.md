@@ -24,7 +24,8 @@
 - [x] Agente de mesa v1 (`mesa-review`). Falta la clave de Claude para activarlo.
 - [x] Compartir desde WhatsApp a Notas (Android) y adjuntar audios, fotos y vídeos (D051).
 - [ ] Transcribir los audios para que el agente de mesa los lea.
-- [ ] Atajo de Apple «Compartir con DANZ» para iPhone.
+- [x] Código personal y función `capturar` para el Atajo de iPhone (D052).
+- [ ] Montar el atajo en el iPhone de Cosa y poner su enlace en `VITE_ATAJO_URL`.
 - [ ] Revisión automática diaria (pg_cron) en lugar de botón.
 - [ ] Agente personal por miembro con memoria y límite diario generoso.
 - [ ] Base de datos con permisos por persona (notas privadas visibles solo para su autor); tests de permisos.
