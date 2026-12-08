@@ -2,6 +2,15 @@ import { useState, type FormEvent } from 'react'
 import { normalizeInviteCode } from '../domain/rules'
 import { supabase, friendlyError } from '../supabase'
 import { InstallButton } from '../pwa/InstallButton'
+import { isIos, isStandalone } from '../pwa/install'
+
+/** Enlace de invitación: el código viaja tras «#», así no llega a ningún servidor ni a los registros. */
+function codeFromLink(): string {
+  const match = window.location.hash.match(/codigo=([A-Za-z0-9-]{8,24})/)
+  if (!match) return ''
+  window.history.replaceState(null, '', window.location.pathname + window.location.search)
+  return match[1].toUpperCase()
+}
 
 /**
  * Entrada con el código personal: se escribe una vez y el móvil queda dentro.
@@ -9,7 +18,9 @@ import { InstallButton } from '../pwa/InstallButton'
  * el código (de un solo uso). El correo queda como alternativa.
  */
 export function Entrar({ onLinked, checking }: { onLinked: () => Promise<void>; checking: boolean }) {
-  const [raw, setRaw] = useState('')
+  const [raw, setRaw] = useState(codeFromLink)
+  const [copied, setCopied] = useState(false)
+  const iphoneBrowser = isIos() && !isStandalone()
   const [busy, setBusy] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
   const [mode, setMode] = useState<'codigo' | 'correo'>('codigo')
@@ -51,7 +62,24 @@ export function Entrar({ onLinked, checking }: { onLinked: () => Promise<void>; 
       <h1>DANZ Studio</h1>
       {mode === 'codigo' ? (
         <>
-          <p className="muted">Escribe tu código DANZ. Solo hace falta una vez en este móvil.</p>
+          {iphoneBrowser ? (
+            <div className="iphone-pasos">
+              <p className="eyebrow">En iPhone, tres pasos</p>
+              <ol>
+                <li>{raw ? 'Copia tu código.' : 'Ten a mano tu código.'}</li>
+                <li>Pulsa Compartir (el cuadrado con la flecha) y luego «Añadir a pantalla de inicio».</li>
+                <li>Abre DANZ Studio desde el icono nuevo y pega el código allí.</li>
+              </ol>
+              {raw && (
+                <button type="button" className="button" onClick={() => void navigator.clipboard?.writeText(raw).then(() => setCopied(true), () => setCopied(false))}>
+                  {copied ? 'Código copiado ✓' : `Copiar mi código`}
+                </button>
+              )}
+              <p className="muted small">Así te quedas dentro de la app. Si entras aquí en Safari, el código se gasta y luego tendrías que pedir otro.</p>
+            </div>
+          ) : (
+            <p className="muted">{raw ? 'Tu código ya está puesto. Pulsa «Entrar».' : 'Escribe tu código DANZ. Solo hace falta una vez en este móvil.'}</p>
+          )}
           <form onSubmit={enterWithCode} className="stack">
             <label>
               Tu código
@@ -63,9 +91,9 @@ export function Entrar({ onLinked, checking }: { onLinked: () => Promise<void>; 
                 placeholder="XXXX-XXXX-XXXX"
               />
             </label>
-            <button className="button" disabled={!code || busy}>{busy ? 'Entrando…' : 'Entrar'}</button>
+            <button className={iphoneBrowser ? 'button ghost' : 'button'} disabled={!code || busy}>{busy ? 'Entrando…' : iphoneBrowser ? 'Entrar aquí en Safari' : 'Entrar'}</button>
           </form>
-          <button type="button" className="button ghost" onClick={() => setMode('correo')}>Prefiero entrar con mi correo</button>
+          <button type="button" className="button ghost entrar-correo" onClick={() => setMode('correo')}>Prefiero entrar con mi correo</button>
         </>
       ) : (
         <CorreoForm onBack={() => setMode('codigo')} />
