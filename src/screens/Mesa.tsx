@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase, type Member } from '../supabase'
+import { Portada } from '../brand/Portada'
 import { IconoBombilla, IconoCheck, IconoDebate, IconoPausa } from '../brand/Iconos'
 
 type Column = 'nuevas' | 'debate' | 'aceptadas' | 'aparcadas'
@@ -103,7 +104,7 @@ export function Mesa({ member }: { member: Member }) {
           const n = items.filter((item) => item.board_column === c.id).length
           const Icon = ICONS[c.id]
           return (
-            <button key={c.id} role="tab" aria-selected={column === c.id} className={`baldosa col-${c.id}${column === c.id ? ' elegida' : ''}`} onClick={() => setColumn(c.id)}>
+            <button key={c.id} role="tab" aria-selected={column === c.id} className={`baldosa pop col-${c.id}${column === c.id ? ' elegida' : ''}`} onClick={() => setColumn(c.id)}>
               <Icon className="baldosa-icono" />
               <span className="baldosa-nombre">{c.label}</span>
               <span className="baldosa-detalle">{n}</span>
@@ -119,11 +120,16 @@ export function Mesa({ member }: { member: Member }) {
       <ul className="notes">
         {shown.map((item) => (
           <li key={item.id} className={`card note idea col-${item.board_column}`}>
-            <p className="note-meta">
-              {item.area && <span>{item.area}</span>}
-              <span>{item.note_count} {item.note_count === 1 ? 'nota' : 'notas'}</span>
-            </p>
-            <h2 className="card-title">{item.title}</h2>
+            <div className="idea-cabecera">
+              <Portada semilla={item.title} className="idea-arte" />
+              <div>
+                <h2 className="card-title">{item.title}</h2>
+                <p className="note-meta">
+                  {item.area && <span>{item.area}</span>}
+                  <span>{item.note_count} {item.note_count === 1 ? 'nota' : 'notas'}</span>
+                </p>
+              </div>
+            </div>
             {item.summary && <p className="note-body">{item.summary}</p>}
             <label className="move">
               Mover a
