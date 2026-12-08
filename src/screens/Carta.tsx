@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import DanzFlower from '../brand/DanzFlower'
 import type { Letter } from '../useWelcome'
-import { envelopeName, splitSignature } from './cartaTexto'
+import { envelopeName, isPostscript, splitSignature } from './cartaTexto'
 
 function Ornamento() {
   return (
@@ -15,17 +15,23 @@ const today = () => new Date().toLocaleDateString('es-ES', { day: 'numeric', mon
 
 /** Carta de bienvenida: sobre de papel con lacre de la flor DANZ que se abre en una carta. */
 export function Carta({ letter, name, onClose }: { letter: Letter; name: string; onClose: () => void }) {
-  const [stage, setStage] = useState<'cerrada' | 'abriendo' | 'abierta'>('cerrada')
+  const [stage, setStage] = useState<'cerrada' | 'abriendo' | 'saliendo' | 'abierta'>('cerrada')
   const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   function open() {
     if (stage !== 'cerrada') return
     if (reduced) return setStage('abierta')
+    // 1) se rompe el lacre y se abre la solapa, 2) la hoja sube y el sobre se retira,
+    // 3) la carta se despliega a pantalla completa.
     setStage('abriendo')
-    window.setTimeout(() => setStage('abierta'), 1100)
+    window.setTimeout(() => setStage('saliendo'), 1150)
+    window.setTimeout(() => setStage('abierta'), 1750)
   }
 
   const [firma, firmaLinea] = splitSignature(letter.signature)
+  const parrafos = letter.body.split(/\n{2,}/)
+  const cuerpo = parrafos.filter((p) => !isPostscript(p))
+  const posdata = parrafos.filter(isPostscript)
   const destinatario = envelopeName(letter.title, name)
 
   if (stage !== 'abierta') {
@@ -68,7 +74,7 @@ export function Carta({ letter, name, onClose }: { letter: Letter; name: string;
 
         <h1 className="carta-saludo">{letter.title}</h1>
         <div className="carta-cuerpo">
-          {letter.body.split(/\n{2,}/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+          {cuerpo.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
         </div>
 
         <Ornamento />
@@ -77,6 +83,7 @@ export function Carta({ letter, name, onClose }: { letter: Letter; name: string;
           <p className="carta-firma">{firma}</p>
           {firmaLinea && <p className="carta-firma-linea">{firmaLinea}</p>}
         </footer>
+        {posdata.map((paragraph, index) => <p key={index} className="carta-pd">{paragraph}</p>)}
       </article>
       <button className="carta-entrar" onClick={onClose}>Entrar en DANZ Studio</button>
     </div>
