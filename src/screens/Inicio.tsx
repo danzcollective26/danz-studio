@@ -1,6 +1,7 @@
 import { useAgentSettings } from '../useAgentSettings'
 import { greetingFor } from '../domain/rules'
 import type { Member } from '../supabase'
+import { InstallButton } from '../pwa/InstallButton'
 
 export function Inicio({ member }: { member: Member }) {
   const { settings } = useAgentSettings(member.id)
@@ -10,6 +11,7 @@ export function Inicio({ member }: { member: Member }) {
         <p className="eyebrow">{settings.agentName}</p>
         <h1>{greetingFor(settings, member.display_name)}</h1>
       </header>
+      <InstallButton />
       <article className="card">
         <h2>Esto es la base</h2>
         <p className="muted">

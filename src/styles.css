@@ -72,3 +72,5 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 .tab.active { color: var(--fg); font-weight: 700; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
+.install { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
+.install-help { font-size: 0.9rem; }

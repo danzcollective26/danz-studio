@@ -1,6 +1,7 @@
 import { useState, type FormEvent } from 'react'
 import { normalizeInviteCode } from '../domain/rules'
 import { supabase, friendlyError } from '../supabase'
+import { InstallButton } from '../pwa/InstallButton'
 
 /**
  * Entrada con el código personal: se escribe una vez y el móvil queda dentro.
@@ -70,6 +71,7 @@ export function Entrar({ onLinked, checking }: { onLinked: () => Promise<void>; 
         <CorreoForm onBack={() => setMode('codigo')} />
       )}
       {message && <p role="alert" className="alert">{message}</p>}
+      <InstallButton />
     </section>
   )
 }
