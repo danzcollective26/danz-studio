@@ -18,7 +18,10 @@
       notas (públicas o privadas) y pizarra.
 - [ ] Base de datos con permisos por persona (notas privadas visibles solo para su autor); tests de permisos.
 - [ ] Revisión privada antes de publicar: aviso solo al autor con propuesta de redacción.
-- [ ] Opcional: bot de Telegram para captura rápida.
+- [ ] Bot de Telegram para captura rápida (D013).
+- [ ] Atajo de voz (Siri / Google) y botón de compartir (D013).
+- [ ] Subida del chat exportado de WhatsApp y resumen semanal (D014).
+- [ ] Pedir consentimiento al grupo de WhatsApp antes de la primera exportación.
 - [ ] Acordar glosario, flujos reales y criterios de aceptación; prototipo de UX.
 - [ ] Evaluar InvenTree frente a desarrollo propio.
 
