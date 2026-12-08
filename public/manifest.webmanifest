@@ -3,6 +3,7 @@
   "short_name": "DANZ Studio",
   "description": "Gestión interna del colectivo DANZ: notas, mesa de ideas, material y más.",
   "lang": "es",
+  "id": "/",
   "start_url": "/",
   "scope": "/",
   "display": "standalone",
