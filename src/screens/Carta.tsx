@@ -1,7 +1,24 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import DanzFlower from '../brand/DanzFlower'
 import type { Letter } from '../useWelcome'
-import { envelopeName, isPostscript, splitSignature } from './cartaTexto'
+import { envelopeName, inkJitter, isPostscript, splitSignature } from './cartaTexto'
+
+/** Texto «a pluma»: cada palabra con un leve giro, altura y carga de tinta propias. */
+function Mano({ text, seed = 0 }: { text: string; seed?: number }) {
+  return (
+    <>
+      {text.split(/(\s+)/).map((part, i) => {
+        if (/^\s+$/.test(part)) return <span key={i} className="hueco"> </span>
+        const j = inkJitter(part, i + seed)
+        return (
+          <span key={i} className="trazo" style={{ '--r': `${j.r}deg`, '--y': `${j.y}px`, '--o': j.o } as CSSProperties}>
+            {part}
+          </span>
+        )
+      })}
+    </>
+  )
+}
 
 function Ornamento() {
   return (
@@ -59,7 +76,7 @@ export function Carta({ letter, name, onClose }: { letter: Letter; name: string;
           <DanzFlower />
           <span>DANZ Collective</span>
         </header>
-        <p className="carta-fecha">{today()}</p>
+        <p className="carta-fecha mano"><Mano text={today()} /></p>
         <Ornamento />
 
         {letter.photo_data?.startsWith('data:image/') && (
@@ -72,18 +89,18 @@ export function Carta({ letter, name, onClose }: { letter: Letter; name: string;
           </figure>
         )}
 
-        <h1 className="carta-saludo">{letter.title}</h1>
-        <div className="carta-cuerpo">
-          {cuerpo.map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+        <h1 className="carta-saludo mano"><Mano text={letter.title} seed={7} /></h1>
+        <div className="carta-cuerpo mano">
+          {cuerpo.map((paragraph, index) => <p key={index}><Mano text={paragraph} seed={index * 97} /></p>)}
         </div>
 
         <Ornamento />
         <footer className="carta-despedida">
-          <p>Con todo el cariño,</p>
-          <p className="carta-firma">{firma}</p>
-          {firmaLinea && <p className="carta-firma-linea">{firmaLinea}</p>}
+          <p className="mano"><Mano text="Con todo el cariño," seed={501} /></p>
+          <p className="carta-firma mano"><Mano text={firma} seed={777} /></p>
+          {firmaLinea && <p className="carta-firma-linea mano"><Mano text={firmaLinea} seed={901} /></p>}
         </footer>
-        {posdata.map((paragraph, index) => <p key={index} className="carta-pd">{paragraph}</p>)}
+        {posdata.map((paragraph, index) => <p key={index} className="carta-pd mano"><Mano text={paragraph} seed={1201 + index} /></p>)}
       </article>
       <button className="carta-entrar" onClick={onClose}>Entrar en DANZ Studio</button>
     </div>
