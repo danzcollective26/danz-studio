@@ -38,6 +38,15 @@ export const VISIBILITY_HELP: Record<Visibility, string> = {
   solo_yo: 'Solo para ti. Ni los miembros ni el agente de mesa la leen.',
 }
 
+export const VISIBILITY_LABEL: Record<Visibility, string> = {
+  publica: 'Pública',
+  privada: 'Privada',
+  solo_yo: 'Solo para mí',
+}
+
+/** D019: áreas del colectivo para clasificar notas e ideas. */
+export const AREAS = ['moda', 'foto y vídeo', 'DJs', 'DANZERS', 'sello', 'redes', 'impresión 3D', 'estudio', 'apps', 'otra'] as const
+
 /** Códigos de invitación: se aceptan con espacios o guiones y en minúsculas. */
 export function normalizeInviteCode(raw: string): string | null {
   const code = raw.toUpperCase().replace(/[\s-]/g, '')

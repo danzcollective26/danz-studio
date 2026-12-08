@@ -6,6 +6,7 @@ import { Entrar } from './screens/Entrar'
 import { Inicio } from './screens/Inicio'
 import { Yo } from './screens/Yo'
 import { Proximamente } from './screens/Proximamente'
+import { Notas } from './screens/Notas'
 
 const TABS = [
   { id: 'inicio', label: 'Inicio', icon: '◎' },
@@ -15,6 +16,8 @@ const TABS = [
   { id: 'yo', label: 'Yo', icon: '☺' },
 ] as const
 type Tab = (typeof TABS)[number]['id']
+
+const startNew = new URLSearchParams(window.location.search).get('nueva') === '1'
 
 function initialTab(): Tab {
   const wanted = new URLSearchParams(window.location.search).get('pestana')
@@ -89,7 +92,7 @@ export function App() {
     <div className="app">
       <main className="content">
         {tab === 'inicio' && <Inicio member={member} />}
-        {tab === 'notas' && <Proximamente title="Notas" text="Tu bloc de notas: públicas, privadas o solo para ti. Llega en la siguiente fase." />}
+        {tab === 'notas' && <Notas member={member} startNew={startNew} />}
         {tab === 'mesa' && <Proximamente title="Mesa" text="La pizarra con las ideas de todo el colectivo, ordenadas por el agente de mesa." />}
         {tab === 'material' && <Proximamente title="Material" text="Ropa, piezas 3D, filamento y préstamos, con avisos para devolver." />}
         {tab === 'yo' && <Yo member={member} />}

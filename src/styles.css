@@ -45,7 +45,12 @@ input[type='email'], input[type='time'], input:not([type]), input[type='text'] {
 }
 input[type='range'] { accent-color: var(--accent); }
 input[type='checkbox'] { width: 20px; height: 20px; accent-color: var(--accent); }
-input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
+textarea, select {
+  width: 100%; background: #000; color: var(--fg); border: 1px solid #3a3a3a; border-radius: 10px;
+  padding: 12px; font: inherit; font-size: 1rem;
+}
+textarea { resize: vertical; min-height: 110px; }
+textarea:focus-visible, select:focus-visible, input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid var(--fg); outline-offset: 2px; }
 
 .button {
   display: inline-flex; justify-content: center; align-items: center; min-height: 48px; padding: 0 18px;
@@ -56,7 +61,8 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 .button:disabled { opacity: 0.45; cursor: default; }
 
 .chips { display: flex; gap: 8px; flex-wrap: wrap; }
-.chip { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #3a3a3a; background: transparent; color: var(--fg); text-transform: capitalize; cursor: pointer; }
+.chip { min-height: 40px; padding: 0 14px; border-radius: 999px; border: 1px solid #3a3a3a; background: transparent; color: var(--fg); cursor: pointer; }
+.chip::first-letter { text-transform: uppercase; }
 .chip.on { background: var(--fg); color: var(--bg); border-color: var(--fg); font-weight: 700; }
 
 .tabbar {
@@ -74,3 +80,9 @@ input:focus-visible, button:focus-visible, a:focus-visible { outline: 2px solid 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
 .install { display: flex; flex-direction: column; gap: 8px; margin-top: 14px; }
 .install-help { font-size: 0.9rem; }
+.small { font-size: 0.85rem; margin-top: 6px; }
+.notes { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.note { padding: 14px 16px; }
+.note-meta { display: flex; flex-wrap: wrap; gap: 6px; color: var(--muted); font-size: 0.8rem; margin-bottom: 6px; }
+.note-body { white-space: pre-wrap; overflow-wrap: anywhere; margin: 0; }
+.link { background: none; border: 0; color: var(--muted); text-decoration: underline; padding: 8px 0 0; cursor: pointer; font-size: 0.85rem; }
