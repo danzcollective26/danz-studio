@@ -193,3 +193,35 @@ textarea:focus-visible, select:focus-visible, input:focus-visible, button:focus-
 .carta-cuerpo p { hyphens: manual; }
 .letter-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
 .small-button { min-height: 40px; font-size: 0.8rem; padding: 0 14px; }
+
+/* Acabado premium: papel con marco grabado, membrete en relieve seco, latón en filetes,
+   esquinas de la foto y capitular; texto justificado con ligaduras y cifras antiguas. */
+.carta-escena { --laton: #9a7a44; --laton-claro: #c4a46a; }
+.carta-papel { padding: clamp(40px, 9vw, 60px) clamp(30px, 8vw, 54px) clamp(40px, 9vw, 58px); }
+.carta-papel::before, .carta-papel::after { content: ''; position: absolute; pointer-events: none; }
+.carta-papel::before { inset: 12px; border: 1px solid color-mix(in srgb, var(--laton) 55%, transparent); }
+.carta-papel::after { inset: 16px; border: 0.5px solid color-mix(in srgb, var(--laton) 28%, transparent); }
+.membrete { gap: 12px; }
+.membrete svg { width: 52px; height: 52px; color: #ebe3d1; filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .9)) drop-shadow(0 -1px 0 rgba(70, 55, 30, .28)) drop-shadow(0 0 .5px rgba(70, 55, 30, .25)); }
+.membrete span { font-family: 'EB Garamond', Georgia, serif; font-weight: 500; font-size: .74rem; letter-spacing: .5em; padding-left: .5em; color: var(--tinta); }
+.carta-fecha { font-feature-settings: 'onum' 1, 'liga' 1; letter-spacing: .02em; margin: 8px 0 0; }
+.carta-fecha::after { display: none; }
+.ornamento { display: flex; align-items: center; justify-content: center; gap: 12px; margin: 22px auto 26px; color: var(--laton); }
+.ornamento span { width: 46px; height: 0; border-top: 0.75px solid var(--laton); opacity: .8; }
+.ornamento svg { width: 14px; height: 14px; }
+.carta-foto { position: relative; transform: none; padding: 12px; background: #fbf9f3; box-shadow: 0 1px 1px rgba(60, 45, 25, .12), 0 10px 22px -8px rgba(60, 45, 25, .3); margin-bottom: 32px; }
+.carta-foto img { filter: saturate(.78) contrast(1.03) sepia(.08) brightness(1.01); }
+.esquina { position: absolute; width: 26px; height: 26px; background: linear-gradient(135deg, var(--laton-claro), var(--laton) 60%, #7c602f); box-shadow: 0 1px 1px rgba(0, 0, 0, .25); }
+.esquina.a { top: 4px; left: 4px; clip-path: polygon(0 0, 100% 0, 0 100%); }
+.esquina.b { top: 4px; right: 4px; clip-path: polygon(0 0, 100% 0, 100% 100%); }
+.esquina.c { bottom: 4px; left: 4px; clip-path: polygon(0 0, 0 100%, 100% 100%); }
+.esquina.d { bottom: 4px; right: 4px; clip-path: polygon(100% 0, 100% 100%, 0 100%); }
+.carta-saludo { font-size: clamp(2.3rem, 9.6vw, 3rem); font-weight: 500; line-height: 1.04; margin-bottom: 22px; }
+.carta-cuerpo p { font-size: 1.1rem; line-height: 1.68; text-align: justify; hyphens: auto; -webkit-hyphens: auto; font-feature-settings: 'kern' 1, 'liga' 1, 'onum' 1; margin-bottom: .95em; }
+.carta-cuerpo p:first-child::first-letter { color: var(--laton); font-size: 3.9em; line-height: .78; padding: .06em .1em 0 0; }
+.carta-despedida { margin-top: 0; }
+.carta-despedida .carta-firma { font-size: clamp(3.4rem, 16vw, 4.3rem); }
+.carta-despedida .carta-firma-linea { font-family: 'EB Garamond', Georgia, serif; font-size: .72rem; letter-spacing: .34em; color: var(--tinta-suave); }
+.lacre svg { color: var(--laton-claro); filter: drop-shadow(0 -1px 0 rgba(0, 0, 0, .8)) drop-shadow(0 1px 0 rgba(255, 230, 170, .18)); }
+.sobre-papel::after { content: ''; position: absolute; inset: 8px; border: 0.5px solid rgba(154, 122, 68, .35); border-radius: 2px; pointer-events: none; }
+.carta-entrar { font-size: 1.2rem; border-color: rgba(196, 164, 106, .6); color: #efe6d2; letter-spacing: .04em; }
