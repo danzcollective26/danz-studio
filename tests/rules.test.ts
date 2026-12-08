@@ -2,7 +2,7 @@ import { test } from 'node:test'
 import assert from 'node:assert/strict'
 import {
   canLinkAnotherLogin, canReadNote, normalizeInviteCode, sanitizeAgentSettings,
-  greetingFor, DEFAULT_AGENT_SETTINGS, MAX_LOGINS_PER_MEMBER,
+  greetingFor, DEFAULT_AGENT_SETTINGS, MAX_LOGINS_PER_MEMBER, AREAS, VISIBILITY_LABEL, VISIBILITY_HELP,
 } from '../src/domain/rules.ts'
 
 test('como mucho dos formas de entrar por persona (D012)', () => {
@@ -63,4 +63,10 @@ test('saludo según el tono', () => {
   assert.equal(greetingFor(base, 'Cosa'), '¡Hola, Cosa!')
   assert.equal(greetingFor({ ...base, tone: 'gamberro', nickname: 'Jefe' }, 'Cosa'), '¿Qué pasa, Jefe? A liarla.')
   assert.equal(greetingFor({ ...base, greeting: 'Buenas, crack' }, 'Cosa'), 'Buenas, crack')
+})
+
+test('etiquetas y áreas válidas para la base de datos', () => {
+  for (const area of AREAS) assert.ok(area.length <= 40, `área demasiado larga: ${area}`)
+  assert.deepEqual(Object.keys(VISIBILITY_LABEL).sort(), ['privada', 'publica', 'solo_yo'])
+  assert.ok(VISIBILITY_HELP.privada.includes('agente de mesa'), 'la ayuda de «privada» avisa de que la lee el agente de mesa (D035)')
 })
