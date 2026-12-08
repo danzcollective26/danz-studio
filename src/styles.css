@@ -128,6 +128,7 @@ textarea:focus-visible, select:focus-visible, input:focus-visible, button:focus-
 @font-face { font-family: 'Cormorant Garamond'; src: url('/fonts/cormorant-italic.woff') format('woff'); font-weight: 300 700; font-style: italic; font-display: swap; }
 @font-face { font-family: 'EB Garamond'; src: url('/fonts/ebgaramond.woff') format('woff'); font-weight: 400 800; font-style: normal; font-display: swap; }
 @font-face { font-family: 'EB Garamond'; src: url('/fonts/ebgaramond-italic.woff') format('woff'); font-weight: 400 800; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Homemade Apple'; src: url('/fonts/homemadeapple.woff') format('woff'); font-weight: 400; font-style: normal; font-display: swap; }
 @font-face { font-family: 'Mrs Saint Delafield'; src: url('/fonts/mrssaintdelafield.woff') format('woff'); font-weight: 400; font-style: normal; font-display: swap; }
 
 /* ───────── Carta de bienvenida ─────────
@@ -203,6 +204,7 @@ textarea:focus-visible, select:focus-visible, input:focus-visible, button:focus-
 .carta-papel::after { inset: 16px; border: 0.5px solid color-mix(in srgb, var(--laton) 28%, transparent); }
 .membrete { gap: 12px; }
 .membrete svg { width: 52px; height: 52px; color: #ebe3d1; filter: drop-shadow(0 1px 0 rgba(255, 255, 255, .9)) drop-shadow(0 -1px 0 rgba(70, 55, 30, .28)) drop-shadow(0 0 .5px rgba(70, 55, 30, .25)); }
+.membrete-logo { width: min(190px, 52%); height: auto; filter: brightness(0) opacity(.82); }
 .membrete span { font-family: 'EB Garamond', Georgia, serif; font-weight: 500; font-size: .74rem; letter-spacing: .5em; padding-left: .5em; color: var(--tinta); }
 .carta-fecha { font-feature-settings: 'onum' 1, 'liga' 1; letter-spacing: .02em; margin: 8px 0 0; }
 .carta-fecha::after { display: none; }
@@ -225,3 +227,54 @@ textarea:focus-visible, select:focus-visible, input:focus-visible, button:focus-
 .lacre svg { color: var(--laton-claro); filter: drop-shadow(0 -1px 0 rgba(0, 0, 0, .8)) drop-shadow(0 1px 0 rgba(255, 230, 170, .18)); }
 .sobre-papel::after { content: ''; position: absolute; inset: 8px; border: 0.5px solid rgba(154, 122, 68, .35); border-radius: 2px; pointer-events: none; }
 .carta-entrar { font-size: 1.2rem; border-color: rgba(196, 164, 106, .6); color: #efe6d2; letter-spacing: .04em; }
+
+/* Transición sobre → carta */
+.lacre::after { content: ''; position: absolute; inset: -6px; border-radius: 50%; border: 1px solid rgba(196, 164, 106, .0); }
+.sobre.abriendo .lacre::after { animation: destello .5s ease-out; }
+@keyframes destello { from { border-color: rgba(196, 164, 106, .8); transform: scale(.9); } to { border-color: rgba(196, 164, 106, 0); transform: scale(1.6); } }
+.sobre.saliendo .lacre, .sobre.saliendo .sobre-nombre { opacity: 0; }
+.sobre.saliendo .sobre-solapa { transform: rotateX(180deg); z-index: 0; }
+.sobre.saliendo .sobre-hoja { transform: translateY(-110%) scale(1.04); transition: transform .55s cubic-bezier(.3, 0, .2, 1); }
+.sobre.saliendo .sobre-papel, .sobre.saliendo .sobre-pliegue { transform: translateY(26%); opacity: 0; transition: transform .55s ease-in, opacity .45s ease-in .1s; }
+.sobre.saliendo + .sobre-pista { opacity: 0; }
+.carta-papel { transform-origin: 50% 0; animation: desdoblar 1s cubic-bezier(.2, .8, .2, 1); }
+.carta-entrar { animation: aparecer .6s ease-out .8s both; }
+@keyframes desdoblar {
+  0% { transform: perspective(1400px) translateY(-6vh) rotateX(62deg) scale(.86); opacity: 0; }
+  45% { opacity: 1; }
+  100% { transform: none; opacity: 1; }
+}
+@keyframes aparecer { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .carta-entrar, .carta-papel { animation: none; } }
+/* Orden de capas del sobre: solapa abierta detrás de la hoja; bolsillo delante. */
+.sobre > .sobre-papel { z-index: 0; }
+.sobre > .sobre-hoja { z-index: 1; }
+.sobre > .sobre-pliegue { z-index: 2; }
+.sobre > .sobre-solapa { z-index: 3; }
+.sobre > .lacre, .sobre > .sobre-nombre { z-index: 4; }
+.sobre.abriendo > .sobre-solapa, .sobre.saliendo > .sobre-solapa { z-index: 0; }
+.carta-pd { margin: 28px 0 0; font-family: 'Mrs Saint Delafield', 'Snell Roundhand', cursive; font-size: clamp(1.9rem, 8vw, 2.3rem); line-height: 1.15; color: var(--tinta); transform: rotate(-2deg); transform-origin: left; }
+
+/* Escrito a mano con estilográfica: tinta azul-negra que se carga y descarga,
+   leve sangrado en el papel y palabras que no caen todas igual. */
+.carta-escena { --pluma: #1d2a48; }
+.carta-papel .mano { font-family: 'Homemade Apple', 'Mrs Saint Delafield', cursive; color: var(--pluma); font-style: normal; font-weight: 400; letter-spacing: 0; text-transform: none; }
+.trazo { display: inline-block; transform: translateY(var(--y)) rotate(var(--r)); opacity: var(--o); text-shadow: 0 0 .5px rgba(29, 42, 72, .55), .2px .25px .3px rgba(29, 42, 72, .25); }
+.carta-fecha.mano { font-size: .95rem; text-align: right; margin: 18px 0 0; color: var(--pluma); }
+.carta-saludo.mano { font-size: clamp(1.45rem, 6.4vw, 1.8rem); line-height: 1.5; margin: 4px 0 14px; }
+.carta-cuerpo.mano p { font-family: inherit; font-size: clamp(1rem, 4.4vw, 1.12rem); line-height: 2.05; text-align: left; hyphens: manual; color: var(--pluma); margin: 0 0 1.1em; text-indent: 1.4em; transform: rotate(-.25deg); }
+.carta-cuerpo.mano p:first-child::first-letter { all: unset; }
+.carta-despedida .mano { font-size: 1rem; color: var(--pluma); }
+.carta-despedida .carta-firma.mano { font-size: clamp(2rem, 9vw, 2.5rem); line-height: 1.3; margin: 6px 0 0; }
+.carta-despedida .carta-firma-linea.mano { font-size: .9rem; letter-spacing: 0; text-transform: none; color: var(--pluma); opacity: .9; }
+.carta-pd.mano { font-size: clamp(1rem, 4.4vw, 1.1rem); line-height: 1.9; transform: rotate(-1.5deg); margin-top: 30px; }
+.carta-papel { padding-left: clamp(24px, 6vw, 48px); padding-right: clamp(22px, 5.5vw, 46px); }
+.carta-cuerpo.mano p, .carta-pd.mano, .carta-saludo.mano { word-spacing: -0.18em; }
+.carta-cuerpo.mano p { font-size: clamp(.97rem, 4.2vw, 1.08rem); line-height: 1.95; }
+.carta-papel .mano { letter-spacing: -0.045em; }
+.carta-saludo.mano { word-spacing: 0.05em; }
+.carta-cuerpo.mano p, .carta-pd.mano { word-spacing: -0.05em; }
+.carta-papel .mano .hueco { font-family: Arial, sans-serif; letter-spacing: 0; word-spacing: 0.08em; }
+.carta-papel .mano .trazo { margin-right: -0.32em; }
+.carta-papel .mano .hueco { word-spacing: 0.2em; }
+.carta-papel .carta-saludo.mano .trazo, .carta-papel .carta-fecha.mano .trazo, .carta-papel .carta-despedida .mano .trazo { margin-right: -0.12em; }

@@ -1,7 +1,24 @@
-import { useState } from 'react'
+import { useState, type CSSProperties } from 'react'
 import DanzFlower from '../brand/DanzFlower'
 import type { Letter } from '../useWelcome'
-import { envelopeName, splitSignature } from './cartaTexto'
+import { envelopeName, inkJitter, isPostscript, splitSignature } from './cartaTexto'
+
+/** Texto «a pluma»: cada palabra con un leve giro, altura y carga de tinta propias. */
+function Mano({ text, seed = 0 }: { text: string; seed?: number }) {
+  return (
+    <>
+      {text.split(/(\s+)/).map((part, i) => {
+        if (/^\s+$/.test(part)) return <span key={i} className="hueco"> </span>
+        const j = inkJitter(part, i + seed)
+        return (
+          <span key={i} className="trazo" style={{ '--r': `${j.r}deg`, '--y': `${j.y}px`, '--o': j.o } as CSSProperties}>
+            {part}
+          </span>
+        )
+      })}
+    </>
+  )
+}
 
 function Ornamento() {
   return (
@@ -15,17 +32,23 @@ const today = () => new Date().toLocaleDateString('es-ES', { day: 'numeric', mon
 
 /** Carta de bienvenida: sobre de papel con lacre de la flor DANZ que se abre en una carta. */
 export function Carta({ letter, name, onClose }: { letter: Letter; name: string; onClose: () => void }) {
-  const [stage, setStage] = useState<'cerrada' | 'abriendo' | 'abierta'>('cerrada')
+  const [stage, setStage] = useState<'cerrada' | 'abriendo' | 'saliendo' | 'abierta'>('cerrada')
   const reduced = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches
 
   function open() {
     if (stage !== 'cerrada') return
     if (reduced) return setStage('abierta')
+    // 1) se rompe el lacre y se abre la solapa, 2) la hoja sube y el sobre se retira,
+    // 3) la carta se despliega a pantalla completa.
     setStage('abriendo')
-    window.setTimeout(() => setStage('abierta'), 1100)
+    window.setTimeout(() => setStage('saliendo'), 1150)
+    window.setTimeout(() => setStage('abierta'), 1750)
   }
 
   const [firma, firmaLinea] = splitSignature(letter.signature)
+  const parrafos = letter.body.split(/\n{2,}/)
+  const cuerpo = parrafos.filter((p) => !isPostscript(p))
+  const posdata = parrafos.filter(isPostscript)
   const destinatario = envelopeName(letter.title, name)
 
   if (stage !== 'abierta') {
@@ -51,9 +74,9 @@ export function Carta({ letter, name, onClose }: { letter: Letter; name: string;
       <article className="carta-papel">
         <header className="membrete">
           <DanzFlower />
-          <span>DANZ Collective</span>
+          <img className="membrete-logo" src="/brand/danz-collective-wordmark.png" alt="DANZ Collective" />
         </header>
-        <p className="carta-fecha">{today()}</p>
+        <p className="carta-fecha mano"><Mano text={today()} /></p>
         <Ornamento />
 
         {letter.photo_data?.startsWith('data:image/') && (
@@ -66,17 +89,18 @@ export function Carta({ letter, name, onClose }: { letter: Letter; name: string;
           </figure>
         )}
 
-        <h1 className="carta-saludo">{letter.title}</h1>
-        <div className="carta-cuerpo">
-          {letter.body.split(/\n{2,}/).map((paragraph, index) => <p key={index}>{paragraph}</p>)}
+        <h1 className="carta-saludo mano"><Mano text={letter.title} seed={7} /></h1>
+        <div className="carta-cuerpo mano">
+          {cuerpo.map((paragraph, index) => <p key={index}><Mano text={paragraph} seed={index * 97} /></p>)}
         </div>
 
         <Ornamento />
         <footer className="carta-despedida">
-          <p>Con todo el cariño,</p>
-          <p className="carta-firma">{firma}</p>
-          {firmaLinea && <p className="carta-firma-linea">{firmaLinea}</p>}
+          <p className="mano"><Mano text="Con todo el cariño," seed={501} /></p>
+          <p className="carta-firma mano"><Mano text={firma} seed={777} /></p>
+          {firmaLinea && <p className="carta-firma-linea mano"><Mano text={firmaLinea} seed={901} /></p>}
         </footer>
+        {posdata.map((paragraph, index) => <p key={index} className="carta-pd mano"><Mano text={paragraph} seed={1201 + index} /></p>)}
       </article>
       <button className="carta-entrar" onClick={onClose}>Entrar en DANZ Studio</button>
     </div>
