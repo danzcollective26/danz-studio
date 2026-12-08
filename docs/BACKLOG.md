@@ -3,15 +3,14 @@
 ## P0 — arranque
 - [x] Crear el repositorio `danz-studio` (08/12/2026).
 - [x] Estructura inicial, contrato de agentes, documentación y mesa de ideas.
-- [ ] Decidir visibilidad final (público/privado) y, si es público, revisar que no
-      haya datos sensibles.
+- [x] Visibilidad: público mientras no haya información delicada (D015). Falta el clic del propietario en GitHub.
 - [ ] Invitar al segundo responsable (moda) y valorar una organización de GitHub
       con ambos como administradores.
 - [ ] Proteger `main` (PR con una aprobación, sin force-push) cuando el plan lo permita.
 - [x] Canal móvil y notas privadas: ver D008, D009 y D010.
 - [x] Quién está en la mesa: todos los miembros del colectivo (D011).
 - [ ] Lista de miembros y sus cuentas (fuera de Git) e invitaciones al repositorio.
-- [ ] Acordar permisos por rol para la parte de producción.
+- [x] Costes visibles para todos los miembros (D016).
 
 ## P1 — Mesa (primer módulo con código)
 - [ ] PWA mínima con cuentas por persona y apartado «Mesa»: ideas, peticiones,
@@ -23,7 +22,7 @@
 - [ ] Subida del chat exportado de WhatsApp y resumen semanal (D014).
 - [ ] Pedir consentimiento al grupo de WhatsApp antes de la primera exportación.
 - [ ] Acordar glosario, flujos reales y criterios de aceptación; prototipo de UX.
-- [ ] Evaluar InvenTree frente a desarrollo propio.
+- [x] Desarrollo propio, sin InvenTree (D017).
 
 ## P1
 - [ ] Autenticación y roles, catálogo, lotes, entradas/salidas, reservas, auditoría;

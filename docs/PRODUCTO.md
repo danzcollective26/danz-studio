@@ -56,7 +56,7 @@ lo funcional sobre la estética.
 El alcance completo es el de un ERP. Para que se use de verdad, empezar por:
 lotes y movimientos, destinos, reservas frente a salidas físicas, préstamos del
 armario y escandallo sencillo. Producción completa, Shopify e IA, después.
-Antes de programar desde cero, **evaluar InvenTree** (inventario de código
+Decidido programarlo desde cero (D017). InvenTree queda solo como referencia (inventario de código
 abierto y gratuito con ubicaciones, lotes, listas de materiales, órdenes de
 fabricación, códigos de barras/QR y API). Si no encaja, sirve de referencia para
 el modelo de datos. El caso 1 debe ser la primera prueba automática.
