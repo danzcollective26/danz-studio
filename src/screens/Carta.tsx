@@ -22,6 +22,9 @@ export function Carta({ letter, name, onClose }: { letter: Letter; name: string;
         </button>
       ) : (
         <article className="carta">
+          {letter.photo_data?.startsWith('data:image/') && (
+            <img className="carta-foto" src={letter.photo_data} alt="" />
+          )}
           <h1>{letter.title}</h1>
           {letter.body.split(/\n{2,}/).map((paragraph, index) => (
             <p key={index}>{paragraph}</p>
