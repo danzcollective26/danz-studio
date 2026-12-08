@@ -9,6 +9,7 @@ import { Proximamente } from './screens/Proximamente'
 import { Notas } from './screens/Notas'
 import { Mesa } from './screens/Mesa'
 import { Carta } from './screens/Carta'
+import { Guia, guiaVista } from './screens/Guia'
 import { useWelcome } from './useWelcome'
 import { IconoCara, IconoCaja, IconoFlecha, IconoNota, IconoPizarra, IconoBandera } from './brand/Iconos'
 
@@ -36,6 +37,7 @@ export function App() {
   const [loadError, setLoadError] = useState(false)
   const [tab, setTab] = useState<Tab>(initialTab)
   const [letterOpen, setLetterOpen] = useState(false)
+  const [guiaOpen, setGuiaOpen] = useState(() => !guiaVista())
   const [notaModo, setNotaModo] = useState<NotaModo>(startNew ? 'nueva' : null)
   const welcome = useWelcome(member && member !== 'cargando' ? member.id : null)
 
@@ -96,6 +98,12 @@ export function App() {
     return <Shell><Entrar onLinked={refreshMember} checking={Boolean(session) && member === 'cargando'} /></Shell>
   }
 
+  const go = (next: Tab, modo: NotaModo = null) => {
+    setNotaModo(modo)
+    setTab(next)
+    window.scrollTo(0, 0)
+  }
+
   if (welcome.letter && (letterOpen || !welcome.letter.seen_at)) {
     return (
       <Carta
@@ -109,16 +117,21 @@ export function App() {
     )
   }
 
-  const go = (next: Tab, modo: NotaModo = null) => {
-    setNotaModo(modo)
-    setTab(next)
-    window.scrollTo(0, 0)
+
+  if (guiaOpen && !welcome.loading) {
+    return (
+      <Guia
+        nombre={member.display_name}
+        onClose={() => { setGuiaOpen(false); go('inicio') }}
+        onPrimeraNota={() => { setGuiaOpen(false); go('notas', 'nueva') }}
+      />
+    )
   }
 
   return (
     <div className="app">
       <main className="content">
-        {tab === 'inicio' && <Inicio member={member} welcome={welcome} onGo={go} onOpenLetter={() => setLetterOpen(true)} />}
+        {tab === 'inicio' && <Inicio member={member} welcome={welcome} onGo={go} onOpenLetter={() => setLetterOpen(true)} onOpenGuia={() => setGuiaOpen(true)} />}
         {tab === 'notas' && <Notas key={notaModo ?? 'lista'} member={member} startNew={notaModo !== null} startDictation={notaModo === 'dictar'} />}
         {tab === 'mesa' && <Mesa member={member} />}
         {tab === 'material' && <Proximamente title="Material" text="Ropa, piezas 3D, filamento y préstamos, con avisos para devolver." />}

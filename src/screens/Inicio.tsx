@@ -8,6 +8,7 @@ import type { NotaModo, Tab } from '../App'
 import { DANZ_APP_URL } from '../config'
 import { Tarea } from './Tarea'
 import { Anillo, Portada } from '../brand/Portada'
+import { YeppoFlor } from '../brand/YeppoFlor'
 import {
   IconoCaja, IconoCara, IconoCheck, IconoFlecha, IconoMicro, IconoNota, IconoPizarra, IconoPluma,
 } from '../brand/Iconos'
@@ -33,6 +34,8 @@ function Baldosa({ Icon, label, detail, tone = 'acido', onClick, href }: {
   return <button type="button" className={`baldosa pop ${tone}`} onClick={onClick}>{body}</button>
 }
 
+const YeppoMini = ({ className }: { className?: string }) => <YeppoFlor gesto="guino" className={`${className ?? ''} yeppo-mini`} />
+
 function useIdeas() {
   const [ideas, setIdeas] = useState<Idea[]>([])
   useEffect(() => {
@@ -49,8 +52,8 @@ function useIdeas() {
   return ideas
 }
 
-export function Inicio({ member, welcome, onGo, onOpenLetter }: {
-  member: Member; welcome: Welcome; onGo: (tab: Tab, modo?: NotaModo) => void; onOpenLetter: () => void
+export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia }: {
+  member: Member; welcome: Welcome; onGo: (tab: Tab, modo?: NotaModo) => void; onOpenLetter: () => void; onOpenGuia: () => void
 }) {
   const { settings } = useAgentSettings(member.id)
   const [taskId, setTaskId] = useState<string | null>(null)
@@ -147,6 +150,7 @@ export function Inicio({ member, welcome, onGo, onOpenLetter }: {
       <div className="seccion">
         <h2 className="seccion-titulo">El colectivo</h2>
         <div className="baldosas">
+          <Baldosa Icon={YeppoMini} label="Guía de Yeppo" tone="acido" onClick={onOpenGuia} />
           <Baldosa Icon={IconoPizarra} label="Mesa" tone="crema" onClick={() => onGo('mesa')} />
           <Baldosa Icon={IconoCaja} label="Material" tone="oscura" detail="pronto" onClick={() => onGo('material')} />
           <Baldosa Icon={IconoCara} label="Mi agente" tone="oscura" onClick={() => onGo('yo')} />
