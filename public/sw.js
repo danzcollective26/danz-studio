@@ -1,6 +1,6 @@
 // Service worker mínimo: guarda la carcasa de la app para abrirla sin conexión.
 // Nunca guarda llamadas a Supabase ni datos de notas.
-const CACHE = 'danz-studio-v1'
+const CACHE = 'danz-studio-v2'
 const SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/icon-180.png']
 
 self.addEventListener('install', (event) => {
@@ -15,9 +15,46 @@ self.addEventListener('activate', (event) => {
   )
 })
 
+// «Compartir → DANZ Studio» desde WhatsApp u otra app (Android con la app instalada).
+// Se guarda lo compartido en IndexedDB y se abre la pestaña Notas para revisarlo.
+function guardarCompartido(datos) {
+  return new Promise((resolve, reject) => {
+    const abrir = indexedDB.open('danz-studio', 1)
+    abrir.onupgradeneeded = () => abrir.result.createObjectStore('compartido')
+    abrir.onerror = () => reject(abrir.error)
+    abrir.onsuccess = () => {
+      const tx = abrir.result.transaction('compartido', 'readwrite')
+      tx.objectStore('compartido').put(datos, 'pendiente')
+      tx.oncomplete = () => resolve()
+      tx.onerror = () => reject(tx.error)
+    }
+  })
+}
+
+async function recibirCompartido(request) {
+  try {
+    const form = await request.formData()
+    const archivos = form.getAll('archivos').filter((item) => item instanceof File)
+    await guardarCompartido({
+      title: form.get('title') || '',
+      text: form.get('text') || '',
+      url: form.get('url') || '',
+      archivos,
+      recibido: Date.now(),
+    })
+  } catch (error) {
+    // Si falla, se abre igualmente Notas para que la persona lo intente de nuevo.
+  }
+  return Response.redirect('/?pestana=notas&compartido=1', 303)
+}
+
 self.addEventListener('fetch', (event) => {
   const request = event.request
   const url = new URL(request.url)
+  if (request.method === 'POST' && url.origin === self.location.origin && url.pathname === '/compartir') {
+    event.respondWith(recibirCompartido(request))
+    return
+  }
   if (request.method !== 'GET' || url.origin !== self.location.origin) return
 
   if (request.mode === 'navigate') {

@@ -2,6 +2,9 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { AREAS, VISIBILITY_HELP, VISIBILITY_LABEL, type Visibility } from '../domain/rules'
 import { supabase, type Member } from '../supabase'
 import { useDictation } from '../useDictation'
+import { acceptFile, attachmentPath, guessType, safeFileName, sharedText } from '../domain/share'
+import { takeSharedPayload } from '../pwa/shared'
+import { Adjuntos } from './Adjuntos'
 
 type Note = {
   id: string
@@ -10,6 +13,7 @@ type Note = {
   visibility: Visibility
   area: string | null
   created_at: string
+  attachments: string[] | null
   studio_members: { display_name: string } | null
 }
 
@@ -24,6 +28,7 @@ export function Notas({ member, startNew }: { member: Member; startNew: boolean 
   const [view, setView] = useState<'mias' | 'colectivo'>('mias')
   const [status, setStatus] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [files, setFiles] = useState<File[]>([])
   const field = useRef<HTMLTextAreaElement>(null)
   const dictation = useDictation((text) => setBody((current) => (current ? `${current} ${text}` : text)))
 
@@ -31,7 +36,7 @@ export function Notas({ member, startNew }: { member: Member; startNew: boolean 
     if (!supabase) return
     const { data, error } = await supabase
       .from('studio_notes')
-      .select('id, member_id, body, visibility, area, created_at, studio_members(display_name)')
+      .select('id, member_id, body, visibility, area, created_at, attachments, studio_members(display_name)')
       .order('created_at', { ascending: false })
       .limit(150)
     if (error) setStatus('No se han podido cargar las notas.')
@@ -46,30 +51,70 @@ export function Notas({ member, startNew }: { member: Member; startNew: boolean 
     if (startNew) field.current?.focus()
   }, [startNew])
 
+  // Lo que llega con «Compartir → DANZ Studio» desde WhatsApp u otra app.
+  useEffect(() => {
+    const params = new URLSearchParams(window.location.search)
+    if (params.get('compartido') !== '1') return
+    window.history.replaceState(null, '', '/?pestana=notas')
+    void takeSharedPayload().then((shared) => {
+      if (!shared) return
+      const text = sharedText(shared.title, shared.text, shared.url)
+      const accepted = (shared.archivos ?? []).filter(acceptFile)
+      if (text) setBody((current) => (current ? `${current}\n${text}` : text))
+      setFiles(accepted)
+      setStatus(accepted.length || text
+        ? 'Te ha llegado desde otra app. Añade lo que quieras, elige quién lo ve y guarda.'
+        : 'No se ha podido recibir lo compartido. Solo se aceptan audios, fotos, vídeos o texto.')
+      field.current?.focus()
+    })
+  }, [])
+
+  function addFiles(list: FileList | null) {
+    if (!list) return
+    const accepted = [...list].filter(acceptFile)
+    if (accepted.length < list.length) setStatus('Algún archivo no vale: solo audio, foto o vídeo de hasta 25 MB.')
+    setFiles((current) => [...current, ...accepted].slice(0, 5))
+  }
+
   async function save(event: FormEvent) {
     event.preventDefault()
     const text = body.trim()
-    if (!supabase || !text || busy) return
+    if (!supabase || (!text && files.length === 0) || busy) return
     setBusy(true)
+    const noteId = crypto.randomUUID()
+    const paths = files.map((file, index) => attachmentPath(member.id, noteId, safeFileName(file.name, index)))
     const { error } = await supabase.from('studio_notes').insert({
+      id: noteId,
       member_id: member.id,
-      body: text,
+      body: text || (files.some((file) => guessType(file).startsWith('audio/')) ? 'Audio compartido' : 'Adjunto compartido'),
       visibility,
       area: area || null,
+      attachments: paths,
     })
-    setBusy(false)
     if (error) {
+      setBusy(false)
       setStatus('No se ha podido guardar. Inténtalo de nuevo.')
       return
     }
+    let failed = 0
+    for (const [index, file] of files.entries()) {
+      const { error: uploadError } = await supabase.storage
+        .from('studio-adjuntos')
+        .upload(paths[index], file, { contentType: guessType(file), upsert: false })
+      if (uploadError) failed += 1
+    }
+    setBusy(false)
     setBody('')
-    setStatus('Guardada.')
+    setFiles([])
+    setStatus(failed ? `Guardada, pero ${failed} adjunto(s) no se han podido subir.` : 'Guardada.')
     setView('mias')
     void load()
   }
 
   async function remove(id: string) {
     if (!supabase) return
+    const note = notes.find((item) => item.id === id)
+    if (note?.attachments?.length) await supabase.storage.from('studio-adjuntos').remove(note.attachments)
     const { error } = await supabase.from('studio_notes').delete().eq('id', id)
     if (error) setStatus('No se ha podido borrar.')
     else setNotes((current) => current.filter((note) => note.id !== id))
@@ -100,6 +145,20 @@ export function Notas({ member, startNew }: { member: Member; startNew: boolean 
               setStatus(null)
             }}
           />
+        </label>
+        {files.length > 0 && (
+          <ul className="pending-files">
+            {files.map((file, index) => (
+              <li key={`${file.name}-${index}`}>
+                <span>{guessType(file).startsWith('audio/') ? '🎙' : guessType(file).startsWith('image/') ? '🖼' : '🎬'} {file.name}</span>
+                <button type="button" className="link" onClick={() => setFiles((current) => current.filter((_, i) => i !== index))}>Quitar</button>
+              </li>
+            ))}
+          </ul>
+        )}
+        <label className="button ghost file-button">
+          Adjuntar audio, foto o vídeo
+          <input type="file" accept="audio/*,image/*,video/*,.opus,.ogg,.m4a" multiple onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
         </label>
         {dictation.supported && (
           <button type="button" className={dictation.listening ? 'button' : 'button ghost'} onClick={dictation.toggle}>
@@ -133,7 +192,7 @@ export function Notas({ member, startNew }: { member: Member; startNew: boolean 
           </select>
         </label>
 
-        <button className="button" disabled={!body.trim() || busy}>{busy ? 'Guardando…' : 'Guardar nota'}</button>
+        <button className="button" disabled={(!body.trim() && files.length === 0) || busy}>{busy ? 'Guardando…' : 'Guardar nota'}</button>
         {status && <p role="status" className="muted">{status}</p>}
       </form>
 
@@ -158,6 +217,7 @@ export function Notas({ member, startNew }: { member: Member; startNew: boolean 
               <span>· {new Date(note.created_at).toLocaleDateString('es-ES', { day: 'numeric', month: 'short' })}</span>
             </p>
             <p className="note-body">{note.body}</p>
+            {note.attachments && note.attachments.length > 0 && <Adjuntos paths={note.attachments} />}
             {note.member_id === member.id && (
               <button className="link" onClick={() => void remove(note.id)}>Borrar</button>
             )}

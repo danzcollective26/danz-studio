@@ -125,3 +125,13 @@ textarea:focus-visible, select:focus-visible, input:focus-visible, button:focus-
 .check { font-size: 0.95rem; }
 .done-card { border-color: #ff2d8a; }
 @media (prefers-reduced-motion: reduce) { .sobre-sello, .carta { animation: none; } }
+
+/* Adjuntos y contenido compartido */
+.pending-files { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.pending-files li { display: flex; justify-content: space-between; gap: 10px; align-items: center; padding: 8px 12px; border: 1px solid #3a3a3a; border-radius: 10px; overflow-wrap: anywhere; }
+.pending-files .link { padding: 0; }
+.file-button { position: relative; flex-direction: row; overflow: hidden; }
+.file-button input { position: absolute; inset: 0; opacity: 0; cursor: pointer; }
+.attachments { list-style: none; margin: 10px 0 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.attachments audio, .attachments video { width: 100%; }
+.attachments img { max-width: 100%; border-radius: 10px; }

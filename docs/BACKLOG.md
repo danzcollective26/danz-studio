@@ -22,6 +22,9 @@
 ## P1 — Mesa (primer módulo con código)
 - [x] PWA con cuentas por persona, Notas (públicas, privadas, solo para mí) y pizarra en Mesa.
 - [x] Agente de mesa v1 (`mesa-review`). Falta la clave de Claude para activarlo.
+- [x] Compartir desde WhatsApp a Notas (Android) y adjuntar audios, fotos y vídeos (D051).
+- [ ] Transcribir los audios para que el agente de mesa los lea.
+- [ ] Atajo de Apple «Compartir con DANZ» para iPhone.
 - [ ] Revisión automática diaria (pg_cron) en lugar de botón.
 - [ ] Agente personal por miembro con memoria y límite diario generoso.
 - [ ] Base de datos con permisos por persona (notas privadas visibles solo para su autor); tests de permisos.

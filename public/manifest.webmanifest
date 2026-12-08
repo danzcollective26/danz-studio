@@ -15,6 +15,19 @@
     { "src": "/icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" },
     { "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml" }
   ],
+  "share_target": {
+    "action": "/compartir",
+    "method": "POST",
+    "enctype": "multipart/form-data",
+    "params": {
+      "title": "title",
+      "text": "text",
+      "url": "url",
+      "files": [
+        { "name": "archivos", "accept": ["audio/*", "image/*", "video/*", ".opus", ".ogg", ".m4a", ".mp3"] }
+      ]
+    }
+  },
   "shortcuts": [
     { "name": "Nueva nota", "short_name": "Nota", "url": "/?pestana=notas&nueva=1", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] },
     { "name": "Mesa", "url": "/?pestana=mesa", "icons": [{ "src": "/icon-192.png", "sizes": "192x192" }] }
