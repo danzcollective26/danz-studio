@@ -72,3 +72,18 @@ La API de Claude no tiene plan gratuito (compra mínima de 5 USD). Con el repart
 de modelos anterior y diez miembros usándola a diario, el orden de magnitud
 estimado es de unas decenas de dólares al mes. Hosting y base de datos pueden
 empezar en planes gratuitos. Nada se activa sin autorización expresa.
+
+## Ampliación (08/12/2026, segunda parte)
+- **Notas privadas y agente de mesa:** ver D026.
+- **Agente personal personalizable:** nombre, carácter, tono, humor, extensión de
+  respuestas, avatar, forma de saludar, horarios de avisos y detalles simpáticos (D027).
+- **Conector para ChatGPT/Claude de cada miembro (propuesta):** D028.
+- **Reuniones en directo:** temas sugeridos, mediación y tiempos de intervención (D029).
+- **VIP:** privilegios también en DANZ Collective App y canal propio de sugerencias con
+  capturas y fotos (D030). Ideas para la app pública: sello o portada especial en
+  el pasaporte, insignia en el perfil, acceso anticipado a galerías, votar la foto de
+  la noche o la portada del álbum, preventa de prendas DANZFLOR, acceso a betas de
+  juegos y saludo especial de Yeppo. Nada de acceso a fotos que no podrían ver.
+- **Red de contactos profesionales** con valoraciones internas y recomendaciones (D031).
+- **WhatsApp:** compartir solo lo importante (D032).
+- **Orden de construcción:** D033. **Coste:** D034.
