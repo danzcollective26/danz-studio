@@ -44,3 +44,6 @@ Estado: **solicitado** (lo pidió el propietario), **propuesta** (falta aprobaci
 | D037 | Ideas de privilegios VIP para DANZ Collective App guardadas aquí (VISION.md) y preparadas como issue listo para pegar en `PROPUESTA_VIP_DANZ_APP.md` (desde esta sesión no se pudo escribir en ese repositorio), sin tocar su código. | solicitado | 08/12/2026 |
 | D038 | Puntos de confianza para préstamos y también para la cuota del estudio: pequeño premio por pagar o devolver a tiempo y pequeña penalización por retrasos, sin exagerar. La app solo registra pagos; no cobra ni mueve dinero. | solicitado | 08/12/2026 |
 | D039 | Visto bueno para programar la base (F0). | solicitado | 08/12/2026 |
+| D040 | Pestaña de contabilidad real del estudio, a diseñar con todo el colectivo. Pregunta abierta en `mesa/peticiones/2026-12-08-contabilidad-del-estudio.md`. Cifras reales solo en la base de datos, nunca en Git. | solicitado | 08/12/2026 |
+| D041 | Presupuesto de IA aprobado: 5–20 € al mes para todo el colectivo, a activar cuando haga falta avisando antes. | solicitado | 08/12/2026 |
+| D042 | Supabase (proyecto `danz-studio`, eu-west-1, plan gratuito) y Vercel (proyecto `danz-studio`) creados con autorización del propietario. Encargo para Codex de privilegios VIP en `CODEX_VIP_DANZ_APP.md`. | solicitado | 08/12/2026 |
