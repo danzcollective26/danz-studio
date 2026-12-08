@@ -9,6 +9,7 @@ export type Task = { id: string; title: string; intro: string; steps: TaskStep[]
 export function useWelcome(memberId: string | null) {
   const [letter, setLetter] = useState<Letter | null>(null)
   const [tasks, setTasks] = useState<Task[]>([])
+  const [loadedFor, setLoadedFor] = useState<string | null>(null)
 
   useEffect(() => {
     if (!supabase || !memberId) return
@@ -18,6 +19,7 @@ export function useWelcome(memberId: string | null) {
       supabase.from('studio_tasks').select('id, title, intro, steps, done_steps').eq('member_id', memberId).order('sort'),
     ]).then(([letterResult, taskResult]) => {
       if (!alive) return
+      setLoadedFor(memberId)
       setLetter((letterResult.data as Letter | null) ?? null)
       const rows = (taskResult.data ?? []) as { id: string; title: string; intro: string; steps: unknown; done_steps: unknown }[]
       setTasks(rows.map((row) => {
@@ -54,5 +56,6 @@ export function useWelcome(memberId: string | null) {
     }).eq('id', taskId)
   }, [tasks])
 
-  return { letter, tasks, markSeen, saveProgress }
+  const loading = Boolean(supabase && memberId && loadedFor !== memberId)
+  return { letter, tasks, loading, markSeen, saveProgress }
 }

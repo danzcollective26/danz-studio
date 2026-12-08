@@ -1,0 +1,121 @@
+import { useEffect, useState, type ComponentType } from 'react'
+import { YeppoFlor, type Gesto } from '../brand/YeppoFlor'
+import { IconoBandera, IconoCara, IconoPizarra, IconoPluma, IconoNota } from '../brand/Iconos'
+
+const CLAVE = 'danz-studio-guia-v1'
+
+export function guiaVista(): boolean {
+  try { return localStorage.getItem(CLAVE) === 'vista' } catch { return false }
+}
+function marcarVista() {
+  try { localStorage.setItem(CLAVE, 'vista') } catch { /* modo privado: se volverá a mostrar */ }
+}
+
+type Paso = { gesto: Gesto; Icon?: ComponentType<{ className?: string }>; titulo: string; texto: string; puntos?: [string, string][]; pronto?: boolean }
+
+function pasos(nombre: string): Paso[] {
+  return [
+    {
+      gesto: 'guino',
+      titulo: `¡Epa, ${nombre}!`,
+      texto: 'Soy Yeppo, la flor de DANZ. Esto es DANZ Studio: la casa por dentro del colectivo. La DANZ App es para la gente de fuera; esta es solo para nosotros.',
+    },
+    {
+      gesto: 'feliz', Icon: IconoPluma,
+      titulo: 'Suelta lo que tengas en la cabeza',
+      texto: 'Una idea, una duda, un plan a las tres de la mañana: apúntalo. No hace falta que esté bonito, yo te ayudo a ordenarlo.',
+      puntos: [['Escribe', 'una nota en segundos.'], ['Dicta', 'con el micro si vas con prisa.'], ['Comparte', 'un mensaje o un audio de WhatsApp directo a la app.']],
+    },
+    {
+      gesto: 'curioso', Icon: IconoNota,
+      titulo: 'Tú decides quién lo ve',
+      texto: 'Cada nota tiene su nivel. Si algo de lo que escribes en privado puede sentarle mal a alguien, te lo digo solo a ti y con calma.',
+      puntos: [['Pública', 'la ve todo el colectivo.'], ['Privada', 'la leo para la mesa, pero nunca digo que es tuya.'], ['Solo para mí', 'no la ve nadie más. La mesa no la toca.']],
+    },
+    {
+      gesto: 'feliz', Icon: IconoPizarra,
+      titulo: 'La mesa: las ideas de todos, en orden',
+      texto: 'Junto las notas que van hacia el mismo sitio y las subo a la pizarra. Yo ordeno y propongo; las decisiones las tomáis vosotros.',
+      puntos: [['Nuevas', 'lo último que ha salido.'], ['En debate', 'lo que estáis hablando.'], ['Aceptadas', 'lo que vais a hacer.'], ['Aparcadas', 'buenas ideas para más tarde.']],
+    },
+    {
+      gesto: 'calma', Icon: IconoCara, pronto: true,
+      titulo: 'Y para ti, un oído',
+      texto: 'Tu agente personal está para pensar en voz alta, desahogarte, preparar una conversación difícil o aclararte antes de una reunión. Lo que hables ahí es tuyo. En «Yo» le cambias el nombre y el tono. Y si algún día pesa mucho, te animaré a hablarlo con alguien de confianza o con un profesional.',
+    },
+    {
+      gesto: 'sorpresa', Icon: IconoBandera,
+      titulo: 'Misiones y lo que viene',
+      texto: 'En Inicio tienes tus misiones: pequeños encargos para echar una mano. Y vamos a por más:',
+      puntos: [['Material', 'préstamos con puntos de confianza.'], ['Reuniones', 'con acta y avisos si os vais del tema.'], ['Contactos', 'la red del colectivo, con valoraciones.']],
+    },
+    {
+      gesto: 'guino',
+      titulo: 'Tu primer paso',
+      texto: 'Instala la app, mira tus misiones y escribe tu primera nota, aunque sea un «hola». Si te pierdes, toca «Guía de Yeppo» en Inicio y vuelvo.',
+    },
+  ]
+}
+
+/** Texto que se va escribiendo, como si Yeppo hablara. Un toque lo completa. */
+function useEscritura(texto: string) {
+  const reducido = typeof window !== 'undefined' && window.matchMedia?.('(prefers-reduced-motion: reduce)').matches
+  const [n, setN] = useState(reducido ? texto.length : 0)
+  useEffect(() => {
+    if (reducido) { setN(texto.length); return }
+    setN(0)
+    const t = window.setInterval(() => setN((v) => { if (v >= texto.length) { window.clearInterval(t); return v } return v + 2 }), 22)
+    return () => window.clearInterval(t)
+  }, [texto, reducido])
+  return { visible: texto.slice(0, n), hecho: n >= texto.length, completar: () => setN(texto.length) }
+}
+
+export function Guia({ nombre, onClose, onPrimeraNota }: { nombre: string; onClose: () => void; onPrimeraNota: () => void }) {
+  const lista = pasos(nombre)
+  const [i, setI] = useState(0)
+  const paso = lista[i]
+  const ultimo = i === lista.length - 1
+  const { visible, hecho, completar } = useEscritura(paso.texto)
+  const cerrar = (accion: () => void) => { marcarVista(); accion() }
+
+  return (
+    <div className="guia" role="dialog" aria-modal="true" aria-label="Guía de DANZ Studio">
+      <div className="guia-arriba">
+        <div className="guia-puntos" aria-label={`Paso ${i + 1} de ${lista.length}`}>
+          {lista.map((_, k) => <span key={k} className={k === i ? 'on' : k < i ? 'hecho' : ''} />)}
+        </div>
+        {!ultimo && <button type="button" className="guia-saltar" onClick={() => cerrar(onClose)}>Saltar</button>}
+      </div>
+
+      <div className="guia-escena" key={i}>
+        <YeppoFlor gesto={paso.gesto} hablando={!hecho} className="guia-yeppo" />
+        <div className="guia-bocadillo" onClick={completar}>
+          <p className="eyebrow">Yeppo{paso.pronto && <span className="guia-pronto">Muy pronto</span>}</p>
+          <h1 className="guia-titulo">
+            {paso.Icon && <paso.Icon className="guia-icono" />}
+            {paso.titulo}
+          </h1>
+          <p className="guia-texto" aria-hidden="true">{visible}{!hecho && <span className="guia-cursor" />}</p>
+          <span className="sr-only">{paso.texto}</span>
+          {paso.puntos && (
+            <ul className={hecho ? 'guia-lista on' : 'guia-lista'}>
+              {paso.puntos.map(([a, b]) => <li key={a}><strong>{a}</strong> {b}</li>)}
+            </ul>
+          )}
+        </div>
+      </div>
+
+      <div className="guia-botones">
+        {i > 0 && <button type="button" className="button ghost" onClick={() => setI(i - 1)}>Atrás</button>}
+        {ultimo ? (
+          <>
+            <button type="button" className="button" onClick={() => cerrar(onPrimeraNota)}>Escribir mi primera nota</button>
+            <button type="button" className="button ghost" onClick={() => cerrar(onClose)}>Ir a Inicio</button>
+          </>
+        ) : (
+          <button type="button" className="button" onClick={() => (hecho ? setI(i + 1) : completar())}>Siguiente</button>
+        )}
+      </div>
+    </div>
+  )
+}
