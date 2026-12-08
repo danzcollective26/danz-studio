@@ -1,0 +1,33 @@
+# Backlog
+
+## P0 — arranque
+- [x] Crear el repositorio `danz-studio` (08/12/2026).
+- [x] Estructura inicial, contrato de agentes, documentación y mesa de ideas.
+- [ ] Decidir visibilidad final (público/privado) y, si es público, revisar que no
+      haya datos sensibles.
+- [ ] Invitar al segundo responsable (moda) y valorar una organización de GitHub
+      con ambos como administradores.
+- [ ] Proteger `main` (PR con una aprobación, sin force-push) cuando el plan lo permita.
+- [ ] Elegir el canal móvil de la mesa: WhatsApp, Telegram o Slack.
+- [ ] Decidir quién está en la mesa y qué notas son visibles para todos.
+- [ ] Acordar glosario, flujos reales y criterios de aceptación; prototipo de UX.
+- [ ] Evaluar InvenTree frente a desarrollo propio.
+
+## P1
+- [ ] Autenticación y roles, catálogo, lotes, entradas/salidas, reservas, auditoría;
+      tests de invariantes (empezando por el caso de las 20 camisetas).
+- [ ] Producción flexible, tareas, costes históricos y calculadora de PVP;
+      tests de redondeo y márgenes.
+
+## P2
+- [ ] Armario, préstamos, clientes, proveedores, QR, registros de trabajo y pagos informativos.
+
+## P3
+- [ ] Ventas físicas, Shopify en sandbox, devoluciones, sincronización, informes y exportaciones.
+
+## P4
+- [ ] Asistente con permisos y confirmación, OCR y voz, integración con la app pública por contrato.
+
+## Ideas por evaluar
+Muestrario digital, recetas, certificados de ediciones limitadas, reposición,
+simulador de tiradas.
