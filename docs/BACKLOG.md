@@ -12,6 +12,13 @@
 - [ ] Lista de miembros y sus cuentas (fuera de Git) e invitaciones al repositorio.
 - [x] Costes visibles para todos los miembros (D016).
 
+## F0 — Base (rama feat/base)
+- [x] PWA instalable, entrada sin contraseña, invitaciones, máximo dos formas de entrar.
+- [x] Personalización del agente personal y pestaña a DANZ Collective App.
+- [x] Base de datos con permisos y pruebas de permisos con datos sintéticos.
+- [ ] Crear proyecto Supabase y publicar en Vercel (requiere autorización; ver PUESTA_EN_MARCHA.md).
+- [ ] Generar package-lock.json y pasar la CI a npm ci.
+
 ## P1 — Mesa (primer módulo con código)
 - [ ] PWA mínima con cuentas por persona y apartado «Mesa»: ideas, peticiones,
       notas (públicas o privadas) y pizarra.
