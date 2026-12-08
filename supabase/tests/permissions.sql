@@ -150,5 +150,30 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
 select pg_temp.check((select count(*) from public.studio_board_items) = 0, 'el VIP no ve la pizarra');
 reset role;
 
+-- Cartas y misiones: cada uno la suya; el admin ve el progreso; nadie cambia el texto.
+insert into public.studio_welcome_letters(member_id, title, body) values
+  ('10000000-0000-0000-0000-00000000000b', 'Para B', 'Hola B'),
+  ('10000000-0000-0000-0000-00000000000c', 'Para C', 'Hola C');
+insert into public.studio_tasks(id, member_id, title, steps) values
+  ('30000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-00000000000c', 'Misión C', '[{"title":"uno"}]');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check((select count(*) from public.studio_welcome_letters) = 1, 'cada uno ve solo su carta');
+select pg_temp.check((select count(*) from public.studio_tasks) = 0, 'no ve misiones ajenas');
+update public.studio_tasks set done_steps = '[0]';
+do $$ begin
+  update public.studio_welcome_letters set body = 'cambiado';
+  raise exception 'FALLO: un miembro cambió el texto de su carta';
+exception when insufficient_privilege then null; end $$;
+reset role;
+select pg_temp.check((select done_steps from public.studio_tasks) = '[]'::jsonb, 'nadie marca misiones ajenas');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+update public.studio_tasks set done_steps = '[0]', completed_at = now();
+update public.studio_welcome_letters set seen_at = now();
+reset role;
+select pg_temp.check((select done_steps from public.studio_tasks) = '[0]'::jsonb, 'cada uno marca su misión');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check((select count(*) from public.studio_welcome_letters where seen_at is not null) = 1, 'el admin ve quién ha leído');
+reset role;
+
 rollback;
 \echo 'Permisos OK'
