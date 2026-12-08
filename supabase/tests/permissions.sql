@@ -218,5 +218,21 @@ exception when others then
 end $$;
 reset role;
 
+-- Foto de carta: solo el admin la pone.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  perform public.studio_admin_set_letter_photo('10000000-0000-0000-0000-00000000000b', 'data:image/jpeg;base64,AAAA');
+  raise exception 'FALLO: un miembro puso una foto';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select public.studio_admin_set_letter_photo('10000000-0000-0000-0000-00000000000b', 'data:image/jpeg;base64,AAAA');
+do $$ begin
+  perform public.studio_admin_set_letter_photo('10000000-0000-0000-0000-00000000000b', 'javascript:alert(1)');
+  raise exception 'FALLO: se aceptó una foto no válida';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.check((select photo_data from public.studio_welcome_letters where member_id = '10000000-0000-0000-0000-00000000000b') = 'data:image/jpeg;base64,AAAA', 'el admin pone la foto');
+
 rollback;
 \echo 'Permisos OK'

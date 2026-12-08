@@ -121,27 +121,75 @@ textarea:focus-visible, select:focus-visible, input:focus-visible, button:focus-
 .attachments img { max-width: 100%; border-radius: 10px; }
 .token { font-family: ui-monospace, Menlo, monospace; font-size: 0.85rem; padding: 12px; border: 1px dashed var(--acid); border-radius: 10px; overflow-wrap: anywhere; user-select: all; margin: 0; }
 
-/* Carta de bienvenida · identidad DANZ Collective */
-.carta-screen { min-height: 100dvh; background: var(--bg); color: var(--fg); display: flex; flex-direction: column; padding: max(18px, env(safe-area-inset-top)) 16px max(24px, env(safe-area-inset-bottom)); }
-.carta-marca { display: flex; align-items: center; gap: 10px; color: var(--fg); padding-bottom: 14px; border-bottom: 1px solid var(--line); }
-.carta-marca svg { width: 26px; height: 26px; }
-.carta-marca img { height: 20px; width: auto; }
-.sobre-zona { flex: 1; display: grid; place-items: center; padding: 28px 0; }
-.sobre { position: relative; width: min(360px, 100%); aspect-ratio: 7 / 5; border: 1px solid var(--fg); background: var(--card); color: var(--fg); cursor: pointer; padding: 0; font: inherit; overflow: hidden; }
-.sobre-solapa { position: absolute; inset: 0; width: 100%; height: 100%; }
-.sobre-solapa path { fill: none; stroke: var(--line); stroke-width: 1.5; }
-.sobre-sello { position: absolute; left: 50%; top: 52%; width: 92px; height: 92px; margin: -46px 0 0 -46px; border-radius: 50%; background: var(--acid); color: var(--bg); display: grid; place-items: center; box-shadow: 0 0 0 6px var(--card), 0 0 0 7px var(--acid); animation: latido 2.2s ease-in-out infinite; }
-.sobre-sello svg { width: 62px; height: 62px; }
-.sobre-para { position: absolute; left: 16px; bottom: 12px; font-family: var(--display); font-size: 1.7rem; text-transform: uppercase; letter-spacing: -0.01em; line-height: 1; }
-.sobre-pista { position: absolute; right: 16px; top: 14px; font-size: 0.7rem; font-weight: 800; letter-spacing: 0.2em; color: var(--acid); text-transform: uppercase; }
-@keyframes latido { 0%, 100% { transform: scale(1); } 50% { transform: scale(1.05); } }
-.carta { width: 100%; max-width: 560px; margin: 0 auto; padding-top: 20px; animation: abrir 0.45s ease-out; }
-.carta-foto { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: center 40%; border: 1px solid var(--line); margin-bottom: 22px; }
-.carta h1 { font-size: clamp(2.6rem, 12vw, 3.6rem); line-height: 0.9; letter-spacing: -0.035em; margin: 6px 0 20px; }
-.carta p { font-size: 1.06rem; line-height: 1.6; margin: 0 0 14px; color: var(--fg); }
-.carta-firma { font-weight: 800; color: var(--acid) !important; letter-spacing: 0.02em; margin-top: 18px !important; }
-.carta .button { width: 100%; margin-top: 14px; }
-@keyframes abrir { from { transform: translateY(18px); opacity: 0; } to { transform: none; opacity: 1; } }
-@media (prefers-reduced-motion: reduce) { .sobre-sello, .carta { animation: none; } }
-.carta .eyebrow { color: var(--acid); font-size: 0.72rem; margin-bottom: 4px; }
-.carta h1 { text-wrap: balance; }
+
+/* Tipografías de la carta, alojadas en la app (licencia OFL, ver public/fonts).
+   El navegador solo las descarga cuando se abre una carta. */
+@font-face { font-family: 'Cormorant Garamond'; src: url('/fonts/cormorant.woff') format('woff'); font-weight: 300 700; font-style: normal; font-display: swap; }
+@font-face { font-family: 'Cormorant Garamond'; src: url('/fonts/cormorant-italic.woff') format('woff'); font-weight: 300 700; font-style: italic; font-display: swap; }
+@font-face { font-family: 'EB Garamond'; src: url('/fonts/ebgaramond.woff') format('woff'); font-weight: 400 800; font-style: normal; font-display: swap; }
+@font-face { font-family: 'EB Garamond'; src: url('/fonts/ebgaramond-italic.woff') format('woff'); font-weight: 400 800; font-style: italic; font-display: swap; }
+@font-face { font-family: 'Mrs Saint Delafield'; src: url('/fonts/mrssaintdelafield.woff') format('woff'); font-weight: 400; font-style: normal; font-display: swap; }
+
+/* ───────── Carta de bienvenida ─────────
+   Sobre de papel crema con lacre negro y la flor DANZ en relieve; carta en papel
+   verjurado con membrete, Cormorant Garamond para el saludo, EB Garamond para el texto
+   y firma manuscrita. */
+.carta-escena {
+  --papel: #f1ebdd; --papel-sombra: #ddd3bf; --tinta: #1b1a17; --tinta-suave: #5d574c;
+  --grano: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='160' height='160'%3E%3Cfilter id='n'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix values='0 0 0 0 .35 0 0 0 0 .3 0 0 0 0 .22 0 0 0 .09 0'/%3E%3C/filter%3E%3Crect width='100%25' height='100%25' filter='url(%23n)'/%3E%3C/svg%3E");
+  min-height: 100dvh; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 28px;
+  padding: max(28px, env(safe-area-inset-top)) 16px max(28px, env(safe-area-inset-bottom));
+  background: radial-gradient(120% 80% at 50% 35%, #1c1c1e 0%, #101011 60%, #0b0b0c 100%);
+}
+.carta-escena.abierta { justify-content: flex-start; }
+
+/* Sobre */
+.sobre { position: relative; width: min(340px, 88vw); aspect-ratio: 1.42; border: 0; padding: 0; background: none; cursor: pointer; perspective: 900px; filter: drop-shadow(0 22px 30px rgba(0, 0, 0, .55)) drop-shadow(0 4px 6px rgba(0, 0, 0, .4)); }
+.sobre > span { position: absolute; display: block; }
+.sobre-papel { inset: 0; background: var(--grano), linear-gradient(170deg, #f4efe3, #e6ddca); border-radius: 3px; }
+.sobre-hoja { left: 7%; right: 7%; top: 8%; height: 80%; background: var(--grano), #faf7ef; border-radius: 2px; box-shadow: 0 0 0 1px rgba(0, 0, 0, .05); transition: transform .7s cubic-bezier(.2, .7, .2, 1) .35s; }
+.sobre-pliegue { inset: 0; background: var(--grano), linear-gradient(160deg, #efe8d8, #ddd3bf); }
+.sobre-pliegue.izq { clip-path: polygon(0 0, 52% 54%, 0 100%); filter: brightness(.97); }
+.sobre-pliegue.der { clip-path: polygon(100% 0, 48% 54%, 100% 100%); filter: brightness(.95); }
+.sobre-pliegue.abajo { clip-path: polygon(0 100%, 50% 44%, 100% 100%); background: var(--grano), linear-gradient(0deg, #e9e1cf, #f2ecdf); box-shadow: inset 0 1px 0 rgba(255, 255, 255, .6); }
+.sobre-solapa { inset: 0 0 auto 0; height: 58%; transform-origin: top center; clip-path: polygon(0 0, 100% 0, 50% 100%); background: var(--grano), linear-gradient(180deg, #f6f1e6, #e3d9c5); z-index: 2; transition: transform .6s cubic-bezier(.5, 0, .3, 1); }
+.lacre { left: 50%; top: 58%; width: 74px; height: 74px; margin: -37px 0 0 -37px; z-index: 3; border-radius: 47% 53% 50% 50% / 52% 48% 52% 48%; display: grid; place-items: center; color: rgba(243, 240, 232, .82);
+  background: radial-gradient(circle at 35% 30%, #3a3a3d 0%, #1c1c1e 45%, #0c0c0d 100%);
+  box-shadow: 0 3px 6px rgba(0, 0, 0, .45), inset 0 2px 2px rgba(255, 255, 255, .12), inset 0 -3px 5px rgba(0, 0, 0, .6); transition: transform .35s ease, opacity .35s ease; }
+.lacre::before { content: ''; position: absolute; inset: 7px; border-radius: 50%; box-shadow: inset 0 1px 2px rgba(0, 0, 0, .7), 0 1px 0 rgba(255, 255, 255, .1); }
+.lacre svg { width: 40px; height: 40px; filter: drop-shadow(0 -1px 0 rgba(0, 0, 0, .7)) drop-shadow(0 1px 0 rgba(255, 255, 255, .15)); }
+.sobre-nombre { left: 0; right: 0; bottom: 9%; z-index: 3; text-align: center; font-family: 'Mrs Saint Delafield', 'Snell Roundhand', cursive; font-size: clamp(30px, 9vw, 40px); color: var(--tinta); line-height: 1; }
+.sobre-pista { margin: 0; min-height: 1.2em; font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-size: 1.05rem; color: rgba(243, 240, 232, .7); letter-spacing: .02em; }
+.sobre:focus-visible { outline: 2px solid var(--acid); outline-offset: 6px; }
+.sobre.abriendo .lacre { transform: scale(.6) rotate(-25deg); opacity: 0; }
+.sobre.abriendo .sobre-solapa { transform: rotateX(180deg); z-index: 0; }
+.sobre.abriendo .sobre-nombre { opacity: 0; transition: opacity .3s; }
+.sobre.abriendo .sobre-hoja { transform: translateY(-62%); }
+
+/* Carta */
+.carta-papel { position: relative; width: min(560px, 100%); color: var(--tinta); border-radius: 2px;
+  background: var(--grano), repeating-linear-gradient(90deg, rgba(120, 100, 70, .035) 0 1px, transparent 1px 6px), linear-gradient(180deg, #f6f1e5, var(--papel));
+  padding: clamp(28px, 7vw, 48px) clamp(22px, 6vw, 44px) clamp(30px, 7vw, 48px);
+  box-shadow: 0 30px 60px rgba(0, 0, 0, .6), 0 2px 0 rgba(255, 255, 255, .4) inset; animation: desplegar .7s cubic-bezier(.2, .7, .2, 1); }
+.membrete { display: flex; flex-direction: column; align-items: center; gap: 8px; color: var(--tinta); }
+.membrete svg { width: 30px; height: 30px; }
+.membrete span { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; font-size: .78rem; letter-spacing: .42em; text-transform: uppercase; padding-left: .42em; }
+.carta-fecha { text-align: center; margin: 6px 0 26px; font-family: 'EB Garamond', Georgia, serif; font-style: italic; font-size: .9rem; color: var(--tinta-suave); }
+.carta-fecha::after { content: ''; display: block; width: 44px; height: 1px; margin: 18px auto 0; background: var(--tinta); opacity: .35; }
+.carta-foto { margin: 0 0 28px; padding: 10px 10px 34px; background: #fbf9f4; box-shadow: 0 1px 2px rgba(0, 0, 0, .12), 0 8px 18px rgba(60, 45, 25, .16); transform: rotate(-.8deg); }
+.carta-foto img { display: block; width: 100%; aspect-ratio: 4 / 3; object-fit: cover; object-position: center 38%; filter: saturate(.82) contrast(1.04) sepia(.06); }
+.carta-saludo { font-family: 'Cormorant Garamond', Georgia, serif; font-style: italic; font-weight: 500; text-transform: none; letter-spacing: -.005em; font-size: clamp(2rem, 8.4vw, 2.6rem); line-height: 1.08; margin: 0 0 18px; color: var(--tinta); text-wrap: balance; }
+.carta-cuerpo p { font-family: 'EB Garamond', Georgia, serif; font-size: 1.14rem; line-height: 1.62; margin: 0 0 1em; color: var(--tinta); hyphens: auto; text-wrap: pretty; }
+.carta-cuerpo p:first-child::first-letter { font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 600; float: left; font-size: 3.4em; line-height: .82; padding: .06em .08em 0 0; }
+.carta-despedida { margin-top: 26px; text-align: right; }
+.carta-despedida p { margin: 0; font-family: 'EB Garamond', Georgia, serif; font-style: italic; font-size: 1.05rem; color: var(--tinta-suave); }
+.carta-despedida .carta-firma { font-family: 'Mrs Saint Delafield', 'Snell Roundhand', cursive; font-style: normal; font-size: clamp(3rem, 14vw, 3.8rem); line-height: 1.1; color: var(--tinta); margin: 4px 0 -4px; }
+.carta-despedida .carta-firma-linea { font-style: normal; font-family: 'Cormorant Garamond', Georgia, serif; font-size: .78rem; letter-spacing: .28em; text-transform: uppercase; }
+.carta-entrar { margin: 4px 0 8px; min-height: 52px; padding: 0 26px; border-radius: 999px; border: 1px solid rgba(243, 240, 232, .55); background: transparent; color: var(--fg); font-family: 'Cormorant Garamond', Georgia, serif; font-size: 1.15rem; font-style: italic; letter-spacing: .02em; cursor: pointer; }
+.carta-entrar:hover { background: rgba(243, 240, 232, .08); }
+@keyframes desplegar { from { transform: translateY(40px) scale(.97); opacity: 0; } to { transform: none; opacity: 1; } }
+@media (prefers-reduced-motion: reduce) { .carta-papel { animation: none; } .sobre * { transition: none !important; } }
+.sobre > .lacre { display: grid; }
+.carta-cuerpo p { hyphens: manual; }
+.letter-row { display: flex; justify-content: space-between; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.small-button { min-height: 40px; font-size: 0.8rem; padding: 0 14px; }
