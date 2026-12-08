@@ -18,14 +18,16 @@ necesitan tu autorización porque crean recursos en tus cuentas:
    `supabase/migrations/20261208100000_studio_base.sql`.
 3. En **Authentication → URL Configuration**, pon la dirección de la app como
    *Site URL* y añádela a *Redirect URLs*.
-4. Opcional: en **Authentication → Email Templates → Magic Link**, añade
+4. En **Authentication → Sign In / Providers**, activa **Allow anonymous sign-ins**.
+   Es lo que permite entrar solo con el código DANZ, sin correo.
+5. Opcional: en **Authentication → Email Templates → Magic Link**, añade
    `{{ .Token }}` para que el correo incluya el código de 6 cifras además del enlace.
-5. Copia la *Project URL* y la clave **publishable** (Settings → API Keys).
+6. Copia la *Project URL* y la clave **publishable** (Settings → API Keys).
 
 ## 2. Primer administrador
 Copia `supabase/seed.example.sql` **fuera del repositorio**, pon tu nombre y un
-código secreto de 12 letras o números, y ejecútalo en el SQL Editor. Después entra
-en la app con tu correo y escribe ese código.
+código secreto de 12 letras o números, y ejecútalo en el SQL Editor. Después abre la
+app y escribe ese código: con eso basta, sin correo.
 
 Para el resto de miembros: crea su fila en `studio_members` (role `member`) y
 genera su invitación con `select public.studio_create_invitation('<id>')` desde
