@@ -59,6 +59,19 @@ Metricool, OpusClip y Google Drive / Calendar.
 | Playwright (ya en DANZ App) | Pruebas automáticas de recorridos en móvil. |
 | Skill oficial de Supabase para agentes (`supabase/agent-skills`) | Buenas prácticas de seguridad al programar con Claude o Codex. |
 
+## 7. Plugins y conectores de Claude que se pueden añadir
+| Nombre | Tipo | Para qué |
+|---|---|---|
+| Supabase (oficial) | Plugin | Buenas prácticas de base de datos y seguridad al programar. |
+| code-review (Anthropic) | Plugin | Revisión automática de cada cambio antes de fusionarlo. |
+| Product Management (Anthropic) | Plugin | Lluvia de ideas, especificaciones y hoja de ruta; incluye conexión con Fireflies para actas. |
+| Shopify | Conector | Tienda DANZFLOR: productos y pedidos, base para enlazar con el inventario. |
+| AnythingMCP | Conector | Telegram y más de 180 API sin programar cada integración. |
+| Viberate | Conector | Datos de la industria musical (artistas, festivales, listas) para el sello y el vigía de industria. |
+| Windsor.ai | Conector | Analizar y publicar en Instagram, TikTok y YouTube. |
+
+Ya activos: Playwright, Context7, revisión de seguridad, diseño, marketing y Notion.
+
 ## Lo que se copia de DANZ Collective App
 Ya copiado: reglas de agentes (`AGENTS.md`, `GEMINI.md`), CI con pruebas,
 regla de no gastar sin «autorizo» y búsqueda de secretos. Pendiente cuando haga
