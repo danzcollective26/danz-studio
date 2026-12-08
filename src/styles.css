@@ -279,40 +279,127 @@ textarea:focus-visible, select:focus-visible, input:focus-visible, button:focus-
 .carta-papel .mano .hueco { word-spacing: 0.2em; }
 .carta-papel .carta-saludo.mano .trazo, .carta-papel .carta-fecha.mano .trazo, .carta-papel .carta-despedida .mano .trazo { margin-right: -0.12em; }
 
-/* Estilo Bring!: baldosas cuadradas con icono, verde ácido = por hacer, crema = consultar, oscuro = hecho o secundario */
-.seccion { display: flex; flex-direction: column; gap: 10px; }
-.seccion-titulo { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 2px 0; font-size: .82rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
-.seccion-titulo span { font-family: inherit; letter-spacing: .04em; text-transform: none; font-size: .8rem; color: var(--acid); }
-.baldosas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
-.baldosas.cuatro { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+
+/* ===== Estética DANZ: NeoPOP (CRED) + portadas y títulos de Apple Music ===== */
+:root { --canto: 4px; --pop-acido: #7f9c25; --pop-crema: #9a9482; --pop-oscuro: #3a3a40; }
+
+/* Fondo vivo y translúcido */
+.app { position: relative; isolation: isolate; }
+.app::before {
+  content: ''; position: fixed; inset: 0; z-index: -1; pointer-events: none;
+  background:
+    radial-gradient(70% 45% at 90% -8%, rgba(217, 255, 107, .20), transparent 70%),
+    radial-gradient(55% 40% at -15% 38%, rgba(243, 240, 232, .07), transparent 70%),
+    radial-gradient(60% 40% at 60% 108%, rgba(217, 255, 107, .08), transparent 70%),
+    var(--bg);
+}
+.titulo-grande { font-size: clamp(2.4rem, 12vw, 3.2rem); }
+.card { border-radius: 8px; border-color: #2c2c31; background: rgba(25, 25, 26, .82); backdrop-filter: blur(8px); }
+
+/* NeoPOP: bordes marcados y canto que se hunde */
+.pop { border: 1.5px solid #101011; box-shadow: var(--canto) var(--canto) 0 var(--pop-oscuro); transition: transform .08s ease, box-shadow .08s ease; }
+.pop:active { transform: translate(var(--canto), var(--canto)); box-shadow: 0 0 0 var(--pop-oscuro); }
+.pop.acido { background: var(--acid); color: var(--bg); box-shadow: var(--canto) var(--canto) 0 var(--pop-acido); }
+.pop.crema { background: var(--fg); color: var(--bg); box-shadow: var(--canto) var(--canto) 0 var(--pop-crema); }
+.pop.oscura { background: #18181a; color: var(--fg); border-color: #4a4a50; }
+.pop.acido:active, .pop.crema:active { box-shadow: 0 0 0 transparent; }
+
+.button { border-radius: 4px; border: 1.5px solid #101011; box-shadow: var(--canto) var(--canto) 0 var(--pop-acido); transition: transform .08s ease, box-shadow .08s ease; }
+.button:active:not(:disabled) { transform: translate(var(--canto), var(--canto)); box-shadow: none; }
+.button.ghost { border-color: #5a5a60; box-shadow: var(--canto) var(--canto) 0 #2a2a2e; }
+.chip { border-radius: 4px; }
+.chip.on { box-shadow: 3px 3px 0 var(--pop-acido); }
+
+/* Secciones y baldosas */
+.seccion { display: flex; flex-direction: column; gap: 12px; margin-top: 6px; }
+.seccion-titulo { display: flex; justify-content: space-between; align-items: baseline; margin: 0 2px; font-family: var(--display); font-size: 1.35rem; letter-spacing: .01em; text-transform: uppercase; color: var(--fg); }
+.seccion-titulo.sin-margen { margin: 0; font-size: 1.15rem; }
+.ver-todo { background: none; border: 0; color: var(--acid); font: 700 .85rem Arial, sans-serif; text-transform: none; letter-spacing: 0; cursor: pointer; padding: 6px 0; }
+.baldosas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 12px var(--canto); column-gap: 12px; padding-right: var(--canto); }
+.baldosas.cuatro { grid-template-columns: repeat(4, 1fr); column-gap: 9px; }
 .baldosa {
   position: relative; aspect-ratio: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
-  padding: 10px 6px; border-radius: 14px; border: 0; font: inherit; text-decoration: none; text-align: center; cursor: pointer;
-  transition: transform .12s ease, filter .12s ease;
+  padding: 10px 6px; border-radius: 6px; font: inherit; text-decoration: none; text-align: center; cursor: pointer;
 }
-.baldosa:active { transform: scale(.95); }
-.baldosa:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+.baldosa:focus-visible { outline: 3px solid var(--fg); outline-offset: 3px; }
 .baldosa-icono { width: 44%; height: auto; max-width: 46px; }
-.baldosa-nombre { font-weight: 700; font-size: .8rem; line-height: 1.15; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.baldosa-detalle { position: absolute; top: 7px; right: 9px; font-size: .7rem; font-weight: 800; letter-spacing: .02em; opacity: .75; }
-.baldosa.acido { background: var(--acid); color: var(--bg); }
-.baldosa.crema { background: var(--fg); color: var(--bg); }
-.baldosa.oscura { background: var(--card); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line); }
-.baldosa.hecha { background: #232325; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
-.baldosa.hecha .baldosa-icono { color: var(--acid); }
-.baldosas.cuatro .baldosa { border-radius: 12px; gap: 4px; }
+.baldosa-nombre { font-weight: 800; font-size: .8rem; line-height: 1.15; overflow-wrap: anywhere; }
+.baldosa-detalle { position: absolute; top: 7px; right: 9px; font-size: .68rem; font-weight: 800; opacity: .75; }
+.baldosas.cuatro .baldosa { gap: 4px; }
 .baldosas.cuatro .baldosa-nombre { font-size: .7rem; }
 .baldosas.cuatro .baldosa-icono { width: 40%; }
 
-/* Columnas de la mesa: cada una con su color */
-.baldosa.col-nuevas { background: var(--acid); color: var(--bg); }
-.baldosa.col-debate { background: var(--fg); color: var(--bg); }
-.baldosa.col-aceptadas { background: #2c3a12; color: var(--acid); }
-.baldosa.col-aparcadas { background: #232325; color: var(--muted); }
-.baldosas.cuatro .baldosa:not(.elegida) { filter: saturate(.55) brightness(.72); }
-.baldosas.cuatro .baldosa.elegida { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px currentColor; }
-.baldosa.col-nuevas.elegida, .baldosa.col-debate.elegida { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
-.idea { border-left: 6px solid var(--line); }
+/* Tarjeta destacada al estilo Apple Music */
+.destacada { position: relative; display: block; width: 100%; aspect-ratio: 4 / 3.4; padding: 0; border: 0; border-radius: 12px; overflow: hidden; text-align: left; cursor: pointer; font: inherit; color: var(--fg); box-shadow: 0 18px 50px rgba(0, 0, 0, .55); }
+.destacada .destacada-arte { position: absolute; inset: 0; }
+.destacada-arte .portada-flor { width: 95%; }
+.destacada-velo { position: absolute; inset: 0; background: linear-gradient(180deg, transparent 30%, rgba(16, 16, 17, .55) 58%, rgba(16, 16, 17, .96) 100%); }
+.destacada-texto { position: absolute; left: 0; right: 0; bottom: 0; padding: 18px; display: flex; flex-direction: column; gap: 6px; }
+.destacada-titulo { font-family: var(--display); font-weight: 900; font-size: 1.9rem; line-height: 1; text-transform: uppercase; }
+.destacada-pie { display: flex; align-items: center; gap: 14px; margin-top: 8px; color: #d6d3cb; font-size: .85rem; }
+.pastilla { display: inline-flex; align-items: center; min-height: 38px; padding: 0 18px; border-radius: 4px; font-weight: 900; font-size: .8rem; letter-spacing: .1em; text-transform: uppercase; }
+
+/* Portadas generadas */
+.portada { position: relative; display: block; overflow: hidden; }
+.portada-flor { position: absolute; width: 85%; aspect-ratio: 1; opacity: .92; }
+.portada-flor svg { width: 100%; height: 100%; display: block; }
+.portada-etiqueta { position: absolute; left: 8px; bottom: 7px; text-shadow: 0 1px 6px rgba(0, 0, 0, .55); font-family: var(--display); font-size: .78rem; text-transform: uppercase; letter-spacing: .04em; }
+
+/* Marcador gamificado (CRED) */
+.marcador { display: flex; align-items: center; gap: 16px; padding: 14px 16px; border-radius: 8px; }
+.marcador-texto { margin: 2px 0 0; color: var(--muted); font-size: .9rem; }
+.anillo { position: relative; width: 70px; height: 70px; flex: none; display: grid; place-items: center; }
+.anillo svg { position: absolute; inset: 0; transform: rotate(-90deg); }
+.anillo circle { fill: none; stroke-width: 7; }
+.anillo-fondo { stroke: #2c2c31; }
+.anillo-valor { stroke: var(--acid); stroke-linecap: round; filter: drop-shadow(0 0 6px rgba(217, 255, 107, .55)); transition: stroke-dasharray .6s ease; }
+.anillo-num { font-family: var(--display); font-size: 1.5rem; color: var(--fg); }
+.anillo-num small { font-size: .8rem; color: var(--muted); }
+
+/* Lista tipo canciones */
+.lista-pistas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; }
+.pista { width: 100%; display: flex; align-items: center; gap: 12px; padding: 8px 2px; background: none; border: 0; border-bottom: 1px solid #222226; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.pista-arte { width: 52px; height: 52px; flex: none; border-radius: 5px; }
+.pista-arte .portada-flor { width: 120%; }
+.pista-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+.pista-titulo { font-weight: 700; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.pista-sub { color: var(--muted); font-size: .82rem; }
+.pista-flecha { color: var(--muted); font-size: 1.5rem; padding-right: 4px; }
+.pista-check { width: 24px; color: var(--acid); }
+.pista.hecha .pista-titulo { color: var(--muted); text-decoration: line-through; text-decoration-color: rgba(217, 255, 107, .6); }
+
+/* Carrusel de portadas */
+.carrusel { display: flex; gap: 12px; overflow-x: auto; scroll-snap-type: x mandatory; margin: 0 -16px; padding: 2px 16px 8px; scroll-padding-inline: 16px; scrollbar-width: none; }
+.carrusel::-webkit-scrollbar { display: none; }
+.disco { flex: none; width: 42%; max-width: 180px; scroll-snap-align: start; display: flex; flex-direction: column; gap: 4px; background: none; border: 0; padding: 0; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.disco-arte { width: 100%; aspect-ratio: 1; border-radius: 8px; box-shadow: 0 10px 26px rgba(0, 0, 0, .5); }
+.disco-titulo { font-weight: 700; font-size: .88rem; line-height: 1.2; margin-top: 4px; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.disco-sub { color: var(--muted); font-size: .78rem; }
+
+/* Mesa: columnas de color y fichas con portada */
+.baldosa.col-nuevas { background: var(--acid); color: var(--bg); box-shadow: var(--canto) var(--canto) 0 var(--pop-acido); }
+.baldosa.col-debate { background: var(--fg); color: var(--bg); box-shadow: var(--canto) var(--canto) 0 var(--pop-crema); }
+.baldosa.col-aceptadas { background: #2c3a12; color: var(--acid); border-color: #4d6619; box-shadow: var(--canto) var(--canto) 0 #1a2309; }
+.baldosa.col-aparcadas { background: #232325; color: var(--muted); border-color: #3a3a40; }
+.baldosas.cuatro .baldosa:not(.elegida) { filter: saturate(.5) brightness(.6); }
+.baldosas.cuatro .baldosa.elegida { transform: translate(-1px, -2px); }
+.idea { border-left: 5px solid var(--line); }
 .idea.col-nuevas { border-left-color: var(--acid); }
 .idea.col-debate { border-left-color: var(--fg); }
 .idea.col-aceptadas { border-left-color: #6f8f2a; }
+.idea-cabecera { display: flex; gap: 12px; align-items: center; margin-bottom: 10px; }
+.idea-cabecera .card-title { margin: 0 0 2px; }
+.idea-cabecera .note-meta { margin: 0; }
+.idea-arte { width: 64px; height: 64px; flex: none; border-radius: 6px; }
+.idea-arte .portada-flor { width: 120%; }
+
+/* Barra flotante translúcida */
+.tabbar {
+  left: 10px; right: 10px; bottom: calc(10px + env(safe-area-inset-bottom)); padding-bottom: 0; border-radius: 22px;
+  background: rgba(28, 28, 30, .72); border: 1px solid rgba(255, 255, 255, .08); backdrop-filter: blur(22px) saturate(160%);
+  -webkit-backdrop-filter: blur(22px) saturate(160%); box-shadow: 0 12px 36px rgba(0, 0, 0, .5);
+}
+.tab { min-height: 58px; border-radius: 18px; }
+.tab.active { color: var(--acid); }
+.tab.active .tab-icono { filter: drop-shadow(0 0 6px rgba(217, 255, 107, .6)); }
+.content { padding-bottom: calc(110px + env(safe-area-inset-bottom)); }

@@ -1,22 +1,26 @@
-import { useState, type ComponentType } from 'react'
+import { useEffect, useState, type ComponentType } from 'react'
 import { useAgentSettings } from '../useAgentSettings'
 import { greetingFor } from '../domain/rules'
-import type { Member } from '../supabase'
+import { supabase, type Member } from '../supabase'
 import { InstallButton } from '../pwa/InstallButton'
 import type { useWelcome } from '../useWelcome'
 import type { NotaModo, Tab } from '../App'
 import { DANZ_APP_URL } from '../config'
 import { Tarea } from './Tarea'
+import { Anillo, Portada } from '../brand/Portada'
 import {
-  IconoBandera, IconoCaja, IconoCara, IconoCheck, IconoFlecha, IconoMicro, IconoNota, IconoPizarra, IconoPluma,
+  IconoCaja, IconoCara, IconoCheck, IconoFlecha, IconoMicro, IconoNota, IconoPizarra, IconoPluma,
 } from '../brand/Iconos'
 
 type Welcome = ReturnType<typeof useWelcome>
 type Icono = ComponentType<{ className?: string }>
+type Idea = { id: string; title: string; area: string | null; board_column: string }
 
-/** Baldosa al estilo Bring!: icono grande, nombre corto y color según el estado. */
+const COLUMNA: Record<string, string> = { nuevas: 'Nueva', debate: 'En debate', aceptadas: 'Aceptada', aparcadas: 'Aparcada' }
+
+/** Botón NeoPOP: borde marcado y canto en 3D que se hunde al pulsar. */
 function Baldosa({ Icon, label, detail, tone = 'acido', onClick, href }: {
-  Icon: Icono; label: string; detail?: string; tone?: 'acido' | 'crema' | 'hecha' | 'oscura'; onClick?: () => void; href?: string
+  Icon: Icono; label: string; detail?: string; tone?: 'acido' | 'crema' | 'oscura'; onClick?: () => void; href?: string
 }) {
   const body = (
     <>
@@ -25,8 +29,24 @@ function Baldosa({ Icon, label, detail, tone = 'acido', onClick, href }: {
       {detail && <span className="baldosa-detalle">{detail}</span>}
     </>
   )
-  if (href) return <a className={`baldosa ${tone}`} href={href} target="_blank" rel="noopener noreferrer">{body}</a>
-  return <button type="button" className={`baldosa ${tone}`} onClick={onClick}>{body}</button>
+  if (href) return <a className={`baldosa pop ${tone}`} href={href} target="_blank" rel="noopener noreferrer">{body}</a>
+  return <button type="button" className={`baldosa pop ${tone}`} onClick={onClick}>{body}</button>
+}
+
+function useIdeas() {
+  const [ideas, setIdeas] = useState<Idea[]>([])
+  useEffect(() => {
+    if (!supabase) return
+    let alive = true
+    void supabase
+      .from('studio_board_items')
+      .select('id, title, area, board_column')
+      .order('updated_at', { ascending: false })
+      .limit(10)
+      .then(({ data }) => { if (alive) setIdeas((data ?? []) as Idea[]) })
+    return () => { alive = false }
+  }, [])
+  return ideas
 }
 
 export function Inicio({ member, welcome, onGo, onOpenLetter }: {
@@ -34,6 +54,7 @@ export function Inicio({ member, welcome, onGo, onOpenLetter }: {
 }) {
   const { settings } = useAgentSettings(member.id)
   const [taskId, setTaskId] = useState<string | null>(null)
+  const ideas = useIdeas()
   const task = welcome.tasks.find((item) => item.id === taskId)
 
   if (task) {
@@ -41,13 +62,31 @@ export function Inicio({ member, welcome, onGo, onOpenLetter }: {
   }
 
   const pending = welcome.tasks.filter((item) => !item.completed)
-  const done = welcome.tasks.filter((item) => item.completed)
+  const doneCount = welcome.tasks.length - pending.length
+  const destacada = pending[0]
+
   return (
-    <section className="stack">
+    <section className="stack inicio">
       <header className="hero">
         <p className="eyebrow">{settings.agentName}</p>
-        <h1>{greetingFor(settings, member.display_name)}</h1>
+        <h1 className="titulo-grande">{greetingFor(settings, member.display_name)}</h1>
       </header>
+
+      {destacada && (
+        <button type="button" className="destacada" onClick={() => setTaskId(destacada.id)}>
+          <Portada semilla={destacada.title} className="destacada-arte" />
+          <span className="destacada-velo" />
+          <span className="destacada-texto">
+            <span className="eyebrow">Misión destacada</span>
+            <span className="destacada-titulo">{destacada.title}</span>
+            <span className="destacada-pie">
+              <span className="pastilla pop acido">Seguir</span>
+              <span>{destacada.done.length} de {destacada.steps.length} pasos</span>
+            </span>
+          </span>
+        </button>
+      )}
+
       <InstallButton />
 
       <div className="seccion">
@@ -61,24 +100,56 @@ export function Inicio({ member, welcome, onGo, onOpenLetter }: {
 
       {welcome.tasks.length > 0 && (
         <div className="seccion">
-          <h2 className="seccion-titulo">Tus misiones <span>{pending.length ? `${pending.length} por hacer` : 'todo hecho'}</span></h2>
-          <div className="baldosas">
-            {pending.map((item) => (
-              <Baldosa key={item.id} Icon={IconoBandera} label={item.title} detail={`${item.done.length}/${item.steps.length}`} onClick={() => setTaskId(item.id)} />
-            ))}
-            {done.map((item) => (
-              <Baldosa key={item.id} Icon={IconoCheck} label={item.title} tone="hecha" onClick={() => setTaskId(item.id)} />
-            ))}
+          <div className="marcador pop oscura">
+            <Anillo valor={doneCount} total={welcome.tasks.length} />
+            <div>
+              <h2 className="seccion-titulo sin-margen">Tus misiones</h2>
+              <p className="marcador-texto">{pending.length ? `Te quedan ${pending.length}. ¡Vamos!` : 'Todo hecho. Eres un crack.'}</p>
+            </div>
           </div>
+          <ul className="lista-pistas">
+            {welcome.tasks.map((item) => (
+              <li key={item.id}>
+                <button type="button" className={item.completed ? 'pista hecha' : 'pista'} onClick={() => setTaskId(item.id)}>
+                  <Portada semilla={item.title} className="pista-arte" />
+                  <span className="pista-texto">
+                    <span className="pista-titulo">{item.title}</span>
+                    <span className="pista-sub">{item.completed ? 'Hecha' : `${item.done.length}/${item.steps.length} pasos`}</span>
+                  </span>
+                  {item.completed ? <IconoCheck className="pista-check" /> : <span className="pista-flecha" aria-hidden="true">›</span>}
+                </button>
+              </li>
+            ))}
+          </ul>
         </div>
       )}
+
+      <div className="seccion">
+        <h2 className="seccion-titulo">
+          En la mesa
+          <button type="button" className="ver-todo" onClick={() => onGo('mesa')}>Ver todo</button>
+        </h2>
+        {ideas.length === 0 ? (
+          <p className="muted small">Aún no hay ideas. Escribid notas y el agente las pondrá aquí.</p>
+        ) : (
+          <div className="carrusel">
+            {ideas.map((idea) => (
+              <button type="button" key={idea.id} className="disco" onClick={() => onGo('mesa')}>
+                <Portada semilla={idea.title} etiqueta={idea.area ?? undefined} className="disco-arte" />
+                <span className="disco-titulo">{idea.title}</span>
+                <span className="disco-sub">{COLUMNA[idea.board_column] ?? ''}</span>
+              </button>
+            ))}
+          </div>
+        )}
+      </div>
 
       <div className="seccion">
         <h2 className="seccion-titulo">El colectivo</h2>
         <div className="baldosas">
           <Baldosa Icon={IconoPizarra} label="Mesa" tone="crema" onClick={() => onGo('mesa')} />
           <Baldosa Icon={IconoCaja} label="Material" tone="oscura" detail="pronto" onClick={() => onGo('material')} />
-          <Baldosa Icon={IconoCara} label="Mi agente" tone="crema" onClick={() => onGo('yo')} />
+          <Baldosa Icon={IconoCara} label="Mi agente" tone="oscura" onClick={() => onGo('yo')} />
           {welcome.letter && <Baldosa Icon={IconoPluma} label="Tu carta" tone="oscura" onClick={onOpenLetter} />}
           <Baldosa Icon={IconoFlecha} label="DANZ App" tone="oscura" href={DANZ_APP_URL} />
         </div>
