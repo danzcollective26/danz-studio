@@ -175,5 +175,29 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
 select pg_temp.check((select count(*) from public.studio_welcome_letters where seen_at is not null) = 1, 'el admin ve quién ha leído');
 reset role;
 
+-- Adjuntos: el autor sube a su nota; quien ve la nota ve el adjunto; nadie más.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+insert into public.studio_notes(id, member_id, body, visibility) values
+  ('40000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-00000000000b', 'Audio público', 'publica'),
+  ('40000000-0000-0000-0000-000000000002', '10000000-0000-0000-0000-00000000000b', 'Audio privado', 'privada');
+insert into storage.objects(bucket_id, name) values
+  ('studio-adjuntos', '10000000-0000-0000-0000-00000000000b/40000000-0000-0000-0000-000000000001/audio.ogg'),
+  ('studio-adjuntos', '10000000-0000-0000-0000-00000000000b/40000000-0000-0000-0000-000000000002/audio.ogg');
+do $$ begin
+  insert into storage.objects(bucket_id, name) values ('studio-adjuntos', '10000000-0000-0000-0000-00000000000c/40000000-0000-0000-0000-000000000001/x.ogg');
+  raise exception 'FALLO: subió un adjunto a nombre de otro';
+exception when insufficient_privilege then null; end $$;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check((select count(*) from storage.objects) = 1, 'otro miembro solo ve el adjunto de la nota pública');
+do $$ begin
+  insert into storage.objects(bucket_id, name) values ('studio-adjuntos', '10000000-0000-0000-0000-00000000000b/40000000-0000-0000-0000-000000000001/y.ogg');
+  raise exception 'FALLO: subió un adjunto a la nota de otro';
+exception when insufficient_privilege then null; end $$;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check((select count(*) from storage.objects) = 0, 'el VIP no ve adjuntos');
+reset role;
+
 rollback;
 \echo 'Permisos OK'
