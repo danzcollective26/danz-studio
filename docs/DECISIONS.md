@@ -23,3 +23,5 @@ Estado: **solicitado** (lo pidió el propietario), **propuesta** (falta aprobaci
 | D016 | Costes de producción (proveedores, márgenes, pagos): visibles para **todos los miembros del colectivo** con cuenta; nunca para el público ni en la app pública. | solicitado | 08/12/2026 |
 | D017 | El inventario de Studio se **programa desde cero** (no se usa InvenTree); se puede tomar como referencia de diseño. | solicitado | 08/12/2026 |
 | D018 | Diez miembros iniciales con cuenta en la mesa. La lista de nombres se guarda en la base de datos, no en Git. | solicitado | 08/12/2026 |
+| D019 | Áreas del colectivo: Moda (DANZFLOR), Foto y vídeo, DJs, DANZERS (fiestas), Sello musical, Redes e Impresión 3D. Todos participan en todo, pero cada área tiene uno o varios referentes. La mesa usa estas áreas para clasificar ideas y dirigir preguntas; la asignación de personas a áreas se guarda en la base de datos, no en Git. | solicitado | 08/12/2026 |
+| D020 | Propuesta: el inventario de Studio cubre también la impresión 3D (filamento como consumible, piezas impresas como producto, muestra o regalo), no solo textil. | propuesta | 08/12/2026 |

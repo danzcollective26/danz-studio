@@ -2,7 +2,7 @@
 
 - Autor:
 - Fecha:
-- Área: música / moda / eventos / Arcade / app / Studio / otra
+- Área: moda / foto y vídeo / DJs / DANZERS / sello / redes / impresión 3D / app / Studio / otra
 - Estado: nueva
 
 ## La idea
