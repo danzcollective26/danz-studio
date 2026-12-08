@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState } from 'react'
 import { sanitizeDone, sanitizeSteps, isComplete, type TaskStep } from './domain/tasks'
 import { supabase } from './supabase'
 
-export type Letter = { title: string; body: string; signature: string; seen_at: string | null }
+export type Letter = { title: string; body: string; signature: string; seen_at: string | null; photo_data: string | null }
 export type Task = { id: string; title: string; intro: string; steps: TaskStep[]; done: number[]; completed: boolean }
 
 /** Carta de bienvenida y tareas guiadas del miembro. */
@@ -14,7 +14,7 @@ export function useWelcome(memberId: string | null) {
     if (!supabase || !memberId) return
     let alive = true
     void Promise.all([
-      supabase.from('studio_welcome_letters').select('title, body, signature, seen_at').eq('member_id', memberId).maybeSingle(),
+      supabase.from('studio_welcome_letters').select('title, body, signature, seen_at, photo_data').eq('member_id', memberId).maybeSingle(),
       supabase.from('studio_tasks').select('id, title, intro, steps, done_steps').eq('member_id', memberId).order('sort'),
     ]).then(([letterResult, taskResult]) => {
       if (!alive) return
