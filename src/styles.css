@@ -77,7 +77,7 @@ textarea:focus-visible, select:focus-visible, input:focus-visible, button:focus-
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px; min-height: 60px;
   background: none; border: 0; color: var(--muted); font-size: 0.68rem; text-decoration: none; cursor: pointer;
 }
-.tab span { font-size: 1.2rem; line-height: 1; }
+.tab-icono { width: 24px; height: 24px; }
 .tab.active { color: var(--acid); font-weight: 700; }
 
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; animation: none !important; } }
@@ -278,3 +278,41 @@ textarea:focus-visible, select:focus-visible, input:focus-visible, button:focus-
 .carta-papel .mano .trazo { margin-right: -0.32em; }
 .carta-papel .mano .hueco { word-spacing: 0.2em; }
 .carta-papel .carta-saludo.mano .trazo, .carta-papel .carta-fecha.mano .trazo, .carta-papel .carta-despedida .mano .trazo { margin-right: -0.12em; }
+
+/* Estilo Bring!: baldosas cuadradas con icono, verde ácido = por hacer, crema = consultar, oscuro = hecho o secundario */
+.seccion { display: flex; flex-direction: column; gap: 10px; }
+.seccion-titulo { display: flex; justify-content: space-between; align-items: baseline; margin: 6px 2px 0; font-size: .82rem; letter-spacing: .14em; text-transform: uppercase; color: var(--muted); }
+.seccion-titulo span { font-family: inherit; letter-spacing: .04em; text-transform: none; font-size: .8rem; color: var(--acid); }
+.baldosas { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.baldosas.cuatro { grid-template-columns: repeat(4, 1fr); gap: 6px; }
+.baldosa {
+  position: relative; aspect-ratio: 1; min-width: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 6px;
+  padding: 10px 6px; border-radius: 14px; border: 0; font: inherit; text-decoration: none; text-align: center; cursor: pointer;
+  transition: transform .12s ease, filter .12s ease;
+}
+.baldosa:active { transform: scale(.95); }
+.baldosa:focus-visible { outline: 3px solid var(--fg); outline-offset: 2px; }
+.baldosa-icono { width: 44%; height: auto; max-width: 46px; }
+.baldosa-nombre { font-weight: 700; font-size: .8rem; line-height: 1.15; overflow-wrap: anywhere; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
+.baldosa-detalle { position: absolute; top: 7px; right: 9px; font-size: .7rem; font-weight: 800; letter-spacing: .02em; opacity: .75; }
+.baldosa.acido { background: var(--acid); color: var(--bg); }
+.baldosa.crema { background: var(--fg); color: var(--bg); }
+.baldosa.oscura { background: var(--card); color: var(--fg); box-shadow: inset 0 0 0 1px var(--line); }
+.baldosa.hecha { background: #232325; color: var(--muted); box-shadow: inset 0 0 0 1px var(--line); }
+.baldosa.hecha .baldosa-icono { color: var(--acid); }
+.baldosas.cuatro .baldosa { border-radius: 12px; gap: 4px; }
+.baldosas.cuatro .baldosa-nombre { font-size: .7rem; }
+.baldosas.cuatro .baldosa-icono { width: 40%; }
+
+/* Columnas de la mesa: cada una con su color */
+.baldosa.col-nuevas { background: var(--acid); color: var(--bg); }
+.baldosa.col-debate { background: var(--fg); color: var(--bg); }
+.baldosa.col-aceptadas { background: #2c3a12; color: var(--acid); }
+.baldosa.col-aparcadas { background: #232325; color: var(--muted); }
+.baldosas.cuatro .baldosa:not(.elegida) { filter: saturate(.55) brightness(.72); }
+.baldosas.cuatro .baldosa.elegida { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px currentColor; }
+.baldosa.col-nuevas.elegida, .baldosa.col-debate.elegida { box-shadow: 0 0 0 2px var(--bg), 0 0 0 4px var(--fg); }
+.idea { border-left: 6px solid var(--line); }
+.idea.col-nuevas { border-left-color: var(--acid); }
+.idea.col-debate { border-left-color: var(--fg); }
+.idea.col-aceptadas { border-left-color: #6f8f2a; }
