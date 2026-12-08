@@ -3,6 +3,7 @@ import { LENGTHS, TONES, greetingFor, type AgentSettings } from '../domain/rules
 import { supabase, type Member } from '../supabase'
 import { useAgentSettings } from '../useAgentSettings'
 import { AtajoIphone } from './AtajoIphone'
+import { FotosCartas } from './FotosCartas'
 
 const HUMOR = ['Serio', 'Un toque', 'Con gracia', 'Sin filtro']
 
@@ -98,6 +99,7 @@ export function Yo({ member }: { member: Member }) {
       </form>
 
       {member.role !== 'vip' && <AtajoIphone />}
+      {member.role === 'admin' && <FotosCartas />}
 
       <button className="button ghost" onClick={() => void supabase?.auth.signOut()}>Cerrar sesión</button>
     </section>
