@@ -1,5 +1,4 @@
-# Comprobación documental: archivos obligatorios y búsqueda de secretos.
-# No sustituye tests de aplicación (aún no hay código).
+# Comprobaciones: archivos obligatorios, secretos, app (tests y build) y permisos de base de datos.
 name: Comprobación DANZ Studio
 
 on:
@@ -28,3 +27,39 @@ jobs:
             echo "Posible secreto encontrado. Retíralo y rota la clave."; exit 1
           fi
           echo "Sin secretos detectados."
+
+  app:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      # Sin package-lock.json todavía: npm install. Cuando exista el lockfile, cambiar a npm ci.
+      - run: npm install --no-audit --no-fund
+      - run: npm test
+      - run: npm run build
+
+  database:
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    services:
+      postgres:
+        image: postgres:17
+        env:
+          POSTGRES_PASSWORD: postgres
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres" --health-interval 5s --health-timeout 5s --health-retries 10
+    env:
+      PGHOST: localhost
+      PGUSER: postgres
+      PGPASSWORD: postgres
+    steps:
+      - uses: actions/checkout@v4
+      - name: Migraciones y pruebas de permisos (datos sintéticos)
+        run: |
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/stub_supabase.sql
+          for f in supabase/migrations/*.sql; do psql -v ON_ERROR_STOP=1 -q -f "$f"; done
+          psql -v ON_ERROR_STOP=1 -q -f supabase/tests/permissions.sql

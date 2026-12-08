@@ -31,12 +31,15 @@ versionado y PR separados en ambos repositorios.
 | Saber qué está decidido | `docs/DECISIONS.md` |
 | Ver qué falta y en qué orden | `docs/BACKLOG.md` |
 | Calcular un precio de venta | `docs/ESCANDALLO.md` |
+| Poner en marcha la app | `docs/PUESTA_EN_MARCHA.md` |
 | Soltar una idea o una nota | `mesa/README.md` |
 | Trabajar como agente (Claude, Codex, Gemini…) | `AGENTS.md` |
 
 ## Estado
 
 - Propuesto: todo lo descrito en `docs/`.
-- Implementado: estructura del repositorio, documentación, plantillas y una
-  comprobación automática de archivos y secretos (`.github/workflows/check.yml`).
-- Probado / publicado: nada todavía.
+- Implementado: documentación, plantillas y la base de la app (F0): cuentas por
+  invitación, personalización del agente, pestaña a DANZ App y permisos.
+- Probado: reglas de dominio, permisos de base de datos en PostgreSQL local y
+  vista móvil (390 y 320 px) con datos simulados.
+- Publicado: nada todavía (falta crear Supabase y Vercel).
