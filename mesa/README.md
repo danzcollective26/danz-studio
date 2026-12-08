@@ -3,6 +3,8 @@
 Espacio común para soltar ideas, notas y peticiones, y para que Claude lo ordene,
 proponga mejoras y ayude con los desacuerdos.
 
+Participan **todos los miembros del colectivo**, cada uno con su cuenta.
+
 ## Estructura
 | Carpeta / archivo | Para qué |
 |---|---|

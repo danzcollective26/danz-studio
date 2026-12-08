@@ -9,7 +9,9 @@
       con ambos como administradores.
 - [ ] Proteger `main` (PR con una aprobación, sin force-push) cuando el plan lo permita.
 - [x] Canal móvil y notas privadas: ver D008, D009 y D010.
-- [ ] Decidir quién está en la mesa.
+- [x] Quién está en la mesa: todos los miembros del colectivo (D011).
+- [ ] Lista de miembros y sus cuentas (fuera de Git) e invitaciones al repositorio.
+- [ ] Acordar permisos por rol para la parte de producción.
 
 ## P1 — Mesa (primer módulo con código)
 - [ ] PWA mínima con cuentas por persona y apartado «Mesa»: ideas, peticiones,
