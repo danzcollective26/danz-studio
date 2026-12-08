@@ -8,6 +8,8 @@ import { Yo } from './screens/Yo'
 import { Proximamente } from './screens/Proximamente'
 import { Notas } from './screens/Notas'
 import { Mesa } from './screens/Mesa'
+import { Carta } from './screens/Carta'
+import { useWelcome } from './useWelcome'
 
 const TABS = [
   { id: 'inicio', label: 'Inicio', icon: '◎' },
@@ -31,6 +33,8 @@ export function App() {
   const [loading, setLoading] = useState(Boolean(supabase))
   const [loadError, setLoadError] = useState(false)
   const [tab, setTab] = useState<Tab>(initialTab)
+  const [letterOpen, setLetterOpen] = useState(false)
+  const welcome = useWelcome(member && member !== 'cargando' ? member.id : null)
 
   const refreshMember = useCallback(async () => {
     setLoadError(false)
@@ -89,10 +93,23 @@ export function App() {
     return <Shell><Entrar onLinked={refreshMember} checking={Boolean(session) && member === 'cargando'} /></Shell>
   }
 
+  if (welcome.letter && (letterOpen || !welcome.letter.seen_at)) {
+    return (
+      <Carta
+        letter={welcome.letter}
+        name={member.display_name}
+        onClose={() => {
+          setLetterOpen(false)
+          if (!welcome.letter?.seen_at) void welcome.markSeen()
+        }}
+      />
+    )
+  }
+
   return (
     <div className="app">
       <main className="content">
-        {tab === 'inicio' && <Inicio member={member} />}
+        {tab === 'inicio' && <Inicio member={member} welcome={welcome} onOpenLetter={() => setLetterOpen(true)} />}
         {tab === 'notas' && <Notas member={member} startNew={startNew} />}
         {tab === 'mesa' && <Mesa member={member} />}
         {tab === 'material' && <Proximamente title="Material" text="Ropa, piezas 3D, filamento y préstamos, con avisos para devolver." />}
