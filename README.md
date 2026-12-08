@@ -25,6 +25,7 @@ versionado y PR separados en ambos repositorios.
 
 | Quiero… | Leer |
 |---|---|
+| Entender la visión general | `docs/VISION.md` |
 | Entender el producto | `docs/PRODUCTO.md` |
 | Ver la arquitectura propuesta | `docs/ARQUITECTURA.md` |
 | Saber qué está decidido | `docs/DECISIONS.md` |
