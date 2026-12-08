@@ -3,7 +3,6 @@ import type { Session } from '@supabase/supabase-js'
 import { DANZ_APP_URL } from './config'
 import { supabase, loadCurrentMember, type Member } from './supabase'
 import { Entrar } from './screens/Entrar'
-import { Invitacion } from './screens/Invitacion'
 import { Inicio } from './screens/Inicio'
 import { Yo } from './screens/Yo'
 import { Proximamente } from './screens/Proximamente'
@@ -24,13 +23,14 @@ function initialTab(): Tab {
 
 export function App() {
   const [session, setSession] = useState<Session | null>(null)
-  const [member, setMember] = useState<Member | null>(null)
+  const [member, setMember] = useState<Member | null | 'cargando'>(null)
   const [loading, setLoading] = useState(Boolean(supabase))
   const [loadError, setLoadError] = useState(false)
   const [tab, setTab] = useState<Tab>(initialTab)
 
   const refreshMember = useCallback(async () => {
     setLoadError(false)
+    setMember((current) => (current && current !== 'cargando' ? current : 'cargando'))
     try {
       setMember(await loadCurrentMember())
     } catch {
@@ -70,7 +70,6 @@ export function App() {
     )
   }
   if (loading) return <Shell><p className="muted center">Cargando…</p></Shell>
-  if (!session) return <Shell><Entrar /></Shell>
   if (loadError) {
     return (
       <Shell>
@@ -81,7 +80,10 @@ export function App() {
       </Shell>
     )
   }
-  if (!member) return <Shell><Invitacion onLinked={refreshMember} /></Shell>
+  if (!session || !member || member === 'cargando') {
+    // Entrar sigue montado mientras se comprueba el miembro, para no perder el estado del canje.
+    return <Shell><Entrar onLinked={refreshMember} checking={Boolean(session) && member === 'cargando'} /></Shell>
+  }
 
   return (
     <div className="app">
