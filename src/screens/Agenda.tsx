@@ -17,18 +17,22 @@ function useAgenda(pasados: boolean) {
     if (!supabase) return
     const hoy = hoyMadrid()
     const desde = new Date(`${pasados ? sumarDias(hoy, -60) : sumarDias(hoy, -1)}T00:00:00Z`).toISOString()
-    const [e, r, m, reu] = await Promise.all([
+    const [e, r, m, reu, lan] = await Promise.all([
       supabase.from('studio_events').select('id, title, kind, starts_at, ends_at, all_day, place, notes, created_by').gte('starts_at', desde).order('starts_at').limit(200),
       supabase.from('studio_event_rsvps').select('event_id, member_id, answer'),
       supabase.from('studio_members').select('id, display_name').eq('active', true).neq('role', 'vip').order('display_name'),
       supabase.from('studio_meetings').select('id, title, scheduled_at, place, status').gte('scheduled_at', desde).order('scheduled_at').limit(50),
+      supabase.from('studio_releases').select('id, title, artist, release_date').gte('release_date', desde.slice(0, 10)).limit(50),
     ])
     const propios = ((e.data ?? []) as Fila[]).map((x) => ({ ...x, origen: 'evento' as const }))
     const reuniones = ((reu.data ?? []) as { id: string; title: string; scheduled_at: string; place: string | null }[]).map((x) => ({
       id: x.id, title: x.title, kind: 'reunion', starts_at: x.scheduled_at, ends_at: null, all_day: false, place: x.place, notes: null, origen: 'reunion' as const, created_by: null,
     }))
+    const lanzamientos = ((lan.data ?? []) as { id: string; title: string; artist: string; release_date: string }[]).map((x) => ({
+      id: x.id, title: `${x.title} · ${x.artist}`, kind: 'lanzamiento', starts_at: desdeLocal(`${x.release_date}T12:00`), ends_at: null, all_day: true, place: null, notes: null, origen: 'lanzamiento' as const, created_by: null,
+    }))
     const ahora = Date.now() - 6 * 3_600_000
-    setEventos([...propios, ...reuniones].filter((x) => pasados || Date.parse(x.ends_at ?? x.starts_at) >= ahora || x.all_day && x.starts_at.slice(0, 10) >= hoy))
+    setEventos([...propios, ...reuniones, ...lanzamientos].filter((x) => pasados || Date.parse(x.ends_at ?? x.starts_at) >= ahora || x.all_day && x.starts_at.slice(0, 10) >= hoy))
     setRespuestas((r.data ?? []) as Respuesta[])
     setMiembros((m.data ?? []) as MiembroBreve[])
     setCargando(false)
@@ -54,7 +58,7 @@ function anadirACalendario(e: EventoAgenda) {
 
 type Vista = { tipo: 'lista' } | { tipo: 'evento'; id: string } | { tipo: 'editar'; id: string | null }
 
-export function Agenda({ member, onVolver, onReuniones }: { member: Member; onVolver: () => void; onReuniones: () => void }) {
+export function Agenda({ member, onVolver, onReuniones, onSello }: { member: Member; onVolver: () => void; onReuniones: () => void; onSello: () => void }) {
   const [pasados, setPasados] = useState(false)
   const datos = useAgenda(pasados)
   const [vista, setVista] = useState<Vista>({ tipo: 'lista' })
@@ -102,7 +106,7 @@ export function Agenda({ member, onVolver, onReuniones }: { member: Member; onVo
                   const van = datos.respuestas.filter((r) => r.event_id === e.id && r.answer === 'voy').length
                   const mia = datos.respuestas.find((r) => r.event_id === e.id && r.member_id === member.id)?.answer
                   return (
-                    <button key={e.id} type="button" className={`agenda-evento tipo-${e.kind}`} onClick={() => (e.origen === 'reunion' ? onReuniones() : ir({ tipo: 'evento', id: e.id }))}>
+                    <button key={e.id} type="button" className={`agenda-evento tipo-${e.kind}`} onClick={() => (e.origen === 'reunion' ? onReuniones() : e.origen === 'lanzamiento' ? onSello() : ir({ tipo: 'evento', id: e.id }))}>
                       <span className="agenda-hora">{e.all_day ? 'Todo el día' : hora(e.starts_at)}</span>
                       <strong>{e.title}</strong>
                       <span className="muted small">{tipoEvento(e.kind)}{e.place ? ` · ${e.place}` : ''}{e.origen === 'evento' && van ? ` · van ${van}` : ''}</span>
