@@ -783,3 +783,38 @@ textarea.motivo { min-height: 70px; }
 .fila-campos > label, .fila-campos > input, .fila-campos > select { min-width: 0; }
 input, select, textarea { min-width: 0; max-width: 100%; }
 .fila-fechas { display: flex; flex-direction: column; gap: 12px; }
+
+/* ===== Sello ===== */
+.fases { display: flex; gap: 6px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; }
+.fases::-webkit-scrollbar { display: none; }
+.fases .chip { flex: none; }
+.discos-sello { display: flex; flex-direction: column; gap: 10px; }
+.disco-sello { display: flex; gap: 14px; align-items: center; padding: 10px; border-radius: 10px; background: #18181a; border: 1.5px solid #3a3a40; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.disco-sello-arte { width: 92px; height: 92px; flex: none; border-radius: 6px; box-shadow: 0 8px 20px rgba(0, 0, 0, .45); }
+.disco-sello-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.disco-sello-texto strong { font-size: 1.05rem; }
+.disco-sello-fase { font-size: .82rem; font-weight: 800; color: var(--acid); }
+.disco-sello-tareas { font-size: .78rem; color: var(--muted); }
+.disco-sello-tareas.tarde { color: #ff8a80; font-weight: 700; }
+.lanzamiento-cabecera { display: flex; flex-direction: column; gap: 14px; }
+.lanzamiento-arte { width: 100%; aspect-ratio: 1; max-width: 340px; align-self: center; border-radius: 10px; box-shadow: 0 20px 50px rgba(0, 0, 0, .6); }
+.lanzamiento-arte .portada-etiqueta { font-size: 1.2rem; left: 14px; bottom: 12px; }
+.lanzamiento-info .eyebrow { margin: 0; }
+.lanzamiento-titulo { margin: 4px 0 0; font-size: clamp(2rem, 10vw, 2.8rem); }
+.lanzamiento-artista { margin: 4px 0 0; font-size: 1.2rem; font-weight: 700; color: #d6d3cb; }
+.lanzamiento-fecha { margin: 6px 0 0; font-weight: 800; color: var(--acid); }
+.fases-linea { display: flex; gap: 4px; overflow-x: auto; margin: 0 -16px; padding: 0 16px 4px; scrollbar-width: none; }
+.fases-linea::-webkit-scrollbar { display: none; }
+.fase-paso { flex: none; padding: 8px 10px; border-radius: 4px; border: 1.5px solid #3a3a40; background: #18181a; color: var(--muted); font: 700 .78rem Arial, sans-serif; cursor: pointer; }
+.fase-paso.hecho { background: #2c3a12; color: var(--acid); border-color: #4d6619; }
+.fase-paso.actual { background: var(--acid); color: var(--bg); border-color: #101011; box-shadow: 3px 3px 0 var(--pop-acido); }
+.tareas-sello { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 6px; }
+.tarea-sello { width: 100%; display: flex; align-items: center; gap: 10px; padding: 10px 12px; border-radius: 8px; background: #18181a; border: 1px solid #2c2c31; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.tarea-check { width: 24px; height: 24px; flex: none; display: grid; place-items: center; border-radius: 5px; border: 2px solid #4a4a50; font-weight: 900; color: var(--bg); }
+.tarea-sello.hecha .tarea-check { background: var(--acid); border-color: var(--acid); }
+.tarea-sello.hecha .tarea-texto { color: var(--muted); text-decoration: line-through; }
+.tarea-sello.tarde { border-color: #ff5a4e; }
+.tarea-sello.tarde .tarea-fecha { color: #ff8a80; font-weight: 800; }
+.tarea-texto { flex: 1; min-width: 0; }
+.tarea-fecha { font-size: .78rem; color: var(--muted); }
+.enlace-campo { font-size: .9rem; }

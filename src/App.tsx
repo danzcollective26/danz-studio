@@ -13,6 +13,7 @@ import { Reuniones } from './screens/Reuniones'
 import { Comunicados } from './screens/Comunicados'
 import { Contactos } from './screens/Contactos'
 import { Agenda } from './screens/Agenda'
+import { Sello } from './screens/Sello'
 import { Carta } from './screens/Carta'
 import { Guia, guiaVista } from './screens/Guia'
 import { useWelcome } from './useWelcome'
@@ -27,7 +28,7 @@ const TABS = [
   { id: 'yo', label: 'Yo', Icon: IconoCara },
 ] as const
 // «reuniones» no va en la barra: se abre desde la Mesa y desde Inicio.
-export type Tab = (typeof TABS)[number]['id'] | 'reuniones' | 'comunicados' | 'contactos' | 'agenda'
+export type Tab = (typeof TABS)[number]['id'] | 'reuniones' | 'comunicados' | 'contactos' | 'agenda' | 'sello'
 export type NotaModo = 'nueva' | 'dictar' | null
 
 const startNew = new URLSearchParams(window.location.search).get('nueva') === '1'
@@ -35,7 +36,7 @@ const comunicadoInicial = new URLSearchParams(window.location.search).get('id')
 
 function initialTab(): Tab {
   const wanted = new URLSearchParams(window.location.search).get('pestana')
-  if (wanted === 'reuniones' || wanted === 'comunicados' || wanted === 'contactos' || wanted === 'agenda') return wanted
+  if (wanted === 'reuniones' || wanted === 'comunicados' || wanted === 'contactos' || wanted === 'agenda' || wanted === 'sello') return wanted
   return TABS.find((tab) => tab.id === wanted)?.id ?? 'inicio'
 }
 
@@ -143,7 +144,8 @@ export function App() {
         {tab === 'inicio' && <Inicio member={member} welcome={welcome} onGo={go} onOpenLetter={() => setLetterOpen(true)} onOpenGuia={() => setGuiaOpen(true)} />}
         {tab === 'notas' && <Notas key={notaModo ?? 'lista'} member={member} startNew={notaModo !== null} startDictation={notaModo === 'dictar'} />}
         {tab === 'mesa' && <Mesa member={member} onReuniones={() => go('reuniones')} />}
-        {tab === 'agenda' && <Agenda member={member} onVolver={() => go('inicio')} onReuniones={() => go('reuniones')} />}
+        {tab === 'sello' && <Sello member={member} onVolver={() => go('inicio')} />}
+        {tab === 'agenda' && <Agenda member={member} onVolver={() => go('inicio')} onReuniones={() => go('reuniones')} onSello={() => go('sello')} />}
         {tab === 'contactos' && <Contactos member={member} onVolver={() => go('inicio')} />}
         {tab === 'comunicados' && <Comunicados member={member} inicial={comunicadoInicial} onVolver={() => go('inicio')} />}
         {tab === 'reuniones' && <Reuniones member={member} onVolver={() => go('mesa')} />}
@@ -155,7 +157,7 @@ export function App() {
         {TABS.map((item) => (
           <button
             key={item.id}
-            className={item.id === tab || (tab === 'reuniones' && item.id === 'mesa') || ((tab === 'comunicados' || tab === 'contactos' || tab === 'agenda') && item.id === 'inicio') ? 'tab active' : 'tab'}
+            className={item.id === tab || (tab === 'reuniones' && item.id === 'mesa') || ((tab === 'comunicados' || tab === 'contactos' || tab === 'agenda' || tab === 'sello') && item.id === 'inicio') ? 'tab active' : 'tab'}
             aria-current={item.id === tab ? 'page' : undefined}
             onClick={() => go(item.id)}
           >

@@ -20,7 +20,7 @@ export type EventoAgenda = {
   all_day: boolean
   place: string | null
   notes: string | null
-  origen: 'evento' | 'reunion'
+  origen: 'evento' | 'reunion' | 'lanzamiento'
 }
 
 export const diaMadrid = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date(iso))

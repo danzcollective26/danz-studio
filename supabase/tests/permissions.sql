@@ -513,5 +513,24 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
 select pg_temp.check((select count(*) from public.studio_events) = 0, 'el VIP no ve la agenda');
 reset role;
 
+-- Sello (D062).
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+insert into public.studio_releases(id, title, artist, catalog_no, created_by) values
+  ('70000000-0000-0000-0000-000000000001', 'Noche cerrada', 'León', 'DANZ001', '10000000-0000-0000-0000-00000000000b');
+do $$ begin
+  insert into public.studio_releases(title, artist, catalog_no, created_by) values ('Otro', 'Tomy', 'DANZ001', '10000000-0000-0000-0000-00000000000b');
+  raise exception 'FALLO: número de catálogo repetido';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+update public.studio_releases set stage = 'master' where id = '70000000-0000-0000-0000-000000000001';
+delete from public.studio_releases;
+reset role;
+select pg_temp.check((select stage from public.studio_releases) = 'master', 'C ayuda a mover la fase');
+select pg_temp.check((select count(*) from public.studio_releases) = 1, 'C no borra el lanzamiento de B');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check((select count(*) from public.studio_releases) = 0, 'el VIP no ve el sello');
+reset role;
+
 rollback;
 \echo 'Permisos OK'
