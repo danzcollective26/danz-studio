@@ -7,6 +7,7 @@ import type { useWelcome } from '../useWelcome'
 import type { NotaModo, Tab } from '../App'
 import { DANZ_APP_URL } from '../config'
 import { fechaCorta, plazo } from '../domain/material'
+import { fechaHora } from '../domain/reuniones'
 import { Tarea } from './Tarea'
 import { Anillo, Portada } from '../brand/Portada'
 import { YeppoFlor } from '../brand/YeppoFlor'
@@ -57,6 +58,27 @@ function useMisPrestamos(memberId: string) {
   return lista
 }
 
+type ProximaReunion = { id: string; title: string; scheduled_at: string; status: string }
+
+function useProximaReunion() {
+  const [reunion, setReunion] = useState<ProximaReunion | null>(null)
+  useEffect(() => {
+    if (!supabase) return
+    let alive = true
+    const desde = new Date(Date.now() - 6 * 3_600_000).toISOString()
+    void supabase
+      .from('studio_meetings')
+      .select('id, title, scheduled_at, status')
+      .neq('status', 'cerrada')
+      .gte('scheduled_at', desde)
+      .order('scheduled_at')
+      .limit(1)
+      .then(({ data }) => { if (alive) setReunion(((data ?? [])[0] ?? null) as ProximaReunion | null) })
+    return () => { alive = false }
+  }, [])
+  return reunion
+}
+
 function useIdeas() {
   const [ideas, setIdeas] = useState<Idea[]>([])
   useEffect(() => {
@@ -80,6 +102,7 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia }: {
   const [taskId, setTaskId] = useState<string | null>(null)
   const ideas = useIdeas()
   const prestamos = useMisPrestamos(member.id)
+  const reunion = useProximaReunion()
   const primero = prestamos[0]
   const plazoPrimero = primero ? plazo(primero.due_on) : null
   const task = welcome.tasks.find((item) => item.id === taskId)
@@ -115,6 +138,17 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia }: {
       )}
 
       <InstallButton />
+
+      {reunion && (
+        <button type="button" className={`recordatorio ${reunion.status === 'en_curso' ? 'pronto' : ''}`} onClick={() => onGo('reuniones')}>
+          <IconoPizarra className="recordatorio-icono" />
+          <span className="recordatorio-texto">
+            <strong>{reunion.status === 'en_curso' ? `${reunion.title}: en marcha` : reunion.title}</strong>
+            <span>{reunion.status === 'en_curso' ? 'Entra a la sala' : fechaHora(reunion.scheduled_at)}</span>
+          </span>
+          <span className="pista-flecha" aria-hidden="true">›</span>
+        </button>
+      )}
 
       {primero && plazoPrimero && (
         <button type="button" className={`recordatorio ${plazoPrimero.estado}`} onClick={() => onGo('material')}>
