@@ -432,5 +432,34 @@ do $$ begin
 exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
 reset role;
 
+-- Comunicados (D059).
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+insert into public.studio_announcements(author_id, title, body, important) values
+  ('10000000-0000-0000-0000-00000000000b', 'Cambio de llaves', 'Desde el lunes la llave la tiene León.', true);
+do $$ begin
+  insert into public.studio_announcements(author_id, title, body) values ('10000000-0000-0000-0000-00000000000c', 'Falso', 'En nombre de otro');
+  raise exception 'FALLO: comunicado en nombre de otro';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  insert into public.studio_announcement_reads(announcement_id, member_id) select id, '10000000-0000-0000-0000-00000000000c' from public.studio_announcements;
+  raise exception 'FALLO: marcó como leído por otro';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+select public.studio_announcement_mark((select id from public.studio_announcements where title = 'Cambio de llaves'));
+select pg_temp.check((select read_at is null from public.studio_announcement_reads where member_id = '10000000-0000-0000-0000-00000000000c'), 'abrir no es leer');
+select public.studio_announcement_mark((select id from public.studio_announcements where title = 'Cambio de llaves'), true);
+select public.studio_announcement_mark((select id from public.studio_announcements where title = 'Cambio de llaves'));
+select pg_temp.check((select read_at is not null from public.studio_announcement_reads where member_id = '10000000-0000-0000-0000-00000000000c'), 'leído se queda leído');
+delete from public.studio_announcements;
+reset role;
+select pg_temp.check((select count(*) from public.studio_announcements) = 1, 'C no borra el comunicado de B');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check((select count(*) from public.studio_announcement_reads where read_at is not null) = 1, 'B ve quién lo ha leído');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check((select count(*) from public.studio_announcements) = 0, 'el VIP no ve comunicados');
+reset role;
+
 rollback;
 \echo 'Permisos OK'

@@ -65,3 +65,6 @@ export const IconoLlave = ({ className }: P) => (
 export const IconoEstrella = ({ className }: P) => (
   <svg {...base} className={className}><path d="M24 6l5.5 11.5L42 19l-9 8.8 2.2 12.4L24 34.4 12.8 40.2 15 27.8 6 19l12.5-1.5z" /></svg>
 )
+export const IconoMegafono = ({ className }: P) => (
+  <svg {...base} className={className}><path d="M8 20v8h6l18 10V10L14 20z" /><path d="M14 28l3 12h6l-3-11" /><path d="M38 18a8 8 0 010 12" /></svg>
+)
