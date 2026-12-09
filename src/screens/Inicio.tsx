@@ -15,7 +15,7 @@ import { estadoDe } from '../domain/comunicados'
 import { Anillo, Portada } from '../brand/Portada'
 import { YeppoFlor } from '../brand/YeppoFlor'
 import {
-  IconoCaja, IconoCara, IconoGente, IconoMegafono, IconoCheck, IconoFlecha, IconoMicro, IconoNota, IconoPizarra, IconoPluma,
+  IconoCaja, IconoCalendario, IconoCara, IconoGente, IconoMegafono, IconoCheck, IconoFlecha, IconoMicro, IconoNota, IconoPizarra, IconoPluma,
 } from '../brand/Iconos'
 
 type Welcome = ReturnType<typeof useWelcome>
@@ -239,6 +239,7 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia }: {
           <Baldosa Icon={IconoMegafono} label="Comunicados" tone="acido" detail={sinLeer.length ? `${sinLeer.length} nuevo${sinLeer.length > 1 ? 's' : ''}` : undefined} onClick={() => onGo('comunicados')} />
           <Baldosa Icon={YeppoMini} label="Guía de Yeppo" tone="acido" onClick={onOpenGuia} />
           <Baldosa Icon={IconoPizarra} label="Mesa" tone="crema" onClick={() => onGo('mesa')} />
+          <Baldosa Icon={IconoCalendario} label="Agenda" tone="acido" onClick={() => onGo('agenda')} />
           <Baldosa Icon={IconoGente} label="Contactos" tone="crema" onClick={() => onGo('contactos')} />
           <Baldosa Icon={IconoCaja} label="Material" tone="crema" detail={prestamos.length ? `${prestamos.length} tuyo${prestamos.length > 1 ? 's' : ''}` : undefined} onClick={() => onGo('material')} />
           <Baldosa Icon={IconoCara} label="Mi agente" tone="crema" onClick={() => onGo('agente')} />

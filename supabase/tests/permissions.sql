@@ -488,5 +488,30 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
 select pg_temp.check((select count(*) from public.studio_contacts) = 0, 'el VIP no ve contactos');
 reset role;
 
+-- Agenda (D061).
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+insert into public.studio_events(id, title, kind, starts_at, place, created_by) values
+  ('60000000-0000-0000-0000-000000000001', 'Bolo en Sala Sol', 'bolo', now() + interval '2 days', 'Sala Sol', '10000000-0000-0000-0000-00000000000b');
+do $$ begin
+  insert into public.studio_events(title, starts_at, ends_at, created_by) values ('Mal', now(), now() - interval '1 hour', '10000000-0000-0000-0000-00000000000b');
+  raise exception 'FALLO: termina antes de empezar';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+insert into public.studio_event_rsvps(event_id, member_id, answer) values ('60000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-00000000000b', 'voy');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+insert into public.studio_event_rsvps(event_id, member_id, answer) values ('60000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-00000000000c', 'quizas');
+do $$ begin
+  insert into public.studio_event_rsvps(event_id, member_id, answer) values ('60000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-00000000000a', 'no');
+  raise exception 'FALLO: respondió por otro';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+update public.studio_events set title = 'Cambiado por C';
+update public.studio_event_rsvps set answer = 'no' where member_id = '10000000-0000-0000-0000-00000000000b';
+reset role;
+select pg_temp.check((select title from public.studio_events) = 'Bolo en Sala Sol', 'C no edita el evento de B');
+select pg_temp.check((select answer from public.studio_event_rsvps where member_id = '10000000-0000-0000-0000-00000000000b') = 'voy', 'C no cambia la respuesta de B');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check((select count(*) from public.studio_events) = 0, 'el VIP no ve la agenda');
+reset role;
+
 rollback;
 \echo 'Permisos OK'

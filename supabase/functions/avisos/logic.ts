@@ -71,3 +71,14 @@ export function avisosComunicado(c: { id: string; title: string; body: string; i
     tag: `comunicado-${c.id}`,
   }))
 }
+
+/** Evento del día: a quien va, a quien dijo «quizás» y a quien aún no ha respondido. Nunca a quien dijo que no. */
+export function avisosEvento(e: { id: string; title: string; starts_at: string; all_day: boolean; place: string | null }, miembros: string[], noVan: string[]): Aviso[] {
+  return miembros.filter((m) => !noVan.includes(m)).map((member_id) => ({
+    member_id,
+    title: `Hoy: ${e.title}`,
+    body: `${e.all_day ? 'Todo el día' : `A las ${horaMadrid(e.starts_at)}`}${e.place ? ` · ${e.place}` : ''}. ¿Vas? Dilo en la Agenda.`,
+    url: '/?pestana=agenda',
+    tag: `evento-${e.id}`,
+  }))
+}

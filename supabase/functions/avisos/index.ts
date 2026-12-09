@@ -5,7 +5,7 @@
 // solo la clave de servicio puede leerlos, con la función studio_avisos_config().
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
 import * as webpush from 'jsr:@negrel/webpush@0.5.0'
-import { avisoPrestamo, avisosComunicado, avisosMisiones, avisosReunion, hoyMadrid, mismoSecreto, type Aviso } from './logic.ts'
+import { avisoPrestamo, avisosComunicado, avisosEvento, avisosMisiones, avisosReunion, hoyMadrid, mismoSecreto, type Aviso } from './logic.ts'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -73,12 +73,15 @@ Deno.serve(async (req) => {
   if (body?.accion === 'diario') {
     if (!mismoSecreto(req.headers.get('x-cron-secret') ?? '', cron ?? '')) return json({ error: 'forbidden' }, 403)
     const hoy = hoyMadrid()
-    const [prestamos, reuniones, equipo, misiones] = await Promise.all([
+    const [prestamos, reuniones, equipo, misiones, eventos, respuestas] = await Promise.all([
       db.from('studio_loans').select('member_id, due_on, studio_items(name)').is('returned_at', null),
       db.from('studio_meetings').select('title, scheduled_at, place, status').eq('status', 'preparada')
         .gte('scheduled_at', new Date(Date.now() - 2 * 3_600_000).toISOString()).lte('scheduled_at', new Date(Date.now() + 20 * 3_600_000).toISOString()),
       db.from('studio_members').select('id').eq('active', true).in('role', ['admin', 'member']),
       db.from('studio_tasks').select('member_id, title').is('completed_at', null).gte('created_at', new Date(Date.now() - 24 * 3_600_000).toISOString()),
+      db.from('studio_events').select('id, title, starts_at, all_day, place')
+        .gte('starts_at', new Date(Date.now() - 12 * 3_600_000).toISOString()).lte('starts_at', new Date(Date.now() + 24 * 3_600_000).toISOString()),
+      db.from('studio_event_rsvps').select('event_id, member_id').eq('answer', 'no'),
     ])
     const avisos: Aviso[] = []
     for (const p of (prestamos.data ?? []) as { member_id: string; due_on: string; studio_items: { name?: string } | null }[]) {
@@ -88,6 +91,11 @@ Deno.serve(async (req) => {
     const ids = ((equipo.data ?? []) as { id: string }[]).map((m) => m.id)
     for (const r of (reuniones.data ?? []) as { title: string; scheduled_at: string; place: string | null }[]) {
       if (hoyMadrid(new Date(r.scheduled_at)) === hoy) avisos.push(...avisosReunion(r, ids))
+    }
+    for (const e of (eventos.data ?? []) as { id: string; title: string; starts_at: string; all_day: boolean; place: string | null }[]) {
+      if (hoyMadrid(new Date(e.starts_at)) !== hoy) continue
+      const noVan = ((respuestas.data ?? []) as { event_id: string; member_id: string }[]).filter((r) => r.event_id === e.id).map((r) => r.member_id)
+      avisos.push(...avisosEvento(e, ids, noVan))
     }
     avisos.push(...avisosMisiones((misiones.data ?? []) as { member_id: string; title: string }[]))
     return json({ ok: true, avisos: avisos.length, ...(await enviar(db, vapid, avisos)) })
