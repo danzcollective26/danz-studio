@@ -39,9 +39,9 @@ function pasos(nombre: string): Paso[] {
       puntos: [['Nuevas', 'lo último que ha salido.'], ['En debate', 'lo que estáis hablando.'], ['Aceptadas', 'lo que vais a hacer.'], ['Aparcadas', 'buenas ideas para más tarde.']],
     },
     {
-      gesto: 'calma', Icon: IconoCara, pronto: true,
+      gesto: 'calma', Icon: IconoCara,
       titulo: 'Y para ti, un oído',
-      texto: 'Tu agente personal está para pensar en voz alta, desahogarte, preparar una conversación difícil o aclararte antes de una reunión. Lo que hables ahí es tuyo. En «Yo» le cambias el nombre y el tono. Y si algún día pesa mucho, te animaré a hablarlo con alguien de confianza o con un profesional.',
+      texto: 'Tu agente personal está para pensar en voz alta, desahogarte, preparar una conversación difícil o aclararte antes de una reunión. Lo tienes en la pestaña «Agente» y lo que hables ahí es tuyo: nadie más lo lee, ni los administradores. En «Yo» le cambias el nombre y el tono. Y si algún día pesa mucho, te animaré a hablarlo con alguien de confianza o con un profesional.',
     },
     {
       gesto: 'sorpresa', Icon: IconoBandera,

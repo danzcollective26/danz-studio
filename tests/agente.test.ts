@@ -1,0 +1,49 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { AGENTE_SYSTEM, contextoMiembro, inicioDiaMadrid, limpiarMensaje } from '../supabase/functions/agente/logic.ts'
+
+test('el sistema incluye los recursos de crisis y los límites de privacidad', () => {
+  assert.match(AGENTE_SYSTEM, /024/)
+  assert.match(AGENTE_SYSTEM, /112/)
+  assert.match(AGENTE_SYSTEM, /No eres psicólogo/)
+  assert.match(AGENTE_SYSTEM, /No sabes ni inventas lo que otros escriben en privado/)
+})
+
+test('el contexto usa el nombre del agente, el apodo y el tono', () => {
+  const ctx = contextoMiembro('Jokano', { agentName: 'Tigre', nickname: 'Jokeino', tone: 'gamberro', humor: 3, emojis: true }, [], [], [], [])
+  assert.match(ctx, /Te llamas Tigre\. Hablas con Jokeino \(Jokano\)/)
+  assert.match(ctx, /gamberro/)
+  assert.match(ctx, /Humor 3 de 3/)
+  assert.match(ctx, /algún emoji/)
+})
+
+test('el contexto usa valores por defecto y recorta textos largos', () => {
+  const larga = 'x'.repeat(2000)
+  const ctx = contextoMiembro('Bau', { humor: 9 }, [{ body: larga, visibility: 'solo_yo', created_at: '2026-12-09T10:00:00Z' }], [], [], [])
+  assert.match(ctx, /Te llamas Yeppo\. Hablas con Bau \(Bau\)/)
+  assert.match(ctx, /Humor 3 de 3/)
+  assert.ok(!ctx.includes('x'.repeat(401)))
+})
+
+test('el contexto incluye pizarra, colectivo y misiones', () => {
+  const ctx = contextoMiembro('Cosa', {}, [], [{ title: 'Fiesta', summary: 'Fin de año', board_column: 'debate' }],
+    [{ display_name: 'León', areas: ['sello', 'dj'] }], ['Monta el atajo'])
+  assert.match(ctx, /\[debate\] Fiesta: Fin de año/)
+  assert.match(ctx, /León \(sello, dj\)/)
+  assert.match(ctx, /Monta el atajo/)
+})
+
+test('el día empieza a medianoche de Madrid, en invierno y en verano', () => {
+  assert.equal(inicioDiaMadrid(new Date('2026-12-09T01:30:00Z')).toISOString(), '2026-12-08T23:00:00.000Z')
+  assert.equal(inicioDiaMadrid(new Date('2026-12-08T22:30:00Z')).toISOString(), '2026-12-07T23:00:00.000Z')
+  assert.equal(inicioDiaMadrid(new Date('2026-12-08T23:10:00Z')).toISOString(), '2026-12-08T23:00:00.000Z')
+  assert.equal(inicioDiaMadrid(new Date('2026-07-01T21:59:00Z')).toISOString(), '2026-06-30T22:00:00.000Z')
+  assert.equal(inicioDiaMadrid(new Date('2026-07-01T22:30:00Z')).toISOString(), '2026-07-01T22:00:00.000Z')
+})
+
+test('los mensajes vacíos no se envían', () => {
+  assert.equal(limpiarMensaje('   '), null)
+  assert.equal(limpiarMensaje(42), null)
+  assert.equal(limpiarMensaje(' hola '), 'hola')
+  assert.equal(limpiarMensaje('a'.repeat(5000))?.length, 4000)
+})

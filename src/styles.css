@@ -486,3 +486,40 @@ textarea:focus-visible, select:focus-visible, input:focus-visible, button:focus-
 .iphone-pasos { display: flex; flex-direction: column; gap: 10px; padding: 14px; margin-bottom: 14px; border-radius: 8px; background: rgba(217, 255, 107, .06); border: 1.5px solid rgba(217, 255, 107, .35); }
 .iphone-pasos ol { margin: 0; padding-left: 20px; display: flex; flex-direction: column; gap: 6px; }
 .entrar-correo { margin-top: 14px; width: 100%; }
+
+/* ===== Agente personal ===== */
+.agente { display: flex; flex-direction: column; gap: 14px; min-height: calc(100dvh - 150px); }
+.agente-cabecera { display: flex; align-items: center; gap: 12px; position: sticky; top: 0; z-index: 2; margin: 0 -16px; padding: 8px 16px 10px;
+  background: linear-gradient(180deg, var(--bg) 70%, transparent); }
+.agente-avatar { width: 54px; height: 60px; flex: none; }
+.agente-quien { flex: 1; min-width: 0; }
+.agente-nombre { font-size: 1.6rem; margin: 0; line-height: 1; }
+.agente-quien p { margin: 4px 0 0; }
+.agente-ajustes { background: none; border: 1.5px solid #4a4a50; color: var(--fg); border-radius: 4px; padding: 8px 10px; font: 700 .78rem Arial, sans-serif; cursor: pointer; }
+.agente-vacio { display: flex; flex-direction: column; align-items: center; text-align: center; gap: 6px; padding: 6px 8px 0; }
+.agente-yeppo-grande { width: 150px; height: auto; }
+.agente-saludo { font-family: var(--display); font-size: 1.9rem; text-transform: uppercase; margin: 0; }
+.agente-hilo { display: flex; flex-direction: column; gap: 10px; flex: 1; }
+.burbuja { max-width: 86%; padding: 11px 14px; border-radius: 16px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; animation: burbuja-entra .25s ease both; }
+.burbuja.mia { align-self: flex-end; background: var(--acid); color: var(--bg); border-bottom-right-radius: 4px; font-weight: 600; }
+.burbuja.suya { align-self: flex-start; background: #1d1d20; border: 1px solid #2e2e33; border-bottom-left-radius: 4px; }
+.burbuja.pensando { display: flex; gap: 5px; padding: 15px 16px; }
+.burbuja.pensando span { width: 7px; height: 7px; border-radius: 50%; background: var(--acid); animation: puntos 1s infinite ease-in-out; }
+.burbuja.pensando span:nth-child(2) { animation-delay: .15s; }
+.burbuja.pensando span:nth-child(3) { animation-delay: .3s; }
+.agente-sugerencias { display: flex; gap: 8px; overflow-x: auto; margin: 0 -16px; padding: 2px 16px 6px; scrollbar-width: none; }
+.agente-sugerencias::-webkit-scrollbar { display: none; }
+.sugerencia { flex: none; max-width: 230px; text-align: left; background: #18181a; color: var(--fg); border: 1.5px solid #4a4a50; border-radius: 6px; padding: 10px 12px; font: 600 .85rem Arial, sans-serif; cursor: pointer; box-shadow: 3px 3px 0 #2a2a2e; }
+.sugerencia:active { transform: translate(3px, 3px); box-shadow: none; }
+.agente-entrada { position: sticky; bottom: calc(88px + env(safe-area-inset-bottom)); z-index: 2; display: flex; align-items: flex-end; gap: 8px; padding: 8px;
+  border-radius: 14px; background: rgba(28, 28, 30, .88); border: 1px solid rgba(255, 255, 255, .08); backdrop-filter: blur(16px); -webkit-backdrop-filter: blur(16px); }
+.agente-entrada textarea { flex: 1; min-height: 42px; max-height: 160px; resize: none; field-sizing: content; border: 0; background: transparent; color: var(--fg); font: inherit; font-size: 1rem; padding: 10px 6px; outline: none; }
+.agente-micro { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 10px; border: 1.5px solid #4a4a50; background: #18181a; color: var(--fg); cursor: pointer; }
+.agente-micro svg { width: 24px; height: 24px; }
+.agente-micro.escuchando { background: var(--acid); color: var(--bg); border-color: var(--bg); animation: latido-micro 1s infinite; }
+.agente-enviar { flex: none; min-height: 42px; padding: 0 14px; box-shadow: 3px 3px 0 var(--pop-acido); }
+.agente-borrar { align-self: center; background: none; border: 0; color: var(--muted); text-decoration: underline; font: inherit; font-size: .82rem; cursor: pointer; padding: 6px; }
+.agente-nota { text-align: center; margin: 0 8px; }
+@keyframes burbuja-entra { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
+@keyframes puntos { 0%, 80%, 100% { opacity: .3; transform: translateY(0); } 40% { opacity: 1; transform: translateY(-4px); } }
+@keyframes latido-micro { 50% { box-shadow: 0 0 0 6px rgba(217, 255, 107, .25); } }
