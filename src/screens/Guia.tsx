@@ -1,8 +1,9 @@
 import { useEffect, useState, type ComponentType } from 'react'
 import { YeppoFlor, type Gesto } from '../brand/YeppoFlor'
-import { IconoBandera, IconoCara, IconoPizarra, IconoPluma, IconoNota } from '../brand/Iconos'
+import { IconoCaja, IconoCara, IconoMegafono, IconoPizarra, IconoPluma, IconoNota } from '../brand/Iconos'
 
-const CLAVE = 'danz-studio-guia-v1'
+// v2: al añadir agenda, sello, contactos, comunicados y avisos, se vuelve a enseñar a todos una vez.
+const CLAVE = 'danz-studio-guia-v2'
 
 export function guiaVista(): boolean {
   try { return localStorage.getItem(CLAVE) === 'vista' } catch { return false }
@@ -23,7 +24,7 @@ function pasos(nombre: string): Paso[] {
     {
       gesto: 'feliz', Icon: IconoPluma,
       titulo: 'Suelta lo que tengas en la cabeza',
-      texto: 'Una idea, una duda, un plan a las tres de la mañana: apúntalo. No hace falta que esté bonito, yo te ayudo a ordenarlo.',
+      texto: 'Una idea, una duda, un plan a las tres de la mañana: apúntalo en Notas. No hace falta que esté bonito, yo te ayudo a ordenarlo.',
       puntos: [['Escribe', 'una nota en segundos.'], ['Dicta', 'con el micro si vas con prisa.'], ['Comparte', 'un mensaje o un audio de WhatsApp directo a la app.']],
     },
     {
@@ -34,9 +35,9 @@ function pasos(nombre: string): Paso[] {
     },
     {
       gesto: 'feliz', Icon: IconoPizarra,
-      titulo: 'La mesa: las ideas de todos, en orden',
-      texto: 'Junto las notas que van hacia el mismo sitio y las subo a la pizarra. Yo ordeno y propongo; las decisiones las tomáis vosotros.',
-      puntos: [['Nuevas', 'lo último que ha salido.'], ['En debate', 'lo que estáis hablando.'], ['Aceptadas', 'lo que vais a hacer.'], ['Aparcadas', 'buenas ideas para más tarde.']],
+      titulo: 'La mesa y las reuniones',
+      texto: 'Junto las notas que van hacia el mismo sitio y las subo a la pizarra. Yo ordeno y propongo; las decisiones las tomáis vosotros, en reunión.',
+      puntos: [['Pizarra', 'Nuevas, En debate, Aceptadas y Aparcadas.'], ['Reuniones', 'orden del día, temporizador que avisa si os pasáis y acuerdos que llegan como misión.'], ['Acta', 'lista para pegar en el grupo de WhatsApp.']],
     },
     {
       gesto: 'calma', Icon: IconoCara,
@@ -44,15 +45,21 @@ function pasos(nombre: string): Paso[] {
       texto: 'Tu agente personal está para pensar en voz alta, desahogarte, preparar una conversación difícil o aclararte antes de una reunión. Lo tienes en la pestaña «Agente» y lo que hables ahí es tuyo: nadie más lo lee, ni los administradores. En «Yo» le cambias el nombre y el tono. Y si algún día pesa mucho, te animaré a hablarlo con alguien de confianza o con un profesional.',
     },
     {
-      gesto: 'sorpresa', Icon: IconoBandera,
-      titulo: 'Material, misiones y lo que viene',
-      texto: 'En Material ves todo lo del colectivo y quién tiene cada cosa. Para llevarte algo dices para qué y hasta cuándo; si lo devuelves a tiempo, ganas confianza.',
-      puntos: [['Puntos de confianza', 'a tiempo suma +2; si vas justo, pide más días antes de que venza.'], ['Misiones', 'pequeños encargos en Inicio para echar una mano.'], ['Muy pronto', 'reuniones con acta y contactos con valoraciones.']],
+      gesto: 'sorpresa', Icon: IconoMegafono,
+      titulo: 'Enterarte de todo sin perseguir a nadie',
+      texto: 'Lo importante llega solo a tu móvil, una vez al día como mucho. Actívalo en «Yo → Avisos en el móvil».',
+      puntos: [['Comunicados', 'avisos para todos con ✓ enviado, ✓✓ abierto y ✓✓ leído. Pulsa «Leído, entendido».'], ['Agenda', 'bolos, fiestas, sesiones y lanzamientos. Di si vas y añádelo a tu calendario.'], ['Recordatorios', 'devoluciones, reuniones y misiones nuevas.']],
+    },
+    {
+      gesto: 'feliz', Icon: IconoCaja,
+      titulo: 'Lo que es de todos',
+      texto: 'Todo lo del colectivo, ordenado y a mano:',
+      puntos: [['Material', 'llévate algo diciendo para qué y hasta cuándo. A tiempo suma confianza.'], ['Contactos', 'fotógrafos, salas, talleres… con quién los conoce y sus estrellas.'], ['Sello', 'cada lanzamiento con sus fases y sus tareas con fecha.'], ['Misiones', 'pequeños encargos en Inicio para echar una mano.']],
     },
     {
       gesto: 'guino',
       titulo: 'Tu primer paso',
-      texto: 'Instala la app, mira tus misiones y escribe tu primera nota, aunque sea un «hola». Si te pierdes, toca «Guía de Yeppo» en Inicio y vuelvo.',
+      texto: 'Instala la app, activa los avisos y escribe tu primera nota, aunque sea un «hola». Si te pierdes, toca «Guía de Yeppo» en Inicio y vuelvo.',
     },
   ]
 }
@@ -95,7 +102,7 @@ export function Guia({ nombre, onClose, onPrimeraNota }: { nombre: string; onClo
             {paso.Icon && <paso.Icon className="guia-icono" />}
             {paso.titulo}
           </h1>
-          <p className="guia-texto" aria-hidden="true">{visible}{!hecho && <span className="guia-cursor" />}</p>
+          <p className="guia-texto" aria-hidden="true"><span className="guia-fantasma">{paso.texto}</span><span className="guia-escrito">{visible}{!hecho && <span className="guia-cursor" />}</span></p>
           <span className="sr-only">{paso.texto}</span>
           {paso.puntos && (
             <ul className={hecho ? 'guia-lista on' : 'guia-lista'}>

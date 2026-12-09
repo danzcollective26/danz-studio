@@ -818,3 +818,6 @@ input, select, textarea { min-width: 0; max-width: 100%; }
 .tarea-texto { flex: 1; min-width: 0; }
 .tarea-fecha { font-size: .78rem; color: var(--muted); }
 .enlace-campo { font-size: .9rem; }
+.guia-texto { position: relative; min-height: 0; }
+.guia-fantasma { visibility: hidden; }
+.guia-escrito { position: absolute; inset: 0; }
