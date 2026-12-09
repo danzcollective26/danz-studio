@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from 'react'
 import { supabase, type Member } from '../supabase'
 import { Portada } from '../brand/Portada'
-import { IconoBombilla, IconoCheck, IconoDebate, IconoPausa } from '../brand/Iconos'
+import { IconoPizarra, IconoBombilla, IconoCheck, IconoDebate, IconoPausa } from '../brand/Iconos'
 
 type Column = 'nuevas' | 'debate' | 'aceptadas' | 'aparcadas'
 type Item = { id: string; title: string; summary: string; area: string | null; board_column: Column; note_count: number; updated_at: string }
@@ -22,7 +22,7 @@ const ERRORS: Record<string, string> = {
 }
 
 /** La pizarra: tarjetas que ordena el agente de mesa y que el colectivo mueve de columna. */
-export function Mesa({ member }: { member: Member }) {
+export function Mesa({ member, onReuniones }: { member: Member; onReuniones: () => void }) {
   const [items, setItems] = useState<Item[]>([])
   const [column, setColumn] = useState<Column>('nuevas')
   const [status, setStatus] = useState<string | null>(null)
@@ -86,8 +86,17 @@ export function Mesa({ member }: { member: Member }) {
     <section className="stack">
       <header className="hero">
         <p className="eyebrow">Pizarra del colectivo</p>
-        <h1>Mesa</h1>
+        <h1 className="titulo-grande">Mesa</h1>
       </header>
+
+      <button type="button" className="recordatorio pronto" onClick={onReuniones}>
+        <IconoPizarra className="recordatorio-icono" />
+        <span className="recordatorio-texto">
+          <strong>Reuniones</strong>
+          <span>Orden del día, temporizador, acuerdos y acta</span>
+        </span>
+        <span className="pista-flecha" aria-hidden="true">›</span>
+      </button>
 
       {member.role === 'admin' && (
         <div className="card stack">

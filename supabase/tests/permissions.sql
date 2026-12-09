@@ -361,5 +361,53 @@ do $$ begin
 exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
 reset role;
 
+-- Reuniones (D057).
+insert into public.studio_board_items(id, title, board_column) values ('30000000-0000-0000-0000-000000000001', 'Fiesta de fin de año', 'debate');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+insert into public.studio_meetings(id, title, scheduled_at, created_by) values
+  ('40000000-0000-0000-0000-000000000001', 'Reunión de diciembre', now(), '10000000-0000-0000-0000-00000000000b');
+insert into public.studio_meeting_points(id, meeting_id, position, title, board_item_id, minutes) values
+  ('41000000-0000-0000-0000-000000000001', '40000000-0000-0000-0000-000000000001', 1, 'Fiesta de fin de año', '30000000-0000-0000-0000-000000000001', 10),
+  ('41000000-0000-0000-0000-000000000002', '40000000-0000-0000-0000-000000000001', 2, 'Cuota del estudio', null, 5);
+do $$ begin
+  insert into public.studio_meetings(title, scheduled_at, created_by) values ('Falsa', now(), '10000000-0000-0000-0000-00000000000c');
+  raise exception 'FALLO: creó una reunión en nombre de otro';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+select public.studio_meeting_start('40000000-0000-0000-0000-000000000001');
+select pg_temp.check((select current_point from public.studio_meetings where id = '40000000-0000-0000-0000-000000000001') = '41000000-0000-0000-0000-000000000001', 'empieza por el primer punto');
+update public.studio_meeting_points set outcome = 'Se hace el 27 en el estudio' where id = '41000000-0000-0000-0000-000000000001';
+select public.studio_meeting_add_action('40000000-0000-0000-0000-000000000001', '41000000-0000-0000-0000-000000000001', 'Reservar equipo de sonido', '10000000-0000-0000-0000-00000000000c', public.studio_today() + 7);
+do $$ begin
+  perform public.studio_meeting_add_action('40000000-0000-0000-0000-000000000001', null, 'Algo para el VIP', '10000000-0000-0000-0000-00000000000f', null);
+  raise exception 'FALLO: acuerdo asignado a un VIP';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+select pg_temp.check(public.studio_meeting_advance('40000000-0000-0000-0000-000000000001') = '41000000-0000-0000-0000-000000000002', 'pasa al segundo punto');
+select public.studio_meeting_close('40000000-0000-0000-0000-000000000001', 'Buena reunión');
+select pg_temp.check((select status from public.studio_meeting_points where id = '41000000-0000-0000-0000-000000000002') = 'hablado', 'el punto en curso queda hablado al cerrar');
+update public.studio_meetings set title = 'Cambiada' where id = '40000000-0000-0000-0000-000000000001';
+select pg_temp.check((select title from public.studio_meetings where id = '40000000-0000-0000-0000-000000000001') = 'Reunión de diciembre', 'una reunión cerrada no se edita');
+update public.studio_meeting_points set outcome = 'Otro' where id = '41000000-0000-0000-0000-000000000001';
+select pg_temp.check((select outcome from public.studio_meeting_points where id = '41000000-0000-0000-0000-000000000001') = 'Se hace el 27 en el estudio', 'el acta cerrada no se edita');
+do $$ begin
+  perform public.studio_meeting_add_action('40000000-0000-0000-0000-000000000001', null, 'Tarde', '10000000-0000-0000-0000-00000000000c', null);
+  raise exception 'FALLO: acuerdo en reunión cerrada';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+
+-- El acuerdo llega a C como misión, y C la ve.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check((select count(*) from public.studio_tasks where title = 'Reservar equipo de sonido') = 1, 'C recibe la misión del acuerdo');
+select pg_temp.check((select count(*) from public.studio_meeting_actions) = 1, 'C ve los acuerdos');
+reset role;
+
+-- El VIP no ve reuniones.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check((select count(*) from public.studio_meetings) = 0, 'el VIP no ve reuniones');
+do $$ begin
+  perform public.studio_meeting_start('40000000-0000-0000-0000-000000000001');
+  raise exception 'FALLO: el VIP empezó una reunión';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+
 rollback;
 \echo 'Permisos OK'

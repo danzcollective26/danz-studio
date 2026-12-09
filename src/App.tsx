@@ -9,6 +9,7 @@ import { Notas } from './screens/Notas'
 import { Mesa } from './screens/Mesa'
 import { Agente } from './screens/Agente'
 import { Material } from './screens/Material'
+import { Reuniones } from './screens/Reuniones'
 import { Carta } from './screens/Carta'
 import { Guia, guiaVista } from './screens/Guia'
 import { useWelcome } from './useWelcome'
@@ -22,7 +23,8 @@ const TABS = [
   { id: 'agente', label: 'Agente', Icon: IconoDebate },
   { id: 'yo', label: 'Yo', Icon: IconoCara },
 ] as const
-export type Tab = (typeof TABS)[number]['id']
+// «reuniones» no va en la barra: se abre desde la Mesa y desde Inicio.
+export type Tab = (typeof TABS)[number]['id'] | 'reuniones'
 export type NotaModo = 'nueva' | 'dictar' | null
 
 const startNew = new URLSearchParams(window.location.search).get('nueva') === '1'
@@ -135,7 +137,8 @@ export function App() {
       <main className="content">
         {tab === 'inicio' && <Inicio member={member} welcome={welcome} onGo={go} onOpenLetter={() => setLetterOpen(true)} onOpenGuia={() => setGuiaOpen(true)} />}
         {tab === 'notas' && <Notas key={notaModo ?? 'lista'} member={member} startNew={notaModo !== null} startDictation={notaModo === 'dictar'} />}
-        {tab === 'mesa' && <Mesa member={member} />}
+        {tab === 'mesa' && <Mesa member={member} onReuniones={() => go('reuniones')} />}
+        {tab === 'reuniones' && <Reuniones member={member} onVolver={() => go('mesa')} />}
         {tab === 'material' && <Material member={member} />}
         {tab === 'agente' && <Agente member={member} onAjustes={() => go('yo')} />}
         {tab === 'yo' && <Yo member={member} />}
@@ -144,7 +147,7 @@ export function App() {
         {TABS.map((item) => (
           <button
             key={item.id}
-            className={item.id === tab ? 'tab active' : 'tab'}
+            className={item.id === tab || (tab === 'reuniones' && item.id === 'mesa') ? 'tab active' : 'tab'}
             aria-current={item.id === tab ? 'page' : undefined}
             onClick={() => go(item.id)}
           >
