@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { avisoPrestamo, avisosComunicado, avisosMisiones, avisosReunion, hoyMadrid, mismoSecreto } from '../supabase/functions/avisos/logic.ts'
+import { avisoPrestamo, avisosComunicado, avisosEvento, avisosMisiones, avisosReunion, hoyMadrid, mismoSecreto } from '../supabase/functions/avisos/logic.ts'
 
 const p = (due_on: string) => ({ member_id: 'm', due_on, item: 'Altavoz' })
 
@@ -43,4 +43,10 @@ test('el comunicado avisa a todos menos a quien lo envía', () => {
   assert.equal(avisos[0].url, '/?pestana=comunicados&id=c1')
   const largo = avisosComunicado({ id: 'c2', title: 'T', body: 'x'.repeat(300), important: false, autor: 'B' }, ['a'], 'z')
   assert.equal(largo[0].body.length, 138)
+})
+
+test('el evento del día no avisa a quien dijo que no', () => {
+  const avisos = avisosEvento({ id: 'e', title: 'Bolo', starts_at: '2026-12-12T22:00:00Z', all_day: false, place: 'Sala Sol' }, ['a', 'b', 'c'], ['b'])
+  assert.deepEqual(avisos.map((a) => a.member_id), ['a', 'c'])
+  assert.match(avisos[0].body, /A las 23:00 · Sala Sol/)
 })
