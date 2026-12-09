@@ -277,7 +277,7 @@ textarea:focus-visible, select:focus-visible, input:focus-visible, button:focus-
 .carta-papel .mano .hueco { font-family: Arial, sans-serif; letter-spacing: 0; word-spacing: 0.08em; }
 .carta-papel .mano .trazo { margin-right: -0.32em; }
 .carta-papel .mano .hueco { word-spacing: 0.2em; }
-.carta-papel .carta-saludo.mano .trazo, .carta-papel .carta-fecha.mano .trazo, .carta-papel .carta-despedida .mano .trazo { margin-right: -0.12em; }
+.carta-papel .carta-saludo.mano .trazo, .carta-papel .carta-fecha.mano .trazo, .carta-papel .carta-pd.mano .trazo, .carta-papel .carta-despedida .mano .trazo { margin-right: -0.12em; }
 
 
 /* ===== Estética DANZ: NeoPOP (CRED) + portadas y títulos de Apple Music ===== */
