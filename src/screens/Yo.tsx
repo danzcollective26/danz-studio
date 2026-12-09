@@ -5,6 +5,7 @@ import { useAgentSettings } from '../useAgentSettings'
 import { AtajoIphone } from './AtajoIphone'
 import { FotosCartas } from './FotosCartas'
 import { PuntosAdmin } from './PuntosAdmin'
+import { AvisosCard } from './AvisosCard'
 
 const HUMOR = ['Serio', 'Un toque', 'Con gracia', 'Sin filtro']
 
@@ -100,6 +101,7 @@ export function Yo({ member }: { member: Member }) {
       </form>
 
       {member.role !== 'vip' && <AtajoIphone />}
+      <AvisosCard />
       {member.role === 'admin' && <FotosCartas />}
       {member.role === 'admin' && <PuntosAdmin member={member} />}
 

@@ -29,3 +29,6 @@ export const DANZ_APP_URL = appUrl
 export const ATAJO_URL = typeof env.VITE_ATAJO_URL === 'string' && env.VITE_ATAJO_URL.startsWith('https://www.icloud.com/shortcuts/')
   ? env.VITE_ATAJO_URL
   : null
+
+/** Clave pública de avisos (VAPID). Es pública por diseño; la privada vive solo en los secretos de Supabase. */
+export const VAPID_PUBLIC_KEY = 'BKKIjgEHAAiFPxuGoPUDWp8dXpBz71AVXJk6JMjH4E6NnRzIXWGEYdsiGA98bMO6D8-h4C02v5X8hh_BktZEwDA'

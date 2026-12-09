@@ -1,6 +1,6 @@
 // Service worker mínimo: guarda la carcasa de la app para abrirla sin conexión.
 // Nunca guarda llamadas a Supabase ni datos de notas.
-const CACHE = 'danz-studio-v2'
+const CACHE = 'danz-studio-v3'
 const SHELL = ['/', '/manifest.webmanifest', '/icon.svg', '/icon-192.png', '/icon-512.png', '/icon-180.png']
 
 self.addEventListener('install', (event) => {
@@ -74,4 +74,35 @@ self.addEventListener('fetch', (event) => {
       })),
     )
   }
+})
+
+// Avisos en el móvil: se muestran aunque la app esté cerrada.
+self.addEventListener('push', (event) => {
+  let datos = {}
+  try { datos = event.data ? event.data.json() : {} } catch (error) { datos = { body: event.data ? event.data.text() : '' } }
+  const titulo = typeof datos.title === 'string' && datos.title ? datos.title.slice(0, 120) : 'DANZ Studio'
+  const url = typeof datos.url === 'string' && datos.url.startsWith('/') ? datos.url : '/'
+  event.waitUntil(self.registration.showNotification(titulo, {
+    body: typeof datos.body === 'string' ? datos.body.slice(0, 300) : '',
+    icon: '/icon-192.png',
+    badge: '/icon-192.png',
+    tag: typeof datos.tag === 'string' ? datos.tag.slice(0, 80) : undefined,
+    data: { url },
+  }))
+})
+
+// Tocar el aviso abre la app en la pestaña que toca (o la trae al frente si ya está abierta).
+self.addEventListener('notificationclick', (event) => {
+  event.notification.close()
+  const destino = new URL((event.notification.data && event.notification.data.url) || '/', self.location.origin).href
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then((ventanas) => {
+      for (const ventana of ventanas) {
+        if (ventana.url.startsWith(self.location.origin) && 'focus' in ventana) {
+          return ventana.navigate(destino).then((v) => (v || ventana).focus())
+        }
+      }
+      return self.clients.openWindow(destino)
+    }),
+  )
 })

@@ -31,6 +31,7 @@ const startNew = new URLSearchParams(window.location.search).get('nueva') === '1
 
 function initialTab(): Tab {
   const wanted = new URLSearchParams(window.location.search).get('pestana')
+  if (wanted === 'reuniones') return 'reuniones'
   return TABS.find((tab) => tab.id === wanted)?.id ?? 'inicio'
 }
 

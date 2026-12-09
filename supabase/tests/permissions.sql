@@ -409,5 +409,28 @@ do $$ begin
 exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
 reset role;
 
+-- Avisos (D058): cada uno sus suscripciones; las claves no se leen desde el navegador.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select public.studio_push_subscribe('https://push.example.com/b1', 'BPclavepublicadelnavegador0001', 'autenticacion1', 'Prueba');
+select pg_temp.check((select count(*) from public.studio_push_subscriptions) = 1, 'B ve su suscripción');
+do $$ begin
+  perform p256dh from public.studio_push_subscriptions;
+  raise exception 'FALLO: se leyó la clave de la suscripción';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check((select count(*) from public.studio_push_subscriptions) = 0, 'C no ve las suscripciones de B');
+delete from public.studio_push_subscriptions;
+-- Si C usa el mismo navegador, pasa a ser suyo.
+select public.studio_push_subscribe('https://push.example.com/b1', 'BPclavepublicadelnavegador0002', 'autenticacion2', null);
+reset role;
+select pg_temp.check((select member_id from public.studio_push_subscriptions where endpoint = 'https://push.example.com/b1') = '10000000-0000-0000-0000-00000000000c', 'el navegador pasa a C');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+do $$ begin
+  perform public.studio_push_subscribe('https://push.example.com/vip', 'BPclavepublicadelnavegador0003', 'autenticacion3', null);
+  raise exception 'FALLO: el VIP se suscribió';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+
 rollback;
 \echo 'Permisos OK'
