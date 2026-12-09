@@ -23,6 +23,7 @@ export type Reunion = {
   summary: string | null
   started_at: string | null
   ended_at: string | null
+  created_by?: string | null
 }
 
 export type EstadoTiempo = 'bien' | 'aviso' | 'pasado'
