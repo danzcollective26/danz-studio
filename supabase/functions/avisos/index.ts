@@ -1,0 +1,108 @@
+// Edge Function: avisos en el móvil (Web Push).
+// - Un miembro puede pedir un aviso de prueba para su propio móvil.
+// - La tarea diaria de Supabase (con su secreto) envía los recordatorios del día.
+// Las claves VAPID y el secreto de la tarea diaria viven en Supabase Vault (nunca en Git);
+// solo la clave de servicio puede leerlos, con la función studio_avisos_config().
+import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
+import * as webpush from 'jsr:@negrel/webpush@0.5.0'
+import { avisoPrestamo, avisosMisiones, avisosReunion, hoyMadrid, mismoSecreto, type Aviso } from './logic.ts'
+
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+}
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
+
+type Config = { vapid: string | null; cron: string | null }
+let config: Promise<Config> | null = null
+let servidor: Promise<webpush.ApplicationServer> | null = null
+
+function leerConfig(db: ReturnType<typeof createClient>) {
+  config ??= db.rpc('studio_avisos_config').then(({ data }) => (data ?? { vapid: null, cron: null }) as Config)
+  return config
+}
+
+function appServer(vapid: string) {
+  servidor ??= (async () => {
+    const vapidKeys = await webpush.importVapidKeys(JSON.parse(vapid), { extractable: false })
+    return await webpush.ApplicationServer.new({ contactInformation: 'https://danz-studio.vercel.app', vapidKeys })
+  })()
+  return servidor
+}
+
+type Fila = { id: string; member_id: string; endpoint: string; p256dh: string; auth: string }
+
+async function enviar(db: ReturnType<typeof createClient>, vapid: string, avisos: Aviso[]) {
+  if (!avisos.length) return { enviados: 0, fallidos: 0 }
+  const miembros = [...new Set(avisos.map((a) => a.member_id))]
+  const { data } = await db.from('studio_push_subscriptions').select('id, member_id, endpoint, p256dh, auth').in('member_id', miembros)
+  const subs = (data ?? []) as Fila[]
+  const server = await appServer(vapid)
+  let enviados = 0
+  let fallidos = 0
+  for (const aviso of avisos) {
+    for (const s of subs.filter((x) => x.member_id === aviso.member_id)) {
+      try {
+        const subscriber = server.subscribe({ endpoint: s.endpoint, keys: { p256dh: s.p256dh, auth: s.auth } })
+        await subscriber.pushTextMessage(JSON.stringify({ title: aviso.title, body: aviso.body, url: aviso.url, tag: aviso.tag }), { ttl: 60 * 60 * 12 })
+        enviados += 1
+        await db.from('studio_push_subscriptions').update({ last_sent_at: new Date().toISOString() }).eq('id', s.id)
+      } catch (error) {
+        fallidos += 1
+        // El navegador ya no existe o se desactivó: se borra la suscripción.
+        if (error instanceof webpush.PushMessageError && error.isGone()) await db.from('studio_push_subscriptions').delete().eq('id', s.id)
+        else console.error('aviso', String(error).slice(0, 200))
+      }
+    }
+  }
+  return { enviados, fallidos }
+}
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
+  if (req.method !== 'POST') return json({ error: 'method' }, 405)
+  const url = Deno.env.get('SUPABASE_URL')!
+  const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
+  const { vapid, cron } = await leerConfig(db)
+  if (!vapid) return json({ error: 'sin_claves' }, 503)
+  const body = await req.json().catch(() => ({}))
+
+  // Tarea diaria: solo con el secreto guardado en Supabase.
+  if (body?.accion === 'diario') {
+    if (!mismoSecreto(req.headers.get('x-cron-secret') ?? '', cron ?? '')) return json({ error: 'forbidden' }, 403)
+    const hoy = hoyMadrid()
+    const [prestamos, reuniones, equipo, misiones] = await Promise.all([
+      db.from('studio_loans').select('member_id, due_on, studio_items(name)').is('returned_at', null),
+      db.from('studio_meetings').select('title, scheduled_at, place, status').eq('status', 'preparada')
+        .gte('scheduled_at', new Date(Date.now() - 2 * 3_600_000).toISOString()).lte('scheduled_at', new Date(Date.now() + 20 * 3_600_000).toISOString()),
+      db.from('studio_members').select('id').eq('active', true).in('role', ['admin', 'member']),
+      db.from('studio_tasks').select('member_id, title').is('completed_at', null).gte('created_at', new Date(Date.now() - 24 * 3_600_000).toISOString()),
+    ])
+    const avisos: Aviso[] = []
+    for (const p of (prestamos.data ?? []) as { member_id: string; due_on: string; studio_items: { name?: string } | null }[]) {
+      const aviso = avisoPrestamo({ member_id: p.member_id, due_on: p.due_on, item: p.studio_items?.name ?? 'material' }, hoy)
+      if (aviso) avisos.push(aviso)
+    }
+    const ids = ((equipo.data ?? []) as { id: string }[]).map((m) => m.id)
+    for (const r of (reuniones.data ?? []) as { title: string; scheduled_at: string; place: string | null }[]) {
+      if (hoyMadrid(new Date(r.scheduled_at)) === hoy) avisos.push(...avisosReunion(r, ids))
+    }
+    avisos.push(...avisosMisiones((misiones.data ?? []) as { member_id: string; title: string }[]))
+    return json({ ok: true, avisos: avisos.length, ...(await enviar(db, vapid, avisos)) })
+  }
+
+  // Aviso de prueba para el propio móvil.
+  const asUser = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+    auth: { persistSession: false },
+  })
+  const { data: memberId } = await asUser.rpc('studio_current_member')
+  if (!memberId) return json({ error: 'forbidden' }, 403)
+  if (body?.accion !== 'probar') return json({ error: 'accion' }, 400)
+  const resultado = await enviar(db, vapid, [{
+    member_id: memberId, title: '¡Funciona! 🌼', body: 'Así te llegarán los avisos de DANZ Studio: devoluciones, reuniones y misiones.', url: '/', tag: 'prueba',
+  }])
+  return json({ ok: true, ...resultado })
+})

@@ -688,3 +688,8 @@ textarea.motivo { min-height: 70px; }
 .acta-texto { margin: 0; padding: 16px; border-radius: 10px; background: #f3f0e8; color: #101011; white-space: pre-wrap; overflow-wrap: anywhere; font: 500 .95rem/1.55 Arial, sans-serif; }
 .mover-idea { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 10px 0; border-bottom: 1px solid #222226; }
 .center { text-align: center; }
+
+/* Avisos en el móvil */
+.avisos-sugerencia { display: flex; flex-direction: column; gap: 12px; padding: 14px; border-radius: 10px; border: 1.5px solid var(--acid); background: rgba(217, 255, 107, .06); }
+.avisos-sugerencia > div:first-child { display: flex; flex-direction: column; gap: 2px; }
+.avisos-sugerencia span { color: var(--muted); font-size: .9rem; }

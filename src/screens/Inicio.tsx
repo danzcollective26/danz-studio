@@ -9,6 +9,7 @@ import { DANZ_APP_URL } from '../config'
 import { fechaCorta, plazo } from '../domain/material'
 import { fechaHora } from '../domain/reuniones'
 import { Tarea } from './Tarea'
+import { AvisosCard } from './AvisosCard'
 import { Anillo, Portada } from '../brand/Portada'
 import { YeppoFlor } from '../brand/YeppoFlor'
 import {
@@ -103,6 +104,8 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia }: {
   const ideas = useIdeas()
   const prestamos = useMisPrestamos(member.id)
   const reunion = useProximaReunion()
+  const [sinSugerencia, setSinSugerencia] = useState(() => { try { return localStorage.getItem('danz-avisos-sugerencia') === 'no' } catch { return false } })
+  const cerrarSugerencia = () => { setSinSugerencia(true); try { localStorage.setItem('danz-avisos-sugerencia', 'no') } catch { /* sin almacenamiento */ } }
   const primero = prestamos[0]
   const plazoPrimero = primero ? plazo(primero.due_on) : null
   const task = welcome.tasks.find((item) => item.id === taskId)
@@ -138,6 +141,8 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia }: {
       )}
 
       <InstallButton />
+
+      {!sinSugerencia && <AvisosCard compacta onCerrar={cerrarSugerencia} />}
 
       {reunion && (
         <button type="button" className={`recordatorio ${reunion.status === 'en_curso' ? 'pronto' : ''}`} onClick={() => onGo('reuniones')}>

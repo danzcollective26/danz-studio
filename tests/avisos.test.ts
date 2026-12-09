@@ -1,0 +1,37 @@
+import { test } from 'node:test'
+import assert from 'node:assert/strict'
+import { avisoPrestamo, avisosMisiones, avisosReunion, hoyMadrid, mismoSecreto } from '../supabase/functions/avisos/logic.ts'
+
+const p = (due_on: string) => ({ member_id: 'm', due_on, item: 'Altavoz' })
+
+test('los préstamos avisan el día antes, el mismo día y a los 1, 3 y 7 días de retraso', () => {
+  const hoy = '2026-12-09'
+  assert.match(avisoPrestamo(p('2026-12-10'), hoy)!.title, /Mañana vence «Altavoz»/)
+  assert.match(avisoPrestamo(p('2026-12-09'), hoy)!.title, /Hoy vence/)
+  assert.match(avisoPrestamo(p('2026-12-08'), hoy)!.title, /1 día de retraso/)
+  assert.match(avisoPrestamo(p('2026-12-06'), hoy)!.title, /3 días de retraso/)
+  assert.match(avisoPrestamo(p('2026-12-02'), hoy)!.title, /7 días de retraso/)
+  assert.equal(avisoPrestamo(p('2026-12-12'), hoy), null)
+  assert.equal(avisoPrestamo(p('2026-12-07'), hoy), null)
+  assert.equal(avisoPrestamo(p('2026-12-10'), hoy)!.url, '/?pestana=material')
+})
+
+test('la reunión avisa a todos con la hora de Madrid', () => {
+  const avisos = avisosReunion({ title: 'Diciembre', scheduled_at: '2026-12-09T19:00:00Z', place: 'Estudio' }, ['a', 'b'])
+  assert.equal(avisos.length, 2)
+  assert.match(avisos[0].body, /A las 20:00 en Estudio/)
+})
+
+test('las misiones nuevas se agrupan en un aviso por persona', () => {
+  const avisos = avisosMisiones([{ member_id: 'a', title: 'Uno' }, { member_id: 'a', title: 'Dos' }, { member_id: 'b', title: 'Tres' }])
+  assert.equal(avisos.length, 2)
+  assert.equal(avisos[0].title, 'Tienes 2 misiones nuevas')
+  assert.equal(avisos[1].body, 'Tres')
+})
+
+test('fecha de Madrid y secreto', () => {
+  assert.equal(hoyMadrid(new Date('2026-12-09T23:30:00Z')), '2026-12-10')
+  assert.ok(mismoSecreto('abc123', 'abc123'))
+  assert.ok(!mismoSecreto('abc123', 'abc124'))
+  assert.ok(!mismoSecreto('', ''))
+})

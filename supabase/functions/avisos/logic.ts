@@ -1,0 +1,61 @@
+// Qué avisos toca enviar cada día (lógica pura, se prueba sin red).
+export type Aviso = { member_id: string; title: string; body: string; url: string; tag: string }
+export type PrestamoAbierto = { member_id: string; due_on: string; item: string }
+export type ReunionHoy = { title: string; scheduled_at: string; place: string | null }
+export type MisionNueva = { member_id: string; title: string }
+
+export function diasEntre(desde: string, hasta: string): number {
+  return Math.round((Date.parse(`${hasta}T12:00:00Z`) - Date.parse(`${desde}T12:00:00Z`)) / 86_400_000)
+}
+
+export function hoyMadrid(ahora = new Date()): string {
+  return new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(ahora)
+}
+
+export function horaMadrid(iso: string): string {
+  return new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
+}
+
+/** Préstamos: el día antes, el mismo día y, si se pasa, a los 1, 3 y 7 días. Con cariño, sin agobiar. */
+export function avisoPrestamo(p: PrestamoAbierto, hoy: string): Aviso | null {
+  const dias = diasEntre(hoy, p.due_on)
+  const base = { member_id: p.member_id, url: '/?pestana=material', tag: `prestamo-${p.item}` }
+  if (dias === 1) return { ...base, title: `Mañana vence «${p.item}»`, body: 'Devuélvelo a tiempo (+2) o pide más días hoy, sin perder puntos.' }
+  if (dias === 0) return { ...base, title: `Hoy vence «${p.item}»`, body: 'Si lo necesitas más, aún puedes pedir más días hoy.' }
+  if ([-1, -3, -7].includes(dias)) {
+    const tarde = -dias
+    return { ...base, title: `«${p.item}» lleva ${tarde} ${tarde === 1 ? 'día' : 'días'} de retraso`, body: 'Cuando puedas, devuélvelo en Material. Alguien puede necesitarlo.' }
+  }
+  return null
+}
+
+export function avisosReunion(r: ReunionHoy, miembros: string[]): Aviso[] {
+  return miembros.map((member_id) => ({
+    member_id,
+    title: `Hoy hay reunión: ${r.title}`,
+    body: `A las ${horaMadrid(r.scheduled_at)}${r.place ? ` en ${r.place}` : ''}. Mira el orden del día en la Mesa.`,
+    url: '/?pestana=reuniones',
+    tag: `reunion-${r.scheduled_at}`,
+  }))
+}
+
+/** Misiones nuevas: un solo aviso por persona aunque tenga varias. */
+export function avisosMisiones(misiones: MisionNueva[]): Aviso[] {
+  const porMiembro = new Map<string, string[]>()
+  for (const m of misiones) porMiembro.set(m.member_id, [...(porMiembro.get(m.member_id) ?? []), m.title])
+  return [...porMiembro.entries()].map(([member_id, titulos]) => ({
+    member_id,
+    title: titulos.length === 1 ? 'Tienes una misión nueva' : `Tienes ${titulos.length} misiones nuevas`,
+    body: titulos.length === 1 ? titulos[0] : titulos.slice(0, 3).join(' · '),
+    url: '/?pestana=inicio',
+    tag: 'misiones',
+  }))
+}
+
+/** Comparación en tiempo constante para el secreto de la tarea diaria. */
+export function mismoSecreto(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
