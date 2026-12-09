@@ -10,6 +10,7 @@ import { Mesa } from './screens/Mesa'
 import { Agente } from './screens/Agente'
 import { Material } from './screens/Material'
 import { Reuniones } from './screens/Reuniones'
+import { Comunicados } from './screens/Comunicados'
 import { Carta } from './screens/Carta'
 import { Guia, guiaVista } from './screens/Guia'
 import { useWelcome } from './useWelcome'
@@ -24,14 +25,15 @@ const TABS = [
   { id: 'yo', label: 'Yo', Icon: IconoCara },
 ] as const
 // «reuniones» no va en la barra: se abre desde la Mesa y desde Inicio.
-export type Tab = (typeof TABS)[number]['id'] | 'reuniones'
+export type Tab = (typeof TABS)[number]['id'] | 'reuniones' | 'comunicados'
 export type NotaModo = 'nueva' | 'dictar' | null
 
 const startNew = new URLSearchParams(window.location.search).get('nueva') === '1'
+const comunicadoInicial = new URLSearchParams(window.location.search).get('id')
 
 function initialTab(): Tab {
   const wanted = new URLSearchParams(window.location.search).get('pestana')
-  if (wanted === 'reuniones') return 'reuniones'
+  if (wanted === 'reuniones' || wanted === 'comunicados') return wanted
   return TABS.find((tab) => tab.id === wanted)?.id ?? 'inicio'
 }
 
@@ -139,6 +141,7 @@ export function App() {
         {tab === 'inicio' && <Inicio member={member} welcome={welcome} onGo={go} onOpenLetter={() => setLetterOpen(true)} onOpenGuia={() => setGuiaOpen(true)} />}
         {tab === 'notas' && <Notas key={notaModo ?? 'lista'} member={member} startNew={notaModo !== null} startDictation={notaModo === 'dictar'} />}
         {tab === 'mesa' && <Mesa member={member} onReuniones={() => go('reuniones')} />}
+        {tab === 'comunicados' && <Comunicados member={member} inicial={comunicadoInicial} onVolver={() => go('inicio')} />}
         {tab === 'reuniones' && <Reuniones member={member} onVolver={() => go('mesa')} />}
         {tab === 'material' && <Material member={member} />}
         {tab === 'agente' && <Agente member={member} onAjustes={() => go('yo')} />}
@@ -148,7 +151,7 @@ export function App() {
         {TABS.map((item) => (
           <button
             key={item.id}
-            className={item.id === tab || (tab === 'reuniones' && item.id === 'mesa') ? 'tab active' : 'tab'}
+            className={item.id === tab || (tab === 'reuniones' && item.id === 'mesa') || (tab === 'comunicados' && item.id === 'inicio') ? 'tab active' : 'tab'}
             aria-current={item.id === tab ? 'page' : undefined}
             onClick={() => go(item.id)}
           >

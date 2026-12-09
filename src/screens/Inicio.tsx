@@ -10,10 +10,12 @@ import { fechaCorta, plazo } from '../domain/material'
 import { fechaHora } from '../domain/reuniones'
 import { Tarea } from './Tarea'
 import { AvisosCard } from './AvisosCard'
+import { useComunicados } from './Comunicados'
+import { estadoDe } from '../domain/comunicados'
 import { Anillo, Portada } from '../brand/Portada'
 import { YeppoFlor } from '../brand/YeppoFlor'
 import {
-  IconoCaja, IconoCara, IconoCheck, IconoFlecha, IconoMicro, IconoNota, IconoPizarra, IconoPluma,
+  IconoCaja, IconoCara, IconoMegafono, IconoCheck, IconoFlecha, IconoMicro, IconoNota, IconoPizarra, IconoPluma,
 } from '../brand/Iconos'
 
 type Welcome = ReturnType<typeof useWelcome>
@@ -104,6 +106,8 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia }: {
   const ideas = useIdeas()
   const prestamos = useMisPrestamos(member.id)
   const reunion = useProximaReunion()
+  const comunicados = useComunicados()
+  const sinLeer = comunicados.lista.filter((c) => c.author_id !== member.id && estadoDe(comunicados.lecturas, c.id, member.id) !== 'leido')
   const [sinSugerencia, setSinSugerencia] = useState(() => { try { return localStorage.getItem('danz-avisos-sugerencia') === 'no' } catch { return false } })
   const cerrarSugerencia = () => { setSinSugerencia(true); try { localStorage.setItem('danz-avisos-sugerencia', 'no') } catch { /* sin almacenamiento */ } }
   const primero = prestamos[0]
@@ -141,6 +145,14 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia }: {
       )}
 
       <InstallButton />
+
+      {sinLeer.length > 0 && (
+        <button type="button" className={`comunicado-aviso${sinLeer.some((c) => c.important) ? ' importante' : ''}`} onClick={() => onGo('comunicados')}>
+          <span className="eyebrow">{sinLeer.length === 1 ? 'Comunicado sin leer' : `${sinLeer.length} comunicados sin leer`}</span>
+          <strong>{sinLeer[0].title}</strong>
+          <span className="muted small">De {comunicados.nombre(sinLeer[0].author_id)} · toca para leerlo</span>
+        </button>
+      )}
 
       {!sinSugerencia && <AvisosCard compacta onCerrar={cerrarSugerencia} />}
 
@@ -224,6 +236,7 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia }: {
       <div className="seccion">
         <h2 className="seccion-titulo">El colectivo</h2>
         <div className="baldosas">
+          <Baldosa Icon={IconoMegafono} label="Comunicados" tone="acido" detail={sinLeer.length ? `${sinLeer.length} nuevo${sinLeer.length > 1 ? 's' : ''}` : undefined} onClick={() => onGo('comunicados')} />
           <Baldosa Icon={YeppoMini} label="Guía de Yeppo" tone="acido" onClick={onOpenGuia} />
           <Baldosa Icon={IconoPizarra} label="Mesa" tone="crema" onClick={() => onGo('mesa')} />
           <Baldosa Icon={IconoCaja} label="Material" tone="crema" detail={prestamos.length ? `${prestamos.length} tuyo${prestamos.length > 1 ? 's' : ''}` : undefined} onClick={() => onGo('material')} />
