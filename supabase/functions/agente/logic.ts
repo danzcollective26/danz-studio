@@ -39,7 +39,7 @@ Límites y cuidado:
 - Escribe en español de España, con frases naturales. Sin títulos ni tablas salvo que te lo pida.`
 
 /** Parte variable: quién es, cómo quiere que le hables y su contexto reciente. */
-export function contextoMiembro(nombre: string, ajustes: Ajustes, notas: NotaPropia[], mesa: IdeaMesa[], colectivo: Miembro[], misiones: string[]): string {
+export function contextoMiembro(nombre: string, ajustes: Ajustes, notas: NotaPropia[], mesa: IdeaMesa[], colectivo: Miembro[], misiones: string[], prestamos: string[] = []): string {
   const agente = texto(ajustes.agentName, 30) || 'Yeppo'
   const apodo = texto(ajustes.nickname, 30) || nombre
   const humor = Math.max(0, Math.min(3, Number(ajustes.humor ?? 1)))
@@ -51,6 +51,7 @@ export function contextoMiembro(nombre: string, ajustes: Ajustes, notas: NotaPro
     lineas.push('Miembros del colectivo y sus áreas: ' + colectivo.map((m) => `${texto(m.display_name, 30)}${m.areas?.length ? ` (${m.areas.map((a) => texto(a, 20)).join(', ')})` : ''}`).join('; ') + '.')
   }
   if (misiones.length) lineas.push('Sus misiones pendientes en la app: ' + misiones.map((m) => texto(m, 80)).join('; ') + '.')
+  if (prestamos.length) lineas.push('Material que tiene prestado ahora (en Material puede devolverlo o pedir más días antes de que venza): ' + prestamos.map((p) => texto(p, 120)).join('; ') + '.')
   if (mesa.length) {
     lineas.push('Pizarra común del colectivo (ideas compartidas):')
     for (const idea of mesa) lineas.push(`- [${idea.board_column}] ${texto(idea.title, 100)}${idea.summary ? `: ${texto(idea.summary, 240)}` : ''}`)

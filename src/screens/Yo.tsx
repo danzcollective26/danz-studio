@@ -4,6 +4,7 @@ import { supabase, type Member } from '../supabase'
 import { useAgentSettings } from '../useAgentSettings'
 import { AtajoIphone } from './AtajoIphone'
 import { FotosCartas } from './FotosCartas'
+import { PuntosAdmin } from './PuntosAdmin'
 
 const HUMOR = ['Serio', 'Un toque', 'Con gracia', 'Sin filtro']
 
@@ -100,6 +101,7 @@ export function Yo({ member }: { member: Member }) {
 
       {member.role !== 'vip' && <AtajoIphone />}
       {member.role === 'admin' && <FotosCartas />}
+      {member.role === 'admin' && <PuntosAdmin member={member} />}
 
       <button className="button ghost" onClick={() => void supabase?.auth.signOut()}>Cerrar sesión</button>
     </section>
