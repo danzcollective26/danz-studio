@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { avisoPrestamo, avisosMisiones, avisosReunion, hoyMadrid, mismoSecreto } from '../supabase/functions/avisos/logic.ts'
+import { avisoPrestamo, avisosComunicado, avisosMisiones, avisosReunion, hoyMadrid, mismoSecreto } from '../supabase/functions/avisos/logic.ts'
 
 const p = (due_on: string) => ({ member_id: 'm', due_on, item: 'Altavoz' })
 
@@ -34,4 +34,13 @@ test('fecha de Madrid y secreto', () => {
   assert.ok(mismoSecreto('abc123', 'abc123'))
   assert.ok(!mismoSecreto('abc123', 'abc124'))
   assert.ok(!mismoSecreto('', ''))
+})
+
+test('el comunicado avisa a todos menos a quien lo envía', () => {
+  const avisos = avisosComunicado({ id: 'c1', title: 'Cambio de llaves', body: 'La llave la tiene León', important: true, autor: 'Cosa' }, ['a', 'b', 'c'], 'a')
+  assert.equal(avisos.length, 2)
+  assert.equal(avisos[0].title, '❗ Cosa: Cambio de llaves')
+  assert.equal(avisos[0].url, '/?pestana=comunicados&id=c1')
+  const largo = avisosComunicado({ id: 'c2', title: 'T', body: 'x'.repeat(300), important: false, autor: 'B' }, ['a'], 'z')
+  assert.equal(largo[0].body.length, 138)
 })

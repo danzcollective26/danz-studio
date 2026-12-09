@@ -59,3 +59,15 @@ export function mismoSecreto(a: string, b: string): boolean {
   for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
   return diff === 0
 }
+
+/** Comunicado nuevo: a todo el colectivo menos a quien lo envía. */
+export function avisosComunicado(c: { id: string; title: string; body: string; important: boolean; autor: string }, miembros: string[], autorId: string): Aviso[] {
+  const cuerpo = c.body.replace(/\s+/g, ' ').trim()
+  return miembros.filter((m) => m !== autorId).map((member_id) => ({
+    member_id,
+    title: `${c.important ? '❗ ' : ''}${c.autor}: ${c.title}`.slice(0, 120),
+    body: cuerpo.length > 140 ? `${cuerpo.slice(0, 137)}…` : cuerpo,
+    url: `/?pestana=comunicados&id=${c.id}`,
+    tag: `comunicado-${c.id}`,
+  }))
+}

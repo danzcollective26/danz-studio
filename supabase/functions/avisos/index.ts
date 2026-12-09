@@ -5,7 +5,7 @@
 // solo la clave de servicio puede leerlos, con la función studio_avisos_config().
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
 import * as webpush from 'jsr:@negrel/webpush@0.5.0'
-import { avisoPrestamo, avisosMisiones, avisosReunion, hoyMadrid, mismoSecreto, type Aviso } from './logic.ts'
+import { avisoPrestamo, avisosComunicado, avisosMisiones, avisosReunion, hoyMadrid, mismoSecreto, type Aviso } from './logic.ts'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -66,7 +66,7 @@ Deno.serve(async (req) => {
   const url = Deno.env.get('SUPABASE_URL')!
   const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
   const { vapid, cron } = await leerConfig(db)
-  if (!vapid) return json({ error: 'sin_claves' }, 503)
+  if (!vapid) { config = null; return json({ error: 'sin_claves' }, 503) }
   const body = await req.json().catch(() => ({}))
 
   // Tarea diaria: solo con el secreto guardado en Supabase.
@@ -100,6 +100,17 @@ Deno.serve(async (req) => {
   })
   const { data: memberId } = await asUser.rpc('studio_current_member')
   if (!memberId) return json({ error: 'forbidden' }, 403)
+
+  // Comunicado recién enviado: solo su autor puede pedir que se avise, y solo en los 10 primeros minutos.
+  if (body?.accion === 'comunicado' && typeof body.id === 'string') {
+    const { data: c } = await db.from('studio_announcements').select('id, author_id, title, body, important, created_at, studio_members(display_name)').eq('id', body.id).maybeSingle()
+    if (!c || c.author_id !== memberId || Date.now() - Date.parse(c.created_at) > 10 * 60_000) return json({ error: 'forbidden' }, 403)
+    const { data: equipo } = await db.from('studio_members').select('id').eq('active', true).in('role', ['admin', 'member'])
+    const autor = (c.studio_members as { display_name?: string } | null)?.display_name ?? 'DANZ'
+    const avisos = avisosComunicado({ id: c.id, title: c.title, body: c.body, important: c.important, autor }, ((equipo ?? []) as { id: string }[]).map((m) => m.id), memberId)
+    return json({ ok: true, ...(await enviar(db, vapid, avisos)) })
+  }
+
   if (body?.accion !== 'probar') return json({ error: 'accion' }, 400)
   const resultado = await enviar(db, vapid, [{
     member_id: memberId, title: '¡Funciona! 🌼', body: 'Así te llegarán los avisos de DANZ Studio: devoluciones, reuniones y misiones.', url: '/', tag: 'prueba',
