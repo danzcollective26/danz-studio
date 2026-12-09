@@ -729,3 +729,23 @@ textarea.motivo { min-height: 70px; }
 .comunicado-aviso .muted { color: #3a3a1a; }
 .comunicado-aviso strong { font-size: 1.1rem; }
 .comunicado-aviso.importante { background: #ff5a4e; box-shadow: var(--canto) var(--canto) 0 #a3362e; }
+
+/* ===== Contactos ===== */
+.contactos { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.contacto-fila { width: 100%; display: flex; align-items: center; gap: 12px; padding: 12px; border-radius: 10px; background: #18181a; border: 1.5px solid #3a3a40; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.contacto-texto { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.contacto-inicial { width: 46px; height: 46px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--fg); color: var(--bg); font-family: var(--display); font-weight: 900; font-size: 1.3rem; }
+.contacto-inicial.grande { width: 84px; height: 84px; font-size: 2.4rem; background: var(--acid); box-shadow: var(--canto) var(--canto) 0 var(--pop-acido); border: 1.5px solid #101011; }
+.contacto-cabecera { display: flex; align-items: center; gap: 14px; }
+.contacto-cabecera .eyebrow, .contacto-cabecera p { margin: 0 0 4px; }
+.estrellas { color: var(--acid); font-size: .9rem; letter-spacing: 1px; margin: 4px 0 0; }
+.estrellas.vacias { color: var(--muted); letter-spacing: 0; }
+.acciones-contacto { display: flex; flex-wrap: wrap; gap: 8px; }
+.accion { flex: 1 1 30%; min-height: 46px; display: grid; place-items: center; padding: 0 10px; border-radius: 6px; text-decoration: none; font-weight: 800; font-size: .9rem;
+  background: var(--acid); color: var(--bg); border: 1.5px solid #101011; box-shadow: 3px 3px 0 var(--pop-acido); }
+.accion:active { transform: translate(3px, 3px); box-shadow: none; }
+.contacto-conoce { margin: 0; }
+.selector-estrellas { display: flex; gap: 6px; }
+.selector-estrellas button { width: 48px; height: 48px; border-radius: 8px; border: 1.5px solid #3a3a40; background: #101011; color: #3a3a40; font-size: 1.6rem; cursor: pointer; }
+.selector-estrellas button.on { color: var(--acid); border-color: var(--acid); }
+.valoracion-texto { margin: 4px 0 0; color: #d6d3cb; }

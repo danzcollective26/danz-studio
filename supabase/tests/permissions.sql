@@ -461,5 +461,32 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
 select pg_temp.check((select count(*) from public.studio_announcements) = 0, 'el VIP no ve comunicados');
 reset role;
 
+-- Contactos (D060).
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+insert into public.studio_contacts(id, name, kind, phone, instagram, website, created_by) values
+  ('50000000-0000-0000-0000-000000000001', 'Laura Foto', 'foto_video', '+34 600 000 000', 'laura.foto', 'https://laura.example', '10000000-0000-0000-0000-00000000000b');
+do $$ begin
+  insert into public.studio_contacts(name, website, created_by) values ('Raro', 'javascript:alert(1)', '10000000-0000-0000-0000-00000000000b');
+  raise exception 'FALLO: web no segura aceptada';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+insert into public.studio_contact_reviews(contact_id, member_id, stars, comment) values ('50000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-00000000000b', 5, 'Puntual y buen rollo');
+do $$ begin
+  insert into public.studio_contact_reviews(contact_id, member_id, stars) values ('50000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-00000000000c', 1);
+  raise exception 'FALLO: valoró en nombre de otro';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+insert into public.studio_contact_reviews(contact_id, member_id, stars) values ('50000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-00000000000c', 4);
+update public.studio_contact_reviews set stars = 1 where member_id = '10000000-0000-0000-0000-00000000000b';
+update public.studio_contacts set city = 'Madrid' where id = '50000000-0000-0000-0000-000000000001';
+delete from public.studio_contacts;
+reset role;
+select pg_temp.check((select stars from public.studio_contact_reviews where member_id = '10000000-0000-0000-0000-00000000000b') = 5, 'C no cambia la valoración de B');
+select pg_temp.check((select city from public.studio_contacts) = 'Madrid', 'C completa los datos');
+select pg_temp.check((select count(*) from public.studio_contacts) = 1, 'C no borra el contacto de B');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check((select count(*) from public.studio_contacts) = 0, 'el VIP no ve contactos');
+reset role;
+
 rollback;
 \echo 'Permisos OK'
