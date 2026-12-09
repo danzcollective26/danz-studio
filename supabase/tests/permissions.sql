@@ -234,5 +234,26 @@ exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
 reset role;
 select pg_temp.check((select photo_data from public.studio_welcome_letters where member_id = '10000000-0000-0000-0000-00000000000b') = 'data:image/jpeg;base64,AAAA', 'el admin pone la foto');
 
+-- Agente personal: la conversación es solo de cada miembro; ni el admin la lee y nadie la escribe desde el navegador.
+insert into public.studio_agent_messages(member_id, role, content) values
+  ('10000000-0000-0000-0000-00000000000b', 'user', 'Algo que solo es mío'),
+  ('10000000-0000-0000-0000-00000000000c', 'user', 'Lo de C');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check((select count(*) from public.studio_agent_messages) = 1, 'B solo ve su conversación');
+do $$ begin
+  insert into public.studio_agent_messages(member_id, role, content) values ('10000000-0000-0000-0000-00000000000b', 'assistant', 'falso');
+  raise exception 'FALLO: se escribió un mensaje del agente desde el navegador';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+delete from public.studio_agent_messages where member_id = '10000000-0000-0000-0000-00000000000c';
+reset role;
+select pg_temp.check((select count(*) from public.studio_agent_messages where member_id = '10000000-0000-0000-0000-00000000000c') = 1, 'B no borra la conversación de C');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check((select count(*) from public.studio_agent_messages) = 0, 'el admin no lee conversaciones ajenas');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+delete from public.studio_agent_messages;
+reset role;
+select pg_temp.check((select count(*) from public.studio_agent_messages where member_id = '10000000-0000-0000-0000-00000000000b') = 0, 'B borra su conversación');
+
 rollback;
 \echo 'Permisos OK'

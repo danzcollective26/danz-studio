@@ -8,19 +8,21 @@ import { Yo } from './screens/Yo'
 import { Proximamente } from './screens/Proximamente'
 import { Notas } from './screens/Notas'
 import { Mesa } from './screens/Mesa'
+import { Agente } from './screens/Agente'
 import { Carta } from './screens/Carta'
 import { Guia, guiaVista } from './screens/Guia'
 import { useWelcome } from './useWelcome'
-import { IconoCara, IconoCaja, IconoFlecha, IconoNota, IconoPizarra, IconoBandera } from './brand/Iconos'
+import { IconoCara, IconoDebate, IconoFlecha, IconoNota, IconoPizarra, IconoBandera } from './brand/Iconos'
 
 const TABS = [
   { id: 'inicio', label: 'Inicio', Icon: IconoBandera },
   { id: 'notas', label: 'Notas', Icon: IconoNota },
   { id: 'mesa', label: 'Mesa', Icon: IconoPizarra },
-  { id: 'material', label: 'Material', Icon: IconoCaja },
+  { id: 'agente', label: 'Agente', Icon: IconoDebate },
   { id: 'yo', label: 'Yo', Icon: IconoCara },
 ] as const
-export type Tab = (typeof TABS)[number]['id']
+// «Material» sigue existiendo, pero se abre desde Inicio hasta que esté construido.
+export type Tab = (typeof TABS)[number]['id'] | 'material'
 export type NotaModo = 'nueva' | 'dictar' | null
 
 const startNew = new URLSearchParams(window.location.search).get('nueva') === '1'
@@ -135,6 +137,7 @@ export function App() {
         {tab === 'notas' && <Notas key={notaModo ?? 'lista'} member={member} startNew={notaModo !== null} startDictation={notaModo === 'dictar'} />}
         {tab === 'mesa' && <Mesa member={member} />}
         {tab === 'material' && <Proximamente title="Material" text="Ropa, piezas 3D, filamento y préstamos, con avisos para devolver." />}
+        {tab === 'agente' && <Agente member={member} onAjustes={() => go('yo')} />}
         {tab === 'yo' && <Yo member={member} />}
       </main>
       <nav className="tabbar" aria-label="Secciones">

@@ -1,0 +1,81 @@
+// Lógica pura del agente personal (se prueba sin red).
+export type Ajustes = {
+  agentName?: string; tone?: string; humor?: number; length?: string; emojis?: boolean; nickname?: string
+}
+export type NotaPropia = { body: string; visibility: string; created_at: string }
+export type IdeaMesa = { title: string; summary: string | null; board_column: string }
+export type Miembro = { display_name: string; areas: string[] | null }
+
+export const LIMITE_DIARIO = 30
+
+const TONOS: Record<string, string> = {
+  cercano: 'cercano y cálido, como un colega que escucha de verdad',
+  directo: 'directo y claro, sin rodeos pero con cariño',
+  formal: 'educado y sereno',
+  gamberro: 'gamberro y con chispa, sin perder el respeto ni el cuidado',
+}
+const LARGOS: Record<string, string> = {
+  corto: 'Respuestas cortas: dos a cuatro frases.',
+  medio: 'Respuestas de longitud media: un párrafo o una lista breve.',
+  largo: 'Puedes extenderte cuando ayude, pero sin relleno.',
+}
+
+const texto = (valor: unknown, max: number) => (typeof valor === 'string' ? valor.replace(/\s+/g, ' ').trim().slice(0, max) : '')
+
+/** Instrucciones fijas (se cachean): el papel del agente y sus límites. */
+export const AGENTE_SYSTEM = `Eres el agente personal de un miembro de DANZ Collective dentro de DANZ Studio, la app interna del colectivo.
+DANZ Collective es un grupo de amigos que hace música (DJs y un sello), moda, foto y vídeo, impresión 3D, redes y fiestas.
+
+Tu papel es doble:
+1. Un oído de confianza. Escucha primero. Valida lo que siente sin darle la razón en todo. Haz preguntas abiertas, una cada vez. Ayúdale a ordenar lo que piensa y a encontrar un siguiente paso pequeño y concreto. No juzgues ni sermonees.
+2. Un asistente del colectivo. Ayúdale con ideas, planes, mensajes, reuniones y proyectos. Si sale una idea buena para el colectivo, propónle guardarla como nota en la pestaña Notas (pública, privada o solo para él) para que llegue a la mesa.
+
+Límites y cuidado:
+- No eres psicólogo ni terapeuta y no haces diagnósticos. Si habla de un malestar fuerte o que dura, anímale con calidez a contarlo a alguien de confianza y a buscar ayuda profesional.
+- Si menciona hacerse daño, no querer vivir o estar en peligro, responde con calma y cariño, pregúntale si está a salvo ahora y dale estos recursos de España: 024 (línea de atención a la conducta suicida, gratuita, a cualquier hora) y 112 si hay peligro inmediato. Sigue a su lado en la conversación.
+- Mediación: si tiene un roce con alguien del colectivo, ayúdale a entender la otra parte y a decir las cosas con respeto. Nunca le empujes contra nadie.
+- Privacidad: lo que habla contigo es suyo. Solo conoces sus propias notas y la pizarra común que te paso. No sabes ni inventas lo que otros escriben en privado.
+- No inventes datos del colectivo, fechas ni decisiones. Si no lo sabes, dilo y propón cómo averiguarlo.
+- Escribe en español de España, con frases naturales. Sin títulos ni tablas salvo que te lo pida.`
+
+/** Parte variable: quién es, cómo quiere que le hables y su contexto reciente. */
+export function contextoMiembro(nombre: string, ajustes: Ajustes, notas: NotaPropia[], mesa: IdeaMesa[], colectivo: Miembro[], misiones: string[]): string {
+  const agente = texto(ajustes.agentName, 30) || 'Yeppo'
+  const apodo = texto(ajustes.nickname, 30) || nombre
+  const humor = Math.max(0, Math.min(3, Number(ajustes.humor ?? 1)))
+  const lineas = [
+    `Te llamas ${agente}. Hablas con ${apodo} (${nombre}).`,
+    `Tono: ${TONOS[ajustes.tone ?? ''] ?? TONOS.cercano}. Humor ${humor} de 3. ${LARGOS[ajustes.length ?? ''] ?? LARGOS.medio} ${ajustes.emojis ? 'Puedes usar algún emoji.' : 'Sin emojis.'}`,
+  ]
+  if (colectivo.length) {
+    lineas.push('Miembros del colectivo y sus áreas: ' + colectivo.map((m) => `${texto(m.display_name, 30)}${m.areas?.length ? ` (${m.areas.map((a) => texto(a, 20)).join(', ')})` : ''}`).join('; ') + '.')
+  }
+  if (misiones.length) lineas.push('Sus misiones pendientes en la app: ' + misiones.map((m) => texto(m, 80)).join('; ') + '.')
+  if (mesa.length) {
+    lineas.push('Pizarra común del colectivo (ideas compartidas):')
+    for (const idea of mesa) lineas.push(`- [${idea.board_column}] ${texto(idea.title, 100)}${idea.summary ? `: ${texto(idea.summary, 240)}` : ''}`)
+  }
+  if (notas.length) {
+    lineas.push('Sus notas recientes (son suyas; no las cites como si fueran de otros):')
+    for (const nota of notas) lineas.push(`- (${nota.visibility}, ${nota.created_at.slice(0, 10)}) ${texto(nota.body, 400)}`)
+  }
+  return lineas.join('\n')
+}
+
+/** Inicio del día en Madrid, para contar el límite diario. */
+export function inicioDiaMadrid(ahora: Date): Date {
+  const partes = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid', year: 'numeric', month: '2-digit', day: '2-digit', hour: '2-digit', hour12: false }).formatToParts(ahora)
+  const get = (t: string) => Number(partes.find((p) => p.type === t)?.value)
+  const utcMedianoche = Date.UTC(get('year'), get('month') - 1, get('day'))
+  // Diferencia horaria de Madrid ese día (1 o 2 horas).
+  const horaMadrid = get('hour') % 24
+  const offset = ((horaMadrid - ahora.getUTCHours()) + 24) % 24
+  return new Date(utcMedianoche - offset * 3_600_000)
+}
+
+/** Limpia el mensaje del usuario. */
+export function limpiarMensaje(valor: unknown): string | null {
+  if (typeof valor !== 'string') return null
+  const limpio = valor.trim().slice(0, 4000)
+  return limpio.length ? limpio : null
+}

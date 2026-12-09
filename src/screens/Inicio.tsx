@@ -153,7 +153,7 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia }: {
           <Baldosa Icon={YeppoMini} label="Guía de Yeppo" tone="acido" onClick={onOpenGuia} />
           <Baldosa Icon={IconoPizarra} label="Mesa" tone="crema" onClick={() => onGo('mesa')} />
           <Baldosa Icon={IconoCaja} label="Material" tone="oscura" detail="pronto" onClick={() => onGo('material')} />
-          <Baldosa Icon={IconoCara} label="Mi agente" tone="oscura" onClick={() => onGo('yo')} />
+          <Baldosa Icon={IconoCara} label="Mi agente" tone="crema" onClick={() => onGo('agente')} />
           {welcome.letter && <Baldosa Icon={IconoPluma} label="Tu carta" tone="oscura" onClick={onOpenLetter} />}
           <Baldosa Icon={IconoFlecha} label="DANZ App" tone="oscura" href={DANZ_APP_URL} />
         </div>
