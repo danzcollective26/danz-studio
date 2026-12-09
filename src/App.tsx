@@ -5,24 +5,24 @@ import { supabase, loadCurrentMember, type Member } from './supabase'
 import { Entrar } from './screens/Entrar'
 import { Inicio } from './screens/Inicio'
 import { Yo } from './screens/Yo'
-import { Proximamente } from './screens/Proximamente'
 import { Notas } from './screens/Notas'
 import { Mesa } from './screens/Mesa'
 import { Agente } from './screens/Agente'
+import { Material } from './screens/Material'
 import { Carta } from './screens/Carta'
 import { Guia, guiaVista } from './screens/Guia'
 import { useWelcome } from './useWelcome'
-import { IconoCara, IconoDebate, IconoFlecha, IconoNota, IconoPizarra, IconoBandera } from './brand/Iconos'
+import { IconoCara, IconoCaja, IconoDebate, IconoNota, IconoPizarra, IconoBandera } from './brand/Iconos'
 
 const TABS = [
   { id: 'inicio', label: 'Inicio', Icon: IconoBandera },
   { id: 'notas', label: 'Notas', Icon: IconoNota },
   { id: 'mesa', label: 'Mesa', Icon: IconoPizarra },
+  { id: 'material', label: 'Material', Icon: IconoCaja },
   { id: 'agente', label: 'Agente', Icon: IconoDebate },
   { id: 'yo', label: 'Yo', Icon: IconoCara },
 ] as const
-// «Material» sigue existiendo, pero se abre desde Inicio hasta que esté construido.
-export type Tab = (typeof TABS)[number]['id'] | 'material'
+export type Tab = (typeof TABS)[number]['id']
 export type NotaModo = 'nueva' | 'dictar' | null
 
 const startNew = new URLSearchParams(window.location.search).get('nueva') === '1'
@@ -136,7 +136,7 @@ export function App() {
         {tab === 'inicio' && <Inicio member={member} welcome={welcome} onGo={go} onOpenLetter={() => setLetterOpen(true)} onOpenGuia={() => setGuiaOpen(true)} />}
         {tab === 'notas' && <Notas key={notaModo ?? 'lista'} member={member} startNew={notaModo !== null} startDictation={notaModo === 'dictar'} />}
         {tab === 'mesa' && <Mesa member={member} />}
-        {tab === 'material' && <Proximamente title="Material" text="Ropa, piezas 3D, filamento y préstamos, con avisos para devolver." />}
+        {tab === 'material' && <Material member={member} />}
         {tab === 'agente' && <Agente member={member} onAjustes={() => go('yo')} />}
         {tab === 'yo' && <Yo member={member} />}
       </main>
@@ -152,10 +152,6 @@ export function App() {
             {item.label}
           </button>
         ))}
-        <a className="tab" aria-label="Abrir DANZ Collective App" href={DANZ_APP_URL} target="_blank" rel="noopener noreferrer">
-          <IconoFlecha className="tab-icono" />
-          DANZ
-        </a>
       </nav>
     </div>
   )

@@ -255,5 +255,111 @@ delete from public.studio_agent_messages;
 reset role;
 select pg_temp.check((select count(*) from public.studio_agent_messages where member_id = '10000000-0000-0000-0000-00000000000b') = 0, 'B borra su conversación');
 
+-- Material y préstamos (D056).
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+insert into public.studio_items(id, name, category, created_by) values
+  ('20000000-0000-0000-0000-000000000001', 'Altavoz', 'sonido', '10000000-0000-0000-0000-00000000000b');
+insert into public.studio_items(id, name, category, consumable, quantity, unit, created_by) values
+  ('20000000-0000-0000-0000-000000000002', 'Filamento PLA negro', 'filamento', true, 1000, 'g', '10000000-0000-0000-0000-00000000000b');
+do $$ begin
+  insert into public.studio_items(name, created_by) values ('Ajeno', '10000000-0000-0000-0000-00000000000c');
+  raise exception 'FALLO: creó material en nombre de otro';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  perform public.studio_take_item('20000000-0000-0000-0000-000000000001', '  ', public.studio_today() + 3);
+  raise exception 'FALLO: préstamo sin motivo';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  perform public.studio_take_item('20000000-0000-0000-0000-000000000001', 'Bolo del sábado', public.studio_today() + 90);
+  raise exception 'FALLO: préstamo de más de 60 días';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+select pg_temp.check(public.studio_take_item('20000000-0000-0000-0000-000000000001', 'Bolo del sábado', public.studio_today() + 3) is not null, 'B se lleva el altavoz');
+select pg_temp.check((select status from public.studio_items where id = '20000000-0000-0000-0000-000000000001') = 'prestado', 'el altavoz queda prestado');
+do $$ begin
+  update public.studio_items set status = 'disponible' where id = '20000000-0000-0000-0000-000000000001';
+  raise exception 'FALLO: quitó el préstamo a mano';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  update public.studio_items set quantity = 99999 where id = '20000000-0000-0000-0000-000000000002';
+  raise exception 'FALLO: cambió la cantidad sin registrar el gasto';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+select pg_temp.check(public.studio_move_stock('20000000-0000-0000-0000-000000000002', -250, 'Piezas para la expo') = 750, 'gasta filamento');
+do $$ begin
+  perform public.studio_move_stock('20000000-0000-0000-0000-000000000002', -5000, 'Demasiado');
+  raise exception 'FALLO: el consumible bajó de cero';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  perform public.studio_take_item('20000000-0000-0000-0000-000000000002', 'Llevármelo', public.studio_today() + 1);
+  raise exception 'FALLO: se prestó un consumible';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+select public.studio_extend_loan((select id from public.studio_loans where returned_at is null and item_id = '20000000-0000-0000-0000-000000000001'), public.studio_today() + 5);
+select pg_temp.check((select extensions from public.studio_loans where item_id = '20000000-0000-0000-0000-000000000001' and returned_at is null) = 1, 'B pide más días');
+reset role;
+
+-- C no puede llevárselo ni devolverlo por B; tampoco ampliarlo.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  perform public.studio_take_item('20000000-0000-0000-0000-000000000001', 'Lo quiero yo', public.studio_today() + 2);
+  raise exception 'FALLO: se prestó algo ya prestado';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  perform public.studio_return_item((select id from public.studio_loans where returned_at is null and item_id = '20000000-0000-0000-0000-000000000001'));
+  raise exception 'FALLO: C devolvió el préstamo de B';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  perform public.studio_extend_loan((select id from public.studio_loans where returned_at is null and item_id = '20000000-0000-0000-0000-000000000001'), public.studio_today() + 9);
+  raise exception 'FALLO: C amplió el préstamo de B';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+select pg_temp.check((select count(*) from public.studio_loans) = 1, 'C ve quién tiene qué');
+reset role;
+
+-- B lo devuelve a tiempo: +2.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check(public.studio_return_item((select id from public.studio_loans where returned_at is null and item_id = '20000000-0000-0000-0000-000000000001'), 'Perfecto') = 2, 'devolución a tiempo suma 2');
+select pg_temp.check(public.studio_trust_score('10000000-0000-0000-0000-00000000000b') = 12, 'B tiene 12 puntos');
+-- Se lo vuelve a llevar y lo devuelve con 5 días de retraso: -2.
+select public.studio_take_item('20000000-0000-0000-0000-000000000001', 'Grabación', public.studio_today() + 1);
+reset role;
+update public.studio_loans set due_on = public.studio_today() - 5 where returned_at is null;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  perform public.studio_extend_loan((select id from public.studio_loans where returned_at is null), public.studio_today() + 3);
+  raise exception 'FALLO: amplió un préstamo ya vencido';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+select pg_temp.check(public.studio_return_item((select id from public.studio_loans where returned_at is null)) = -2, 'cinco días tarde resta 2');
+select pg_temp.check(public.studio_trust_score('10000000-0000-0000-0000-00000000000b') = 10, 'B vuelve a 10');
+do $$ begin
+  perform public.studio_award_points('10000000-0000-0000-0000-00000000000c', 3, 'cuota', 'Cuota pagada');
+  raise exception 'FALLO: un miembro dio puntos';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  delete from public.studio_items where id = '20000000-0000-0000-0000-000000000001';
+  if found then raise exception 'FALLO: un miembro borró material'; end if;
+end $$;
+reset role;
+
+-- Admin: puntos por la cuota, nunca a sí mismo.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select public.studio_award_points('10000000-0000-0000-0000-00000000000b', 3, 'cuota', 'Cuota de diciembre a tiempo');
+do $$ begin
+  perform public.studio_award_points('10000000-0000-0000-0000-00000000000a', 5, 'ajuste', 'Para mí');
+  raise exception 'FALLO: el admin se dio puntos';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  perform public.studio_award_points('10000000-0000-0000-0000-00000000000b', 50, 'ajuste', 'Muchos');
+  raise exception 'FALLO: más de 5 puntos de golpe';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.check(public.studio_trust_score('10000000-0000-0000-0000-00000000000b') = 13, 'B suma la cuota');
+
+-- El VIP no ve el material.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check((select count(*) from public.studio_items) = 0, 'el VIP no ve material');
+do $$ begin
+  perform public.studio_take_item('20000000-0000-0000-0000-000000000001', 'Soy VIP', public.studio_today() + 1);
+  raise exception 'FALLO: el VIP se llevó material';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+
 rollback;
 \echo 'Permisos OK'

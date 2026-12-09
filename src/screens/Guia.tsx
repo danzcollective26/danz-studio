@@ -45,9 +45,9 @@ function pasos(nombre: string): Paso[] {
     },
     {
       gesto: 'sorpresa', Icon: IconoBandera,
-      titulo: 'Misiones y lo que viene',
-      texto: 'En Inicio tienes tus misiones: pequeños encargos para echar una mano. Y vamos a por más:',
-      puntos: [['Material', 'préstamos con puntos de confianza.'], ['Reuniones', 'con acta y avisos si os vais del tema.'], ['Contactos', 'la red del colectivo, con valoraciones.']],
+      titulo: 'Material, misiones y lo que viene',
+      texto: 'En Material ves todo lo del colectivo y quién tiene cada cosa. Para llevarte algo dices para qué y hasta cuándo; si lo devuelves a tiempo, ganas confianza.',
+      puntos: [['Puntos de confianza', 'a tiempo suma +2; si vas justo, pide más días antes de que venza.'], ['Misiones', 'pequeños encargos en Inicio para echar una mano.'], ['Muy pronto', 'reuniones con acta y contactos con valoraciones.']],
     },
     {
       gesto: 'guino',

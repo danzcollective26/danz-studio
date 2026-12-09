@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
   const apiKey = Deno.env.get('ANTHROPIC_API_KEY')
   if (!apiKey) return json({ error: 'sin_clave', restantes: LIMITE - usados }, 503)
 
-  const [miembro, ajustes, historial, notas, mesa, colectivo, misiones] = await Promise.all([
+  const [miembro, ajustes, historial, notas, mesa, colectivo, misiones, prestamos] = await Promise.all([
     db.from('studio_members').select('display_name').eq('id', memberId).single(),
     db.from('studio_agent_settings').select('settings').eq('member_id', memberId).maybeSingle(),
     db.from('studio_agent_messages').select('role, content').eq('member_id', memberId).order('created_at', { ascending: false }).limit(20),
@@ -48,10 +48,12 @@ Deno.serve(async (req) => {
     db.from('studio_board_items').select('title, summary, board_column').neq('board_column', 'aparcadas').order('updated_at', { ascending: false }).limit(15),
     db.from('studio_members').select('display_name, areas').eq('active', true).neq('role', 'vip'),
     db.from('studio_tasks').select('title').eq('member_id', memberId).is('completed_at', null),
+    db.from('studio_loans').select('due_on, studio_items(name)').eq('member_id', memberId).is('returned_at', null),
   ])
 
   const nombre = miembro.data?.display_name ?? 'colega'
-  const contexto = contextoMiembro(nombre, ajustes.data?.settings ?? {}, notas.data ?? [], mesa.data ?? [], colectivo.data ?? [], (misiones.data ?? []).map((m: { title: string }) => m.title))
+  const contexto = contextoMiembro(nombre, ajustes.data?.settings ?? {}, notas.data ?? [], mesa.data ?? [], colectivo.data ?? [], (misiones.data ?? []).map((m: { title: string }) => m.title),
+    (prestamos.data ?? []).map((p: { due_on: string; studio_items: { name?: string } | null }) => `${p.studio_items?.name ?? 'Material'} (hasta el ${p.due_on})`))
   const previos = (historial.data ?? []).reverse().map((m: { role: 'user' | 'assistant'; content: string }) => ({ role: m.role, content: m.content }))
   while (previos.length && previos[0].role !== 'user') previos.shift()
 

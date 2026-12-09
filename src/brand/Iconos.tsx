@@ -44,3 +44,24 @@ export const IconoPausa = ({ className }: P) => (
 export const IconoDebate = ({ className }: P) => (
   <svg {...base} className={className}><path d="M6 10h24v16H16l-6 5v-5H6z" /><path d="M34 18h8v16h-4v5l-6-5H20v-4" /></svg>
 )
+export const IconoBobina = ({ className }: P) => (
+  <svg {...base} className={className}><ellipse cx="24" cy="10" rx="14" ry="5" /><path d="M10 10v28c0 3 6 5 14 5s14-2 14-5V10" /><path d="M10 18c0 3 6 5 14 5s14-2 14-5M10 26c0 3 6 5 14 5s14-2 14-5" /><circle cx="24" cy="10" r="3" /></svg>
+)
+export const IconoAltavoz = ({ className }: P) => (
+  <svg {...base} className={className}><rect x="10" y="5" width="28" height="38" rx="4" /><circle cx="24" cy="29" r="8" /><circle cx="24" cy="29" r="2" /><circle cx="24" cy="13" r="3" /></svg>
+)
+export const IconoCamara = ({ className }: P) => (
+  <svg {...base} className={className}><path d="M6 16h8l4-6h12l4 6h8v24H6z" /><circle cx="24" cy="27" r="8" /></svg>
+)
+export const IconoVinilo = ({ className }: P) => (
+  <svg {...base} className={className}><circle cx="24" cy="24" r="18" /><circle cx="24" cy="24" r="6" /><circle cx="24" cy="24" r="1.5" /><path d="M24 11a13 13 0 0113 13" /></svg>
+)
+export const IconoImpresora = ({ className }: P) => (
+  <svg {...base} className={className}><path d="M8 8h32v32H8z" /><path d="M8 16h32" /><path d="M22 16v8l2 3 2-3v-8" /><path d="M16 40l4-8h8l4 8" /></svg>
+)
+export const IconoLlave = ({ className }: P) => (
+  <svg {...base} className={className}><circle cx="15" cy="24" r="8" /><path d="M23 24h19M36 24v7M42 24v5" /></svg>
+)
+export const IconoEstrella = ({ className }: P) => (
+  <svg {...base} className={className}><path d="M24 6l5.5 11.5L42 19l-9 8.8 2.2 12.4L24 34.4 12.8 40.2 15 27.8 6 19l12.5-1.5z" /></svg>
+)

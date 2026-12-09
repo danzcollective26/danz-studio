@@ -47,3 +47,8 @@ test('los mensajes vacíos no se envían', () => {
   assert.equal(limpiarMensaje(' hola '), 'hola')
   assert.equal(limpiarMensaje('a'.repeat(5000))?.length, 4000)
 })
+
+test('el contexto incluye lo que tiene prestado', () => {
+  const ctx = contextoMiembro('Bau', {}, [], [], [], [], ['Altavoz JBL (hasta el 2026-12-12)'])
+  assert.match(ctx, /Material que tiene prestado ahora.*Altavoz JBL \(hasta el 2026-12-12\)/)
+})

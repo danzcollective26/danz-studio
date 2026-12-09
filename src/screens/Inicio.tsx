@@ -6,6 +6,7 @@ import { InstallButton } from '../pwa/InstallButton'
 import type { useWelcome } from '../useWelcome'
 import type { NotaModo, Tab } from '../App'
 import { DANZ_APP_URL } from '../config'
+import { fechaCorta, plazo } from '../domain/material'
 import { Tarea } from './Tarea'
 import { Anillo, Portada } from '../brand/Portada'
 import { YeppoFlor } from '../brand/YeppoFlor'
@@ -36,6 +37,26 @@ function Baldosa({ Icon, label, detail, tone = 'acido', onClick, href }: {
 
 const YeppoMini = ({ className }: { className?: string }) => <YeppoFlor gesto="guino" className={`${className ?? ''} yeppo-mini`} />
 
+type MiPrestamo = { id: string; due_on: string; studio_items: { name: string } | null }
+
+/** Lo que tengo prestado ahora, para recordarlo en Inicio. */
+function useMisPrestamos(memberId: string) {
+  const [lista, setLista] = useState<MiPrestamo[]>([])
+  useEffect(() => {
+    if (!supabase) return
+    let alive = true
+    void supabase
+      .from('studio_loans')
+      .select('id, due_on, studio_items(name)')
+      .eq('member_id', memberId)
+      .is('returned_at', null)
+      .order('due_on')
+      .then(({ data }) => { if (alive) setLista((data ?? []) as unknown as MiPrestamo[]) })
+    return () => { alive = false }
+  }, [memberId])
+  return lista
+}
+
 function useIdeas() {
   const [ideas, setIdeas] = useState<Idea[]>([])
   useEffect(() => {
@@ -58,6 +79,9 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia }: {
   const { settings } = useAgentSettings(member.id)
   const [taskId, setTaskId] = useState<string | null>(null)
   const ideas = useIdeas()
+  const prestamos = useMisPrestamos(member.id)
+  const primero = prestamos[0]
+  const plazoPrimero = primero ? plazo(primero.due_on) : null
   const task = welcome.tasks.find((item) => item.id === taskId)
 
   if (task) {
@@ -91,6 +115,17 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia }: {
       )}
 
       <InstallButton />
+
+      {primero && plazoPrimero && (
+        <button type="button" className={`recordatorio ${plazoPrimero.estado}`} onClick={() => onGo('material')}>
+          <IconoCaja className="recordatorio-icono" />
+          <span className="recordatorio-texto">
+            <strong>{prestamos.length === 1 ? `Tienes «${primero.studio_items?.name ?? 'material'}»` : `Tienes ${prestamos.length} cosas prestadas`}</strong>
+            <span>{plazoPrimero.texto} · {fechaCorta(primero.due_on)}</span>
+          </span>
+          <span className="pista-flecha" aria-hidden="true">›</span>
+        </button>
+      )}
 
       <div className="seccion">
         <h2 className="seccion-titulo">Apuntar</h2>
@@ -152,7 +187,7 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia }: {
         <div className="baldosas">
           <Baldosa Icon={YeppoMini} label="Guía de Yeppo" tone="acido" onClick={onOpenGuia} />
           <Baldosa Icon={IconoPizarra} label="Mesa" tone="crema" onClick={() => onGo('mesa')} />
-          <Baldosa Icon={IconoCaja} label="Material" tone="oscura" detail="pronto" onClick={() => onGo('material')} />
+          <Baldosa Icon={IconoCaja} label="Material" tone="crema" detail={prestamos.length ? `${prestamos.length} tuyo${prestamos.length > 1 ? 's' : ''}` : undefined} onClick={() => onGo('material')} />
           <Baldosa Icon={IconoCara} label="Mi agente" tone="crema" onClick={() => onGo('agente')} />
           {welcome.letter && <Baldosa Icon={IconoPluma} label="Tu carta" tone="oscura" onClick={onOpenLetter} />}
           <Baldosa Icon={IconoFlecha} label="DANZ App" tone="oscura" href={DANZ_APP_URL} />
