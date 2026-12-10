@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { estadoDe, haceCuanto, resumenLectura, type Lectura } from '../src/domain/comunicados.ts'
+import { estadoDe, haceCuanto, recuentoRespuestas, resumenLectura, textoPlazo, type Lectura } from '../src/domain/comunicados.ts'
 
 const lecturas: Lectura[] = [
   { announcement_id: 'c', member_id: 'b', opened_at: '2026-12-09T10:00:00Z', read_at: null },
@@ -25,4 +25,21 @@ test('hace cuánto', () => {
   assert.equal(haceCuanto('2026-12-09T11:45:00Z', ahora), 'hace 15 min')
   assert.equal(haceCuanto('2026-12-09T09:00:00Z', ahora), 'hace 3 h')
   assert.equal(haceCuanto('2026-12-07T12:00:00Z', ahora), 'hace 2 días')
+})
+
+test('respuestas: recuento por opción y quién falta', () => {
+  const l = [
+    { announcement_id: 'a', member_id: 'b', opened_at: '', read_at: 'x', answer: 0 },
+    { announcement_id: 'a', member_id: 'c', opened_at: '', read_at: null, answer: null },
+  ]
+  const r = recuentoRespuestas(l, 'a', ['Voy', 'No puedo'], ['autor', 'b', 'c', 'd'], 'autor')
+  assert.deepEqual(r.porOpcion, [['b'], []])
+  assert.deepEqual(r.faltan, ['c', 'd'])
+})
+
+test('plazo: textos y urgencia', () => {
+  const ahora = Date.parse('2026-12-10T10:00:00Z')
+  assert.equal(textoPlazo('2026-12-10T09:00:00Z', ahora).cerrado, true)
+  assert.deepEqual(textoPlazo('2026-12-10T13:00:00Z', ahora), { texto: 'Quedan 3 h', urgente: true, cerrado: false })
+  assert.equal(textoPlazo('2026-12-12T10:00:00Z', ahora).texto, 'Quedan 2 días')
 })

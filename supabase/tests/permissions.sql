@@ -568,5 +568,57 @@ select pg_temp.check((select count(*) from public.studio_calls) = 0, 'el VIP no 
 reset role;
 select pg_temp.check((select count(*) from public.studio_activity where member_id = '10000000-0000-0000-0000-00000000000f') = 0, 'el VIP no deja rastro de uso');
 
+-- Respuestas y penalización (D064).
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  insert into public.studio_announcements(author_id, title, body, deadline, penalty) values ('10000000-0000-0000-0000-00000000000b', 'Mal', 'x', now() + interval '1 day', true);
+  raise exception 'FALLO: un miembro puso penalización';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+insert into public.studio_announcements(id, author_id, title, body, options, deadline, penalty) values
+  ('90000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-00000000000a', '¿Vienes el sábado?', 'Montaje', array['Voy', 'No puedo'], now() + interval '1 day', true);
+do $$ begin
+  insert into public.studio_announcements(author_id, title, body, deadline) values ('10000000-0000-0000-0000-00000000000a', 'Ya', 'x', now() + interval '5 minutes');
+  raise exception 'FALLO: plazo demasiado corto aceptado';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select public.studio_announcement_answer('90000000-0000-0000-0000-000000000001', 0);
+do $$ begin
+  perform public.studio_announcement_answer('90000000-0000-0000-0000-000000000001', 7);
+  raise exception 'FALLO: opción inexistente aceptada';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  perform public.studio_penalize_overdue();
+  raise exception 'FALLO: un miembro lanzó la penalización';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  perform public.studio_backup_export();
+  raise exception 'FALLO: un miembro descargó la copia';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+update public.studio_announcements set deadline = now() - interval '1 minute' where id = '90000000-0000-0000-0000-000000000001';
+select pg_temp.check(public.studio_penalize_overdue() >= 1, 'se penaliza a quien no respondió');
+select pg_temp.check((select count(*) from public.studio_trust_events where announcement_id = '90000000-0000-0000-0000-000000000001' and member_id = '10000000-0000-0000-0000-00000000000b') = 0, 'quien respondió no pierde puntos');
+select pg_temp.check((select count(*) from public.studio_trust_events where announcement_id = '90000000-0000-0000-0000-000000000001' and member_id = '10000000-0000-0000-0000-00000000000c') = 1, 'C pierde un punto');
+select pg_temp.check((select count(*) from public.studio_trust_events where announcement_id = '90000000-0000-0000-0000-000000000001' and member_id = '10000000-0000-0000-0000-00000000000a') = 0, 'el autor no se penaliza');
+select pg_temp.check(public.studio_penalize_overdue() = 0, 'no se penaliza dos veces');
+
+-- Copias (D064).
+select pg_temp.check(public.studio_backup_snapshot() > 0, 'copia nocturna');
+select pg_temp.check((select data ? 'studio_agent_messages' from public.studio_backups order by id desc limit 1), 'la copia interna lo guarda todo');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  perform count(*) from public.studio_backups;
+  raise exception 'FALLO: un miembro leyó las copias internas';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check(not (public.studio_backup_export()->'tables' ? 'studio_agent_messages'), 'la descarga no lleva chats con el agente');
+select pg_temp.check(not exists (select 1 from jsonb_array_elements(public.studio_backup_export()->'tables'->'studio_notes') n where n->>'visibility' <> 'publica'), 'la descarga solo lleva notas para todos');
+select pg_temp.check((select count(*) from public.studio_backup_status()) = 1, 'el admin ve el estado de las copias');
+reset role;
+
 rollback;
 \echo 'Permisos OK'

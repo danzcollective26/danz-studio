@@ -5,7 +5,7 @@
 // solo la clave de servicio puede leerlos, con la función studio_avisos_config().
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
 import * as webpush from 'jsr:@negrel/webpush@0.5.0'
-import { avisoPrestamo, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosReunion, hoyMadrid, mismoSecreto, type Aviso } from './logic.ts'
+import { avisoPrestamo, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, hoyMadrid, mismoSecreto, type Aviso } from './logic.ts'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -98,6 +98,15 @@ Deno.serve(async (req) => {
       avisos.push(...avisosEvento(e, ids, noVan))
     }
     avisos.push(...avisosMisiones((misiones.data ?? []) as { member_id: string; title: string }[]))
+    // Comunicados con plazo en las próximas 30 h: recordatorio a quien no ha respondido (D064).
+    const { data: conPlazo } = await db.from('studio_announcements').select('id, author_id, title, deadline, penalty, options')
+      .is('penalized_at', null).gte('deadline', new Date().toISOString()).lte('deadline', new Date(Date.now() + 30 * 3_600_000).toISOString())
+    for (const c of (conPlazo ?? []) as { id: string; author_id: string; title: string; deadline: string; penalty: boolean; options: string[] | null }[]) {
+      const { data: lecturas } = await db.from('studio_announcement_reads').select('member_id, read_at, answer').eq('announcement_id', c.id)
+      const hechos = new Set(((lecturas ?? []) as { member_id: string; read_at: string | null; answer: number | null }[])
+        .filter((l) => (c.options ? l.answer != null : l.read_at != null)).map((l) => l.member_id))
+      avisos.push(...avisosPendientes(c, ids.filter((m) => m !== c.author_id && !hechos.has(m))))
+    }
     // Estreno (D063): resumen de las últimas 24 h solo para administradores.
     const desde = new Date(Date.now() - 24 * 3_600_000).toISOString()
     const [admins, opiniones, logins, activos] = await Promise.all([

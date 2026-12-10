@@ -6,6 +6,7 @@ import { AtajoIphone } from './AtajoIphone'
 import { FotosCartas } from './FotosCartas'
 import { PuntosAdmin } from './PuntosAdmin'
 import { Estreno } from './Estreno'
+import { Copias } from './Copias'
 import { AvisosCard } from './AvisosCard'
 
 const HUMOR = ['Serio', 'Un toque', 'Con gracia', 'Sin filtro']
@@ -112,6 +113,7 @@ export function Yo({ member, onVolver, onOpinion }: { member: Member; onVolver: 
       <AvisosCard />
       {member.role === 'admin' && <FotosCartas />}
       {member.role === 'admin' && <PuntosAdmin member={member} />}
+      {member.role === 'admin' && <Copias />}
 
       <button className="button ghost" onClick={() => void supabase?.auth.signOut()}>Cerrar sesión</button>
     </section>
