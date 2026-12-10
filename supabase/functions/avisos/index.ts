@@ -5,7 +5,7 @@
 // solo la clave de servicio puede leerlos, con la función studio_avisos_config().
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
 import * as webpush from 'jsr:@negrel/webpush@0.5.0'
-import { avisoPrestamo, avisosComunicado, avisosEvento, avisosMisiones, avisosReunion, hoyMadrid, mismoSecreto, type Aviso } from './logic.ts'
+import { avisoPrestamo, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosReunion, hoyMadrid, mismoSecreto, type Aviso } from './logic.ts'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -98,6 +98,22 @@ Deno.serve(async (req) => {
       avisos.push(...avisosEvento(e, ids, noVan))
     }
     avisos.push(...avisosMisiones((misiones.data ?? []) as { member_id: string; title: string }[]))
+    // Estreno (D063): resumen de las últimas 24 h solo para administradores.
+    const desde = new Date(Date.now() - 24 * 3_600_000).toISOString()
+    const [admins, opiniones, logins, activos] = await Promise.all([
+      db.from('studio_members').select('id').eq('active', true).eq('role', 'admin'),
+      db.from('studio_feedback').select('kind').gte('created_at', desde),
+      db.from('studio_member_logins').select('member_id'),
+      db.from('studio_activity').select('member_id').gte('last_at', desde),
+    ])
+    const fb = (opiniones.data ?? []) as { kind: string }[]
+    avisos.push(...avisosEstreno(((admins.data ?? []) as { id: string }[]).map((m) => m.id), {
+      dentro: new Set(((logins.data ?? []) as { member_id: string }[]).map((l) => l.member_id)).size,
+      total: ids.length,
+      opiniones: fb.filter((f) => f.kind === 'opinion').length,
+      fallos: fb.filter((f) => f.kind === 'error').length,
+      activos: new Set(((activos.data ?? []) as { member_id: string }[]).map((a) => a.member_id)).size,
+    }))
     return json({ ok: true, avisos: avisos.length, ...(await enviar(db, vapid, avisos)) })
   }
 
@@ -116,6 +132,16 @@ Deno.serve(async (req) => {
     const { data: equipo } = await db.from('studio_members').select('id').eq('active', true).in('role', ['admin', 'member'])
     const autor = (c.studio_members as { display_name?: string } | null)?.display_name ?? 'DANZ'
     const avisos = avisosComunicado({ id: c.id, title: c.title, body: c.body, important: c.important, autor }, ((equipo ?? []) as { id: string }[]).map((m) => m.id), memberId)
+    return json({ ok: true, ...(await enviar(db, vapid, avisos)) })
+  }
+
+  // Llamada recién abierta: solo quien la abre y en los 3 primeros minutos.
+  if (body?.accion === 'llamada' && typeof body.id === 'string') {
+    const { data: c } = await db.from('studio_calls').select('id, started_by, kind, topic, started_at, studio_members(display_name)').eq('id', body.id).maybeSingle()
+    if (!c || c.started_by !== memberId || Date.now() - Date.parse(c.started_at) > 3 * 60_000) return json({ error: 'forbidden' }, 403)
+    const { data: equipo } = await db.from('studio_members').select('id').eq('active', true).in('role', ['admin', 'member'])
+    const autor = (c.studio_members as { display_name?: string } | null)?.display_name ?? 'Alguien'
+    const avisos = avisosLlamada({ id: c.id, kind: c.kind as 'voz' | 'video', topic: c.topic, autor }, ((equipo ?? []) as { id: string }[]).map((m) => m.id), memberId)
     return json({ ok: true, ...(await enviar(db, vapid, avisos)) })
   }
 

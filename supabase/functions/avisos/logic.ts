@@ -82,3 +82,30 @@ export function avisosEvento(e: { id: string; title: string; starts_at: string; 
     tag: `evento-${e.id}`,
   }))
 }
+
+/** Llamada abierta: a todo el colectivo menos a quien la abre. */
+export function avisosLlamada(c: { id: string; kind: 'voz' | 'video'; topic: string | null; autor: string }, miembros: string[], autorId: string): Aviso[] {
+  const tipo = c.kind === 'voz' ? 'una llamada' : 'una videollamada'
+  return miembros.filter((m) => m !== autorId).map((member_id) => ({
+    member_id,
+    title: `📞 ${c.autor} ha abierto ${tipo}`.slice(0, 120),
+    body: c.topic ? `«${c.topic.slice(0, 80)}». Toca para unirte.` : 'Toca para unirte.',
+    url: '/?pestana=llamada',
+    tag: `llamada-${c.id}`,
+  }))
+}
+
+/** Resumen diario del estreno para los administradores. Nada si no hay novedades. */
+export function avisosEstreno(admins: string[], s: { dentro: number; total: number; opiniones: number; fallos: number; activos: number }): Aviso[] {
+  if (!s.opiniones && !s.fallos && !s.activos) return []
+  const partes = [`${s.dentro}/${s.total} dentro`, `${s.activos} activos ayer`]
+  if (s.opiniones) partes.push(`${s.opiniones} ${s.opiniones === 1 ? 'opinión nueva' : 'opiniones nuevas'}`)
+  if (s.fallos) partes.push(`${s.fallos} ${s.fallos === 1 ? 'fallo' : 'fallos'}`)
+  return admins.map((member_id) => ({
+    member_id,
+    title: 'Cómo va el estreno',
+    body: partes.join(' · '),
+    url: '/?pestana=yo',
+    tag: 'estreno',
+  }))
+}

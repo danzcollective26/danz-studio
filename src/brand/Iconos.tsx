@@ -71,3 +71,15 @@ export const IconoMegafono = ({ className }: P) => (
 export const IconoCalendario = ({ className }: P) => (
   <svg {...base} className={className}><rect x="6" y="10" width="36" height="32" rx="4" /><path d="M6 20h36M16 6v8M32 6v8" /><path d="M14 28h4M22 28h4M30 28h4M14 35h4M22 35h4" /></svg>
 )
+export const IconoTelefono = ({ className }: P) => (
+  <svg {...base} className={className}><path d="M14 6l6 1 3 9-4 3c2 5 6 9 11 11l3-4 9 3 1 6c0 3-3 6-6 6C22 41 7 26 7 12c0-3 3-6 6-6z" /></svg>
+)
+export const IconoVideo = ({ className }: P) => (
+  <svg {...base} className={className}><rect x="5" y="13" width="26" height="22" rx="4" /><path d="M31 21l12-7v20l-12-7z" /></svg>
+)
+export const IconoCorazon = ({ className }: P) => (
+  <svg {...base} className={className}><path d="M24 40S7 30 7 18a9 9 0 0117-4 9 9 0 0117 4c0 12-17 22-17 22z" /></svg>
+)
+export const IconoBocadillo = ({ className }: P) => (
+  <svg {...base} className={className}><path d="M8 10h32v22H22l-9 8v-8H8z" /><path d="M16 19h16M16 25h10" /></svg>
+)

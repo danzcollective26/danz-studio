@@ -43,7 +43,7 @@ function pasos(nombre: string): Paso[] {
       gesto: 'curioso', Icon: IconoNota,
       titulo: 'Tú decides quién lo ve',
       texto: 'Cada nota tiene su nivel. Si algo de lo que escribes en privado puede sentarle mal a alguien, te lo digo solo a ti y con calma.',
-      puntos: [['Pública', 'la ve todo el colectivo.'], ['Privada', 'la leo para la mesa, pero nunca digo que es tuya.'], ['Solo para mí', 'no la ve nadie más. La mesa no la toca.']],
+      puntos: [['Para todos', 'la ve todo el colectivo.'], ['Anónima', 'la idea puede subir a la Mesa, pero nunca digo que es tuya.'], ['Solo yo', 'no la ve nadie más. La Mesa no la toca.']],
     },
     {
       gesto: 'feliz', Icon: IconoPizarra,
@@ -54,12 +54,12 @@ function pasos(nombre: string): Paso[] {
     {
       gesto: 'calma', Icon: IconoCara,
       titulo: 'Y para ti, un oído',
-      texto: 'Tu agente personal está para pensar en voz alta, desahogarte, preparar una conversación difícil o aclararte antes de una reunión. Lo tienes en la pestaña «Agente» y lo que hables ahí es tuyo: nadie más lo lee, ni los administradores. En «Yo» le cambias el nombre y el tono. Y si algún día pesa mucho, te animaré a hablarlo con alguien de confianza o con un profesional.',
+      texto: 'Tu agente personal está para pensar en voz alta, desahogarte, preparar una conversación difícil o aclararte antes de una reunión. Lo tienes en la pestaña «Agente» y lo que hables ahí es tuyo: nadie más lo lee, ni los administradores. Tocando tu inicial, arriba a la derecha en Inicio, le cambias el nombre y el tono. Y si algún día pesa mucho, te animaré a hablarlo con alguien de confianza o con un profesional.',
     },
     {
       gesto: 'sorpresa', Icon: IconoMegafono,
       titulo: 'Enterarte de todo sin perseguir a nadie',
-      texto: 'Lo importante llega solo a tu móvil, una vez al día como mucho. Actívalo en «Yo → Avisos en el móvil».',
+      texto: 'Lo importante llega solo a tu móvil, una vez al día como mucho. Actívalo tocando tu inicial en Inicio → «Avisos en el móvil». Y si alguien abre una llamada del colectivo, te avisa para unirte.',
       puntos: [['Comunicados', 'avisos para todos con ✓ enviado, ✓✓ abierto y ✓✓ leído. Pulsa «Leído, entendido».'], ['Agenda', 'bolos, fiestas, sesiones y lanzamientos. Di si vas y añádelo a tu calendario.'], ['Recordatorios', 'devoluciones, reuniones y misiones nuevas.']],
     },
     {
@@ -71,7 +71,7 @@ function pasos(nombre: string): Paso[] {
     {
       gesto: 'guino',
       titulo: 'Tu primer paso',
-      texto: 'Instala la app, activa los avisos y escribe tu primera nota, aunque sea un «hola». Si te pierdes, toca «Guía de Yeppo» en Inicio y vuelvo.',
+      texto: 'Instala la app, activa los avisos y escribe tu primera nota, aunque sea un «hola». Estas primeras semanas, Cosa ve qué secciones se usan y lee lo que dejéis en «💬 Opinión» para mejorar la app; tus chats conmigo y tus notas «Solo yo» no los ve nadie. Si te pierdes, toca «Guía» en Inicio y vuelvo.',
     },
   ]
 }
