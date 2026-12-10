@@ -33,15 +33,15 @@ export function canReadNote(
 }
 
 export const VISIBILITY_HELP: Record<Visibility, string> = {
-  publica: 'La ven todos los miembros del colectivo.',
-  privada: 'No la ve nadie del colectivo. El agente de mesa sí la lee para encontrar ideas útiles; nunca cuenta quién la escribió.',
-  solo_yo: 'Solo para ti. Ni los miembros ni el agente de mesa la leen.',
+  publica: 'La ve todo el colectivo, con tu nombre.',
+  privada: 'Nadie ve que es tuya. El agente de mesa la lee y puede subir la idea a la Mesa, sin tu nombre.',
+  solo_yo: 'Solo tú. Ni el colectivo ni la Mesa la leen.',
 }
 
 export const VISIBILITY_LABEL: Record<Visibility, string> = {
-  publica: 'Pública',
-  privada: 'Privada',
-  solo_yo: 'Solo para mí',
+  publica: 'Para todos',
+  privada: 'Anónima',
+  solo_yo: 'Solo yo',
 }
 
 /** D019: áreas del colectivo para clasificar notas e ideas. */

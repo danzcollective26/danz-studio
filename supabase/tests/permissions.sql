@@ -532,5 +532,41 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
 select pg_temp.check((select count(*) from public.studio_releases) = 0, 'el VIP no ve el sello');
 reset role;
 
+-- Estreno (D063): opiniones, uso, llamadas y apoyos.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+insert into public.studio_feedback(member_id, body, screen, mood) values ('10000000-0000-0000-0000-00000000000b', 'La Mesa mola', 'mesa', 'bien');
+do $$ begin
+  insert into public.studio_feedback(member_id, body) values ('10000000-0000-0000-0000-00000000000c', 'Suplantado');
+  raise exception 'FALLO: opinó en nombre de otro';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+select public.studio_track('mesa');
+select public.studio_track('mesa');
+select public.studio_track('Mal Nombre!');
+select pg_temp.check((select count(*) from public.studio_activity) = 0, 'un miembro no ve el uso de nadie');
+do $$ begin
+  perform * from public.studio_estreno();
+  raise exception 'FALLO: un miembro abrió el panel del estreno';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+insert into public.studio_calls(id, started_by, kind) values ('80000000-0000-0000-0000-000000000001', '10000000-0000-0000-0000-00000000000b', 'voz');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check((select count(*) from public.studio_feedback) = 0, 'C no lee la opinión de B');
+select pg_temp.check((select count(*) from public.studio_calls) = 1, 'C ve la llamada abierta');
+update public.studio_calls set ended_at = now();
+reset role;
+select pg_temp.check((select ended_at from public.studio_calls) is null, 'C no cuelga la llamada de B');
+select pg_temp.check((select room from public.studio_calls) like 'DANZStudio-%', 'la sala tiene nombre propio');
+select pg_temp.check((select visits from public.studio_activity where screen = 'mesa') = 2, 'el uso se cuenta');
+select pg_temp.check((select count(*) from public.studio_activity) = 1, 'nombres raros no se guardan');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check((select count(*) from public.studio_feedback) = 1, 'el admin lee las opiniones');
+select pg_temp.check((select count(*) from public.studio_estreno()) >= 3, 'el admin ve el panel del estreno');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select public.studio_track('mesa');
+select pg_temp.check((select count(*) from public.studio_calls) = 0, 'el VIP no ve llamadas');
+reset role;
+select pg_temp.check((select count(*) from public.studio_activity where member_id = '10000000-0000-0000-0000-00000000000f') = 0, 'el VIP no deja rastro de uso');
+
 rollback;
 \echo 'Permisos OK'

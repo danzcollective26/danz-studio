@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { avisoPrestamo, avisosComunicado, avisosEvento, avisosMisiones, avisosReunion, hoyMadrid, mismoSecreto } from '../supabase/functions/avisos/logic.ts'
+import { avisoPrestamo, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosReunion, hoyMadrid, mismoSecreto } from '../supabase/functions/avisos/logic.ts'
 
 const p = (due_on: string) => ({ member_id: 'm', due_on, item: 'Altavoz' })
 
@@ -49,4 +49,17 @@ test('el evento del día no avisa a quien dijo que no', () => {
   const avisos = avisosEvento({ id: 'e', title: 'Bolo', starts_at: '2026-12-12T22:00:00Z', all_day: false, place: 'Sala Sol' }, ['a', 'b', 'c'], ['b'])
   assert.deepEqual(avisos.map((a) => a.member_id), ['a', 'c'])
   assert.match(avisos[0].body, /A las 23:00 · Sala Sol/)
+})
+
+test('llamada: avisa a todos menos a quien la abre', () => {
+  const a = avisosLlamada({ id: 'c1', kind: 'voz', topic: 'Cartel', autor: 'Cosa' }, ['m1', 'm2', 'm3'], 'm1')
+  assert.deepEqual(a.map((x) => x.member_id), ['m2', 'm3'])
+  assert.match(a[0].title, /Cosa ha abierto una llamada/)
+  assert.equal(a[0].url, '/?pestana=llamada')
+})
+
+test('estreno: sin novedades no molesta al admin', () => {
+  assert.equal(avisosEstreno(['a'], { dentro: 2, total: 9, opiniones: 0, fallos: 0, activos: 0 }).length, 0)
+  const [aviso] = avisosEstreno(['a'], { dentro: 3, total: 9, opiniones: 2, fallos: 1, activos: 3 })
+  assert.match(aviso.body, /3\/9 dentro · 3 activos ayer · 2 opiniones nuevas · 1 fallo/)
 })

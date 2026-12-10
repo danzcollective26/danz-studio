@@ -5,12 +5,13 @@ import { useAgentSettings } from '../useAgentSettings'
 import { AtajoIphone } from './AtajoIphone'
 import { FotosCartas } from './FotosCartas'
 import { PuntosAdmin } from './PuntosAdmin'
+import { Estreno } from './Estreno'
 import { AvisosCard } from './AvisosCard'
 
 const HUMOR = ['Serio', 'Un toque', 'Con gracia', 'Sin filtro']
 
 /** Perfil y personalización del agente personal (D027). */
-export function Yo({ member }: { member: Member }) {
+export function Yo({ member, onVolver, onOpinion }: { member: Member; onVolver: () => void; onOpinion: () => void }) {
   const { settings, ready, save } = useAgentSettings(member.id)
   const [draft, setDraft] = useState<AgentSettings>(settings)
   const [status, setStatus] = useState<string | null>(null)
@@ -30,10 +31,17 @@ export function Yo({ member }: { member: Member }) {
 
   return (
     <section className="stack">
+      <button type="button" className="volver" onClick={onVolver}>‹ Inicio</button>
       <header className="hero">
         <p className="eyebrow">{member.role === 'admin' ? 'Administrador' : member.role === 'vip' ? 'Invitado VIP' : 'Miembro'}</p>
         <h1>{member.display_name}</h1>
       </header>
+
+      <button type="button" className="opinion-banda" onClick={onOpinion}>
+        <span aria-hidden="true">💬</span>
+        <span><strong>¿Qué te parece la app?</strong><span className="muted small"> Cuéntaselo a Cosa en un momento.</span></span>
+      </button>
+      {member.role === 'admin' && <Estreno />}
 
       <form className="card stack" onSubmit={submit} aria-busy={!ready}>
         <h2>Tu agente personal</h2>

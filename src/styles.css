@@ -69,7 +69,7 @@ textarea:focus-visible, select:focus-visible, input:focus-visible, button:focus-
 .chip.on { background: var(--acid); color: var(--bg); border-color: var(--acid); font-weight: 700; }
 
 .tabbar {
-  position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(6, 1fr);
+  position: fixed; left: 0; right: 0; bottom: 0; display: grid; grid-template-columns: repeat(5, 1fr);
   background: rgba(16, 16, 17, 0.95); border-top: 1px solid var(--line); padding-bottom: env(safe-area-inset-bottom);
   backdrop-filter: blur(10px);
 }
@@ -821,3 +821,90 @@ input, select, textarea { min-width: 0; max-width: 100%; }
 .guia-texto { position: relative; min-height: 0; }
 .guia-fantasma { visibility: hidden; }
 .guia-escrito { position: absolute; inset: 0; }
+
+/* ===== Estreno (D063): barra superior, opinión, llamadas y la nueva Mesa ===== */
+.barra-sup { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: -6px; }
+.burbuja { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid #3a3a40; background: rgba(25,25,26,.8); color: var(--fg); font: 700 .85rem Arial, sans-serif; cursor: pointer; }
+.avatar { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--acid); color: #101011; font: 900 1.05rem var(--display); cursor: pointer; box-shadow: 0 0 0 3px rgba(217,255,107,.18); }
+.opinion-banda { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 14px 16px; border-radius: 12px; border: 1px dashed #4a4a50; background: transparent; color: var(--fg); font: inherit; cursor: pointer; }
+.opinion-banda > span:first-child { font-size: 1.4rem; }
+
+/* Hoja inferior (opinión) */
+.hoja-fondo { position: fixed; inset: 0; z-index: 50; background: rgba(0,0,0,.6); display: flex; align-items: flex-end; justify-content: center; animation: aparecer .18s ease; }
+.hoja { width: 100%; max-width: 560px; background: #19191b; border: 1px solid #2c2c31; border-bottom: 0; border-radius: 20px 20px 0 0; padding: 10px 18px calc(22px + env(safe-area-inset-bottom)); animation: subir .24s cubic-bezier(.2,.8,.2,1); }
+.hoja-asa { display: block; width: 44px; height: 5px; border-radius: 3px; background: #3a3a40; margin: 0 auto 14px; }
+.hoja textarea { width: 100%; min-width: 0; }
+.hoja-yeppo { width: 92px; height: 92px; }
+.centrado { align-items: center; text-align: center; }
+.caras { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.cara { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 10px 4px; border-radius: 12px; border: 1px solid #333338; background: #141416; color: var(--fg); font: 700 .8rem Arial, sans-serif; cursor: pointer; }
+.cara span { font-size: 1.6rem; }
+.cara.elegida { border-color: var(--acid); background: rgba(217,255,107,.12); }
+@keyframes subir { from { transform: translateY(40px); opacity: .4 } to { transform: none; opacity: 1 } }
+@keyframes aparecer { from { opacity: 0 } to { opacity: 1 } }
+
+/* Llamadas */
+.llamada-viva { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 14px 16px; border-radius: 14px; background: linear-gradient(120deg, rgba(217,255,107,.22), rgba(217,255,107,.06)); border: 1px solid rgba(217,255,107,.55); color: var(--fg); text-decoration: none; }
+.llamada-texto { flex: 1 1 140px; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.llamada-texto span { color: var(--muted); font-size: .85rem; }
+.llamada-pulso { width: 12px; height: 12px; border-radius: 50%; background: var(--acid); box-shadow: 0 0 0 0 rgba(217,255,107,.7); animation: pulso 1.6s infinite; flex: none; }
+@keyframes pulso { 70% { box-shadow: 0 0 0 12px rgba(217,255,107,0) } 100% { box-shadow: 0 0 0 0 rgba(217,255,107,0) } }
+.button.pequeno { min-height: 40px; padding: 0 16px; font-size: .9rem; display: inline-flex; align-items: center; text-decoration: none; }
+.enlace-suave { background: none; border: 0; color: var(--muted); text-decoration: underline; font: inherit; font-size: .85rem; cursor: pointer; }
+.llamada-botones { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+.llamada-boton { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 10px; min-height: 120px; border-radius: 14px; border: 1.5px solid #101011; background: var(--fg); color: #101011; font: 800 .95rem Arial, sans-serif; cursor: pointer; box-shadow: var(--canto) var(--canto) 0 var(--pop-crema); }
+.llamada-boton.video { background: var(--acid); box-shadow: var(--canto) var(--canto) 0 var(--pop-acido); }
+.llamada-boton:active:not(:disabled) { transform: translate(var(--canto), var(--canto)); box-shadow: none; }
+.llamada-boton:disabled { opacity: .5; }
+.llamada-icono { width: 38px; height: 38px; }
+.stack-sm { display: flex; flex-direction: column; gap: 6px; }
+.stack-sm input { width: 100%; min-width: 0; }
+
+/* Panel del estreno */
+.estreno-resumen { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 8px; }
+.estreno-resumen span { padding: 10px; border-radius: 10px; background: #141416; font-size: .8rem; color: var(--muted); text-align: center; }
+.estreno-resumen strong { display: block; color: var(--acid); font: 900 1.5rem var(--display); }
+.estreno-lista, .estreno-opiniones { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.estreno-lista li, .estreno-opiniones li { padding: 12px; border-radius: 10px; background: #141416; border: 1px solid #26262b; }
+.estreno-lista li.fuera { opacity: .55; }
+.estreno-cabeza { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; }
+.estreno-usos { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.estreno-usos .etiqueta { padding: 2px 8px; border-radius: 999px; background: #222226; font-size: .75rem; }
+.fila-chips { display: flex; gap: 8px; flex-wrap: wrap; }
+
+/* ===== La Mesa, versión premium ===== */
+.mesa-lema { color: var(--muted); max-width: 34ch; margin-top: 6px; }
+.mesa-atajos { display: flex; gap: 8px; flex-wrap: wrap; }
+.atajo { display: inline-flex; align-items: center; gap: 8px; min-height: 42px; padding: 0 16px; border-radius: 999px; border: 1px solid #36363c; background: rgba(25,25,26,.85); color: var(--fg); font: 700 .88rem Arial, sans-serif; cursor: pointer; }
+.atajo.acento { background: var(--acid); color: #101011; border-color: var(--acid); }
+.atajo:disabled { opacity: .6; }
+.atajo-icono { width: 20px; height: 20px; }
+.segmentos { position: sticky; top: max(8px, env(safe-area-inset-top)); z-index: 5; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; padding: 4px; border-radius: 14px; background: rgba(20,20,22,.88); border: 1px solid #2c2c31; backdrop-filter: blur(12px); }
+.segmento { position: relative; min-height: 46px; border: 0; border-radius: 10px; background: transparent; color: var(--muted); font: 700 .8rem Arial, sans-serif; cursor: pointer; display: flex; align-items: center; justify-content: center; gap: 4px; padding: 0 4px; white-space: nowrap; transition: background .15s, color .15s; }
+.segmento.on { background: var(--fg); color: #101011; }
+.segmento-n { min-width: 18px; height: 18px; padding: 0 5px; border-radius: 9px; background: rgba(255,255,255,.1); font-size: .68rem; display: inline-flex; align-items: center; justify-content: center; }
+.segmento.on .segmento-n { background: #101011; color: var(--acid); }
+.mesa-vacia { display: flex; flex-direction: column; align-items: center; gap: 8px; text-align: center; padding: 24px 12px; color: var(--muted); }
+.mesa-vacia-yeppo { width: 96px; height: 96px; }
+.ideas { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.idea-tarjeta { --tono: #d9ff6b; position: relative; padding: 16px 16px 12px; border-radius: 16px; background: linear-gradient(160deg, color-mix(in srgb, var(--tono) 12%, #1a1a1c) 0%, #18181a 55%); border: 1px solid color-mix(in srgb, var(--tono) 28%, #2a2a2e); overflow: hidden; }
+.idea-tarjeta::before { content: ''; position: absolute; left: 0; top: 16px; bottom: 16px; width: 3px; border-radius: 0 3px 3px 0; background: var(--tono); }
+.tono-fiesta { --tono: #ff8a5c; } .tono-redes { --tono: #7cc4ff; } .tono-ropa { --tono: #e9a7ff; }
+.tono-musica { --tono: #d9ff6b; } .tono-3d { --tono: #ffd166; } .tono-dinero { --tono: #6ff0b0; } .tono-idea { --tono: #f3f0e8; }
+.idea-top { display: flex; gap: 12px; align-items: flex-start; }
+.idea-emoji { flex: none; width: 46px; height: 46px; border-radius: 12px; display: flex; align-items: center; justify-content: center; font-size: 1.5rem; background: color-mix(in srgb, var(--tono) 18%, #121214); }
+.idea-cab { min-width: 0; }
+.idea-area { display: inline-block; font-size: .68rem; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; color: var(--tono); margin-bottom: 2px; }
+.idea-titulo { font-family: Arial, sans-serif; font-size: 1.12rem; text-transform: none; letter-spacing: -.01em; margin: 0; }
+.idea-texto { margin: 10px 0 0; color: #d6d3cb; line-height: 1.5; }
+.idea-texto.corta { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; cursor: pointer; }
+.idea-pie { display: flex; align-items: center; gap: 10px; margin-top: 12px; }
+.idea-pie .muted { flex: 1; }
+.apoyo { display: inline-flex; align-items: center; gap: 6px; min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #3a3a40; background: transparent; color: var(--fg); font: 700 .82rem Arial, sans-serif; cursor: pointer; transition: transform .12s; }
+.apoyo.on { background: #ff5c8a; border-color: #ff5c8a; color: #101011; }
+.apoyo:active { transform: scale(.94); }
+.apoyo-icono { width: 18px; height: 18px; }
+.apoyo.on .apoyo-icono { fill: currentColor; }
+.mover { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #3a3a40; background: transparent; color: var(--muted); font: 700 .82rem Arial, sans-serif; cursor: pointer; }
+.mover[aria-expanded='true'] { color: var(--fg); border-color: var(--fg); }
+.idea-mover { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #2a2a2e; }

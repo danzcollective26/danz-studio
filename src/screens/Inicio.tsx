@@ -9,13 +9,14 @@ import { DANZ_APP_URL } from '../config'
 import { fechaCorta, plazo } from '../domain/material'
 import { fechaHora } from '../domain/reuniones'
 import { Tarea } from './Tarea'
+import { useLlamadas, enlaceSala } from './Llamada'
 import { AvisosCard } from './AvisosCard'
 import { useComunicados } from './Comunicados'
 import { estadoDe } from '../domain/comunicados'
 import { Anillo, Portada } from '../brand/Portada'
 import { YeppoFlor } from '../brand/YeppoFlor'
 import {
-  IconoCaja, IconoCalendario, IconoVinilo, IconoCara, IconoGente, IconoMegafono, IconoCheck, IconoFlecha, IconoMicro, IconoNota, IconoPizarra, IconoPluma,
+  IconoCaja, IconoCalendario, IconoVinilo, IconoGente, IconoMegafono, IconoCheck, IconoFlecha, IconoMicro, IconoPizarra, IconoPluma, IconoTelefono,
 } from '../brand/Iconos'
 
 type Welcome = ReturnType<typeof useWelcome>
@@ -98,9 +99,11 @@ function useIdeas() {
   return ideas
 }
 
-export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia }: {
-  member: Member; welcome: Welcome; onGo: (tab: Tab, modo?: NotaModo) => void; onOpenLetter: () => void; onOpenGuia: () => void
+export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpinion }: {
+  member: Member; welcome: Welcome; onGo: (tab: Tab, modo?: NotaModo) => void; onOpenLetter: () => void; onOpenGuia: () => void; onOpinion: () => void
 }) {
+  const { abiertas } = useLlamadas()
+  const llamada = abiertas[0]
   const { settings } = useAgentSettings(member.id)
   const [taskId, setTaskId] = useState<string | null>(null)
   const ideas = useIdeas()
@@ -124,6 +127,14 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia }: {
 
   return (
     <section className="stack inicio">
+      <div className="barra-sup">
+        <button type="button" className="burbuja" onClick={onOpinion} aria-label="Dar tu opinión sobre la app">
+          <span aria-hidden="true">💬</span> Opinión
+        </button>
+        <button type="button" className="avatar" onClick={() => onGo('yo')} aria-label="Tu perfil y tu agente">
+          {member.display_name.slice(0, 1).toUpperCase()}
+        </button>
+      </div>
       <header className="hero">
         <p className="eyebrow">{settings.agentName}</p>
         <h1 className="titulo-grande">{greetingFor(settings, member.display_name)}</h1>
@@ -142,6 +153,17 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia }: {
             </span>
           </span>
         </button>
+      )}
+
+      {llamada && (
+        <a className="llamada-viva" href={enlaceSala(llamada, member.display_name)} target="_blank" rel="noopener noreferrer">
+          <span className="llamada-pulso" aria-hidden="true" />
+          <span className="llamada-texto">
+            <strong>{llamada.topic ?? (llamada.kind === 'voz' ? 'Llamada de voz en marcha' : 'Videollamada en marcha')}</strong>
+            <span>{llamada.studio_members?.display_name ?? 'Alguien'} te espera · toca para entrar</span>
+          </span>
+          <span className="pastilla pop acido">Entrar</span>
+        </a>
       )}
 
       <InstallButton />
@@ -183,7 +205,7 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia }: {
         <div className="baldosas">
           <Baldosa Icon={IconoPluma} label="Nueva nota" onClick={() => onGo('notas', 'nueva')} />
           <Baldosa Icon={IconoMicro} label="Dictar" onClick={() => onGo('notas', 'dictar')} />
-          <Baldosa Icon={IconoNota} label="Notas" tone="crema" onClick={() => onGo('notas')} />
+          <Baldosa Icon={IconoTelefono} label="Llamar al colectivo" tone="crema" onClick={() => onGo('llamada')} />
         </div>
       </div>
 
@@ -234,18 +256,17 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia }: {
       </div>
 
       <div className="seccion">
-        <h2 className="seccion-titulo">El colectivo</h2>
+        <h2 className="seccion-titulo">Todo DANZ</h2>
         <div className="baldosas">
-          <Baldosa Icon={IconoMegafono} label="Comunicados" tone="acido" detail={sinLeer.length ? `${sinLeer.length} nuevo${sinLeer.length > 1 ? 's' : ''}` : undefined} onClick={() => onGo('comunicados')} />
-          <Baldosa Icon={YeppoMini} label="Guía de Yeppo" tone="acido" onClick={onOpenGuia} />
-          <Baldosa Icon={IconoPizarra} label="Mesa" tone="crema" onClick={() => onGo('mesa')} />
-          <Baldosa Icon={IconoCalendario} label="Agenda" tone="acido" onClick={() => onGo('agenda')} />
+          <Baldosa Icon={IconoMegafono} label="Comunicados" tone={sinLeer.length ? 'acido' : 'oscura'} detail={sinLeer.length ? `${sinLeer.length} nuevo${sinLeer.length > 1 ? 's' : ''}` : undefined} onClick={() => onGo('comunicados')} />
+          <Baldosa Icon={IconoCalendario} label="Agenda" tone="oscura" onClick={() => onGo('agenda')} />
+          <Baldosa Icon={IconoPizarra} label="Reuniones" tone={reunion?.status === 'en_curso' ? 'acido' : 'oscura'} detail={reunion?.status === 'en_curso' ? 'en marcha' : undefined} onClick={() => onGo('reuniones')} />
+          <Baldosa Icon={IconoTelefono} label="Llamada" tone={llamada ? 'acido' : 'oscura'} detail={llamada ? 'en marcha' : undefined} onClick={() => onGo('llamada')} />
+          <Baldosa Icon={IconoGente} label="Contactos" tone="oscura" onClick={() => onGo('contactos')} />
           <Baldosa Icon={IconoVinilo} label="Sello" tone="oscura" onClick={() => onGo('sello')} />
-          <Baldosa Icon={IconoGente} label="Contactos" tone="crema" onClick={() => onGo('contactos')} />
-          <Baldosa Icon={IconoCaja} label="Material" tone="crema" detail={prestamos.length ? `${prestamos.length} tuyo${prestamos.length > 1 ? 's' : ''}` : undefined} onClick={() => onGo('material')} />
-          <Baldosa Icon={IconoCara} label="Mi agente" tone="crema" onClick={() => onGo('agente')} />
-          {welcome.letter && <Baldosa Icon={IconoPluma} label="Tu carta" tone="oscura" onClick={onOpenLetter} />}
-          <Baldosa Icon={IconoFlecha} label="DANZ App" tone="oscura" href={DANZ_APP_URL} />
+          {welcome.letter && <Baldosa Icon={IconoPluma} label="Tu carta" tone="crema" onClick={onOpenLetter} />}
+          <Baldosa Icon={YeppoMini} label="Guía" tone="crema" onClick={onOpenGuia} />
+          <Baldosa Icon={IconoFlecha} label="DANZ App" tone="crema" href={DANZ_APP_URL} />
         </div>
       </div>
     </section>
