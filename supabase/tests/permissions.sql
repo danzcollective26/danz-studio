@@ -645,5 +645,27 @@ do $$ begin
 exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
 reset role;
 
+-- Mesa viva (D066): proponer ideas e hilos.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check(public.studio_propose_idea('Fiesta en barco', 'Una DANZERS flotante', 'DANZERS', false) is not null, 'B propone idea con su nombre');
+select pg_temp.check(public.studio_propose_idea('Idea secreta', '', null, true) is not null, 'B propone idea anónima');
+reset role;
+select pg_temp.check((select author_id from public.studio_board_items where title = 'Fiesta en barco') = '10000000-0000-0000-0000-00000000000b', 'la idea lleva su autor');
+select pg_temp.check((select author_id from public.studio_board_items where title = 'Idea secreta') is null, 'la anónima no lleva autor');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+insert into public.studio_board_comments(item_id, member_id, body) select id, '10000000-0000-0000-0000-00000000000c', '¡Me apunto!' from public.studio_board_items where title = 'Fiesta en barco';
+do $$ begin
+  insert into public.studio_board_comments(item_id, member_id, body) select id, '10000000-0000-0000-0000-00000000000b', 'Suplanto' from public.studio_board_items where title = 'Fiesta en barco';
+  raise exception 'FALLO: comentó en nombre de otro';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  insert into public.studio_board_comments(item_id, member_id, body) select id, null, 'Me hago pasar por el agente' from public.studio_board_items where title = 'Fiesta en barco';
+  raise exception 'FALLO: un miembro escribió como el agente';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check((select count(*) from public.studio_board_comments) = 0, 'el VIP no ve los hilos');
+reset role;
+
 rollback;
 \echo 'Permisos OK'

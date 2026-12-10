@@ -2,7 +2,7 @@
 // y contexto propio (sus notas, la pizarra común y sus misiones). La clave de Claude vive
 // en los secretos del proyecto (ANTHROPIC_API_KEY), nunca en el navegador ni en Git.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
-import { AGENTE_SYSTEM, LIMITE_DIARIO, contextoMiembro, inicioDiaMadrid, limpiarMensaje } from './logic.ts'
+import { AGENTE_SYSTEM, LIMITE_DIARIO, contextoMiembro, extraerIdea, inicioDiaMadrid, limpiarMensaje } from './logic.ts'
 
 const MODEL = Deno.env.get('AGENTE_MODEL') ?? 'claude-haiku-5-5'
 const LIMITE = Number(Deno.env.get('AGENTE_LIMITE') ?? LIMITE_DIARIO)
@@ -77,13 +77,14 @@ Deno.serve(async (req) => {
     })
     const data = await response.json()
     if (!response.ok) throw new Error(`api ${response.status}`)
-    const respuesta = (data.content ?? []).filter((p: { type: string }) => p.type === 'text').map((p: { text: string }) => p.text).join('').trim()
+    const bruta = (data.content ?? []).filter((p: { type: string }) => p.type === 'text').map((p: { text: string }) => p.text).join('').trim()
+    const { texto: respuesta, idea } = extraerIdea(bruta)
     if (!respuesta) throw new Error('vacia')
     const { data: fila } = await db.from('studio_agent_messages').insert({
       member_id: memberId, role: 'assistant', content: respuesta.slice(0, 8000),
       input_tokens: data.usage?.input_tokens ?? 0, output_tokens: data.usage?.output_tokens ?? 0,
     }).select('id, created_at').single()
-    return json({ ok: true, respuesta, id: fila?.id, restantes: LIMITE - usados - 1 })
+    return json({ ok: true, respuesta, idea, id: fila?.id, restantes: LIMITE - usados - 1 })
   } catch (error) {
     console.error('agente', String(error).slice(0, 300))
     // Si Claude no responde, el mensaje no cuenta: se borra para que pueda reintentarlo.

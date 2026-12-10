@@ -13,6 +13,7 @@ const SUGERENCIAS = [
   'Ayúdame a ordenar una idea',
   'Quiero decirle algo difícil a alguien del colectivo',
   '¿Qué hay ahora en la mesa?',
+  'Tengo una idea para el colectivo',
   'Prepárame para la próxima reunión',
 ]
 
@@ -31,7 +32,10 @@ function inicioDiaMadrid(): Date {
   return new Date(Date.parse(`${hoy}T00:00:00Z`) - offset * 3_600_000)
 }
 
-export function Agente({ member, onAjustes }: { member: Member; onAjustes: () => void }) {
+type Propuesta = { title: string; summary: string; estado: 'pregunta' | 'subiendo' | 'subida' | 'descartada' | 'error' }
+
+export function Agente({ member, onAjustes, onMesa }: { member: Member; onAjustes: () => void; onMesa: () => void }) {
+  const [propuesta, setPropuesta] = useState<Propuesta | null>(null)
   const { settings } = useAgentSettings(member.id)
   const [mensajes, setMensajes] = useState<Mensaje[]>([])
   const [texto, setTexto] = useState('')
@@ -87,6 +91,14 @@ export function Agente({ member, onAjustes }: { member: Member; onAjustes: () =>
     }
     setRestantes(typeof data?.restantes === 'number' ? data.restantes : null)
     setMensajes((prev) => [...prev, { id: data?.id ?? `r-${Date.now()}`, role: 'assistant', content: String(data?.respuesta ?? '') }])
+    if (data?.idea?.title) setPropuesta({ title: String(data.idea.title), summary: String(data.idea.summary ?? ''), estado: 'pregunta' })
+  }
+
+  async function subirIdea(anonima: boolean) {
+    if (!supabase || !propuesta) return
+    setPropuesta({ ...propuesta, estado: 'subiendo' })
+    const { error } = await supabase.rpc('studio_propose_idea', { p_title: propuesta.title, p_summary: propuesta.summary, p_area: null, p_anonymous: anonima })
+    setPropuesta({ ...propuesta, estado: error ? 'error' : 'subida' })
   }
 
   function alEnviar(event: FormEvent) {
@@ -129,6 +141,25 @@ export function Agente({ member, onAjustes }: { member: Member; onAjustes: () =>
         {pensando && <div className="burbuja suya pensando" aria-label={`${settings.agentName} está escribiendo`}><span /><span /><span /></div>}
         <div ref={fin} />
       </div>
+
+      {propuesta && propuesta.estado !== 'descartada' && (
+        <div className="idea-propuesta" role="region" aria-label="Llevar idea a la Mesa">
+          <p className="idea-propuesta-eyebrow">💡 Idea para la Mesa</p>
+          <strong>{propuesta.title}</strong>
+          {propuesta.summary && <p className="muted small">{propuesta.summary}</p>}
+          {propuesta.estado === 'subida' ? (
+            <p className="leido-ok">Subida a la Mesa. <button type="button" className="enlace-suave" onClick={onMesa}>Verla</button></p>
+          ) : (
+            <div className="fila-chips">
+              <button type="button" className="chip on" disabled={propuesta.estado === 'subiendo'} onClick={() => void subirIdea(false)}>Con mi nombre</button>
+              <button type="button" className="chip" disabled={propuesta.estado === 'subiendo'} onClick={() => void subirIdea(true)}>Anónima</button>
+              <button type="button" className="chip" onClick={() => setPropuesta({ ...propuesta, estado: 'descartada' })}>Ahora no</button>
+            </div>
+          )}
+          {propuesta.estado === 'error' && <p className="muted small">No se ha podido subir. Prueba otra vez.</p>}
+          <p className="muted small">Solo sube si tú lo decides. Tu conversación sigue siendo privada.</p>
+        </div>
+      )}
 
       {(vacio || mensajes.length < 2) && !pensando && (
         <div className="agente-sugerencias">

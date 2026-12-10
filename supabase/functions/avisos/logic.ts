@@ -121,3 +121,15 @@ export function avisosPendientes(c: { id: string; title: string; deadline: strin
     tag: `pendiente-${c.id}`,
   }))
 }
+
+/** Respuesta en el hilo de una idea: al autor de la idea y a quien ya comentó, nunca a quien escribe. */
+export function avisosComentario(c: { item_id: string; titulo: string; autor: string; texto: string }, destinatarios: string[], quienEscribe: string): Aviso[] {
+  const texto = c.texto.replace(/\s+/g, ' ').trim()
+  return [...new Set(destinatarios)].filter((m) => m && m !== quienEscribe).map((member_id) => ({
+    member_id,
+    title: `💬 ${c.autor} en «${c.titulo.slice(0, 60)}»`,
+    body: texto.length > 120 ? `${texto.slice(0, 117)}…` : texto,
+    url: `/?pestana=mesa&id=${c.item_id}`,
+    tag: `hilo-${c.item_id}`,
+  }))
+}

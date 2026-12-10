@@ -21,7 +21,7 @@ import {
 
 type Welcome = ReturnType<typeof useWelcome>
 type Icono = ComponentType<{ className?: string }>
-type Idea = { id: string; title: string; area: string | null; board_column: string }
+type Idea = { id: string; title: string; area: string | null; board_column: string; origin: string | null; studio_members: { display_name: string } | null }
 
 const COLUMNA: Record<string, string> = { nuevas: 'Nueva', debate: 'En debate', aceptadas: 'Aceptada', aparcadas: 'Aparcada' }
 
@@ -90,17 +90,17 @@ function useIdeas() {
     let alive = true
     void supabase
       .from('studio_board_items')
-      .select('id, title, area, board_column')
+      .select('id, title, area, board_column, origin, studio_members(display_name)')
       .order('updated_at', { ascending: false })
       .limit(10)
-      .then(({ data }) => { if (alive) setIdeas((data ?? []) as Idea[]) })
+      .then(({ data }) => { if (alive) setIdeas((data ?? []) as unknown as Idea[]) })
     return () => { alive = false }
   }, [])
   return ideas
 }
 
-export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpinion }: {
-  member: Member; welcome: Welcome; onGo: (tab: Tab, modo?: NotaModo) => void; onOpenLetter: () => void; onOpenGuia: () => void; onOpinion: () => void
+export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpinion, onIdea }: {
+  member: Member; welcome: Welcome; onGo: (tab: Tab, modo?: NotaModo) => void; onOpenLetter: () => void; onOpenGuia: () => void; onOpinion: () => void; onIdea: (id: string) => void
 }) {
   const { abiertas } = useLlamadas()
   const llamada = abiertas[0]
@@ -128,7 +128,7 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpin
   return (
     <section className="stack inicio">
       <div className="barra-sup">
-        <button type="button" className="burbuja" onClick={onOpinion} aria-label="Dar tu opinión sobre la app">
+        <button type="button" className="boton-opinion" onClick={onOpinion} aria-label="Dar tu opinión sobre la app">
           <span aria-hidden="true">💬</span> Opinión
         </button>
         <button type="button" className="avatar" onClick={() => onGo('yo')} aria-label="Tu perfil y tu agente">
@@ -241,14 +241,14 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpin
           <button type="button" className="ver-todo" onClick={() => onGo('mesa')}>Ver todo</button>
         </h2>
         {ideas.length === 0 ? (
-          <p className="muted small">Aún no hay ideas. Escribid notas y el agente las pondrá aquí.</p>
+          <p className="muted small">Aún no hay ideas. Propón una en la Mesa, escribe una nota «Para todos» o cuéntasela a tu agente.</p>
         ) : (
           <div className="carrusel">
             {ideas.map((idea) => (
-              <button type="button" key={idea.id} className="disco" onClick={() => onGo('mesa')}>
+              <button type="button" key={idea.id} className="disco" onClick={() => onIdea(idea.id)}>
                 <Portada semilla={idea.title} etiqueta={idea.area ?? undefined} className="disco-arte" />
                 <span className="disco-titulo">{idea.title}</span>
-                <span className="disco-sub">{COLUMNA[idea.board_column] ?? ''}</span>
+                <span className="disco-sub">{idea.studio_members?.display_name ? `de ${idea.studio_members.display_name} · ` : ''}{COLUMNA[idea.board_column] ?? ''}</span>
               </button>
             ))}
           </div>

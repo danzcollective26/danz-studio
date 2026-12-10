@@ -7,9 +7,10 @@ export type NoteRow = {
   area: string | null
   author: string | null
 }
-export type BoardRow = { id: string; title: string; summary: string; area: string | null; board_column: string }
-export type NewItem = { title: string; summary: string; area: string | null; note_count: number }
-export type Update = { id: string; summary: string; note_count: number }
+export type BoardRow = { id: string; title: string; summary: string; area: string | null; board_column: string; score?: number | null }
+export type Valoracion = { score: number | null; verdict: string | null; next_step: string | null }
+export type NewItem = { title: string; summary: string; area: string | null; note_count: number; author: string | null } & Valoracion
+export type Update = { id: string; summary: string; note_count: number } & Valoracion
 export type MesaResult = { nuevas: NewItem[]; actualizar: Update[]; resumen: string }
 
 export const MESA_SYSTEM = `Eres el agente de mesa del colectivo DANZ (música, moda, fiestas, sello, foto y vídeo, impresión 3D).
@@ -26,11 +27,13 @@ Tu trabajo:
 - Agrupa ideas parecidas en una sola tarjeta y mézclalas si encajan.
 - Si una nota amplía una tarjeta existente, actualiza su resumen en lugar de crear otra.
 - Escribe en español, claro y breve. Título de hasta 80 caracteres; resumen de 1 a 3 frases.
+- Si una idea viene de una sola nota PÚBLICA, pon su autor en "autor" (exactamente como aparece). Si mezcla varias personas o alguna privada, "autor": null.
+- Valora cada idea nueva y cada tarjeta marcada SIN VALORAR, con honestidad y cariño: "valoracion" de 1 (floja o poco viable) a 5 (muy buena y realista para un colectivo de amigos con poco presupuesto), "veredicto" en una o dos frases (por qué, lo mejor y el riesgo principal) y "siguiente_paso": una acción pequeña y concreta.
 - No inventes datos.
 
 Responde SOLO con JSON con esta forma:
-{"nuevas":[{"title":"...","summary":"...","area":"moda|foto y vídeo|DJs|DANZERS|sello|redes|impresión 3D|estudio|apps|otra|null","notas":2}],
- "actualizar":[{"id":"<id de tarjeta existente>","summary":"...","notas":1}],
+{"nuevas":[{"title":"...","summary":"...","area":"moda|foto y vídeo|DJs|DANZERS|sello|redes|impresión 3D|estudio|apps|otra|null","notas":2,"autor":"León|null","valoracion":4,"veredicto":"...","siguiente_paso":"..."}],
+ "actualizar":[{"id":"<id de tarjeta existente>","summary":"...","notas":1,"valoracion":4,"veredicto":"...","siguiente_paso":"..."}],
  "resumen":"Una frase para el colectivo sobre lo que has visto."}`
 
 /** Prepara las notas para el modelo: solo las públicas llevan autor; «solo para mí» nunca sale. */
@@ -41,13 +44,13 @@ export function buildMesaPrompt(notes: NoteRow[], board: BoardRow[]): string {
     const area = note.area ? ` [${note.area}]` : ''
     return `${index + 1}. (${who})${area} ${note.body.replace(/\s+/g, ' ').slice(0, 1500)}`
   })
-  const cards = board.map((item) => `- id=${item.id} [${item.board_column}] ${item.title}: ${item.summary}`)
+  const cards = board.map((item) => `- id=${item.id} [${item.board_column}]${item.score ? '' : ' SIN VALORAR'} ${item.title}: ${item.summary}`)
   return [
     'TARJETAS ACTUALES DE LA PIZARRA:',
     cards.length ? cards.join('\n') : '(vacía)',
     '',
     'NOTAS NUEVAS:',
-    lines.join('\n'),
+    lines.length ? lines.join('\n') : '(ninguna; valora solo las tarjetas SIN VALORAR)',
   ].join('\n')
 }
 
@@ -72,8 +75,16 @@ function scrub(text: string, names: string[]): string {
   return out
 }
 
-/** Valida la respuesta del modelo; descarta lo que no encaje y borra nombres protegidos. */
-export function parseMesaResponse(text: string, existingIds: Set<string>, protectedNames: string[] = []): MesaResult {
+function valoracion(item: Record<string, unknown>, names: string[]): Valoracion {
+  const n = Number(item?.valoracion)
+  const verdict = scrub(clip(item?.veredicto, 400), names)
+  const next = scrub(clip(item?.siguiente_paso, 240), names)
+  return { score: Number.isInteger(n) && n >= 1 && n <= 5 ? n : null, verdict: verdict || null, next_step: next || null }
+}
+
+/** Valida la respuesta del modelo; descarta lo que no encaje y borra nombres protegidos.
+ *  El autor solo se acepta si es alguien que firmó una nota pública en esta tanda. */
+export function parseMesaResponse(text: string, existingIds: Set<string>, protectedNames: string[] = [], publicAuthors: string[] = []): MesaResult {
   const start = text.indexOf('{')
   const end = text.lastIndexOf('}')
   if (start < 0 || end <= start) return { nuevas: [], actualizar: [], resumen: '' }
@@ -89,6 +100,8 @@ export function parseMesaResponse(text: string, existingIds: Set<string>, protec
       summary: scrub(clip(item?.summary, 1200), protectedNames),
       area: typeof item?.area === 'string' && AREAS.has(item.area) ? item.area : null,
       note_count: count(item?.notas),
+      author: typeof item?.autor === 'string' && publicAuthors.includes(item.autor) ? item.autor : null,
+      ...valoracion(item, protectedNames),
     }))
     .filter((item) => item.title)
     .slice(0, 30)
@@ -97,8 +110,14 @@ export function parseMesaResponse(text: string, existingIds: Set<string>, protec
       id: typeof item?.id === 'string' ? item.id : '',
       summary: scrub(clip(item?.summary, 1200), protectedNames),
       note_count: count(item?.notas),
+      ...valoracion(item, protectedNames),
     }))
     .filter((item) => existingIds.has(item.id) && item.summary)
     .slice(0, 30)
   return { nuevas, actualizar, resumen: scrub(clip(raw.resumen, 400), protectedNames) }
+}
+
+/** Autores que firmaron alguna nota pública en esta tanda. */
+export function publicAuthors(notes: NoteRow[]): string[] {
+  return [...new Set(notes.filter((n) => n.visibility === 'publica' && n.author).map((n) => n.author as string))]
 }
