@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { avisoPrestamo, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, hoyMadrid, mismoSecreto } from '../supabase/functions/avisos/logic.ts'
+import { avisoPrestamo, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, hoyMadrid, mismoSecreto } from '../supabase/functions/avisos/logic.ts'
 
 const p = (due_on: string) => ({ member_id: 'm', due_on, item: 'Altavoz' })
 
@@ -69,4 +69,10 @@ test('pendientes: recuerda a quien falta y avisa del punto', () => {
   assert.equal(a.length, 1)
   assert.match(a[0].title, /Te falta responder/)
   assert.match(a[0].body, /20:00.*pierdes 1 punto/)
+})
+
+test('comentario: avisa al autor de la idea y a quien comentó, sin repetir ni a uno mismo', () => {
+  const a = avisosComentario({ item_id: 'i', titulo: 'Barco', autor: 'Tomy', texto: 'Me apunto' }, ['leon', 'mike', 'leon', 'tomy'], 'tomy')
+  assert.deepEqual(a.map((x) => x.member_id), ['leon', 'mike'])
+  assert.equal(a[0].url, '/?pestana=mesa&id=i')
 })

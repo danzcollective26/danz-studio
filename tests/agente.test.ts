@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { AGENTE_SYSTEM, contextoMiembro, inicioDiaMadrid, limpiarMensaje } from '../supabase/functions/agente/logic.ts'
+import { AGENTE_SYSTEM, contextoMiembro, extraerIdea, inicioDiaMadrid, limpiarMensaje } from '../supabase/functions/agente/logic.ts'
 
 test('el sistema incluye los recursos de crisis y los límites de privacidad', () => {
   assert.match(AGENTE_SYSTEM, /024/)
@@ -51,4 +51,11 @@ test('los mensajes vacíos no se envían', () => {
 test('el contexto incluye lo que tiene prestado', () => {
   const ctx = contextoMiembro('Bau', {}, [], [], [], [], ['Altavoz JBL (hasta el 2026-12-12)'])
   assert.match(ctx, /Material que tiene prestado ahora.*Altavoz JBL \(hasta el 2026-12-12\)/)
+})
+
+test('agente: separa la propuesta de idea del texto', () => {
+  const r = extraerIdea('Me parece genial.\n\n[[IDEA: Fiesta en barco | Una DANZERS flotante en verano.]]')
+  assert.equal(r.texto, 'Me parece genial.')
+  assert.deepEqual(r.idea, { title: 'Fiesta en barco', summary: 'Una DANZERS flotante en verano.' })
+  assert.equal(extraerIdea('Hola').idea, null)
 })

@@ -5,7 +5,7 @@
 // solo la clave de servicio puede leerlos, con la función studio_avisos_config().
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
 import * as webpush from 'jsr:@negrel/webpush@0.5.0'
-import { avisoPrestamo, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, hoyMadrid, mismoSecreto, type Aviso } from './logic.ts'
+import { avisoPrestamo, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, hoyMadrid, mismoSecreto, type Aviso } from './logic.ts'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -151,6 +151,20 @@ Deno.serve(async (req) => {
     const { data: equipo } = await db.from('studio_members').select('id').eq('active', true).in('role', ['admin', 'member'])
     const autor = (c.studio_members as { display_name?: string } | null)?.display_name ?? 'Alguien'
     const avisos = avisosLlamada({ id: c.id, kind: c.kind as 'voz' | 'video', topic: c.topic, autor }, ((equipo ?? []) as { id: string }[]).map((m) => m.id), memberId)
+    return json({ ok: true, ...(await enviar(db, vapid, avisos)) })
+  }
+
+  // Respuesta en el hilo de una idea: solo quien la escribe y en los 3 primeros minutos.
+  if (body?.accion === 'comentario' && typeof body.id === 'string') {
+    const { data: c } = await db.from('studio_board_comments').select('id, item_id, member_id, body, created_at, studio_members(display_name)').eq('id', body.id).maybeSingle()
+    if (!c || c.member_id !== memberId || Date.now() - Date.parse(c.created_at) > 3 * 60_000) return json({ error: 'forbidden' }, 403)
+    const [{ data: idea }, { data: otros }] = await Promise.all([
+      db.from('studio_board_items').select('title, author_id').eq('id', c.item_id).maybeSingle(),
+      db.from('studio_board_comments').select('member_id').eq('item_id', c.item_id).not('member_id', 'is', null),
+    ])
+    const destinatarios = [idea?.author_id, ...((otros ?? []) as { member_id: string }[]).map((o) => o.member_id)].filter(Boolean) as string[]
+    const autor = (c.studio_members as { display_name?: string } | null)?.display_name ?? 'Alguien'
+    const avisos = avisosComentario({ item_id: c.item_id, titulo: idea?.title ?? 'una idea', autor, texto: c.body }, destinatarios, memberId)
     return json({ ok: true, ...(await enviar(db, vapid, avisos)) })
   }
 

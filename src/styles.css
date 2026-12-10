@@ -824,7 +824,7 @@ input, select, textarea { min-width: 0; max-width: 100%; }
 
 /* ===== Estreno (D063): barra superior, opinión, llamadas y la nueva Mesa ===== */
 .barra-sup { display: flex; justify-content: flex-end; align-items: center; gap: 10px; margin-bottom: -6px; }
-.burbuja { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid #3a3a40; background: rgba(25,25,26,.8); color: var(--fg); font: 700 .85rem Arial, sans-serif; cursor: pointer; }
+.boton-opinion { min-height: 38px; padding: 0 14px; border-radius: 999px; border: 1px solid #3a3a40; background: rgba(25,25,26,.8); color: var(--fg); font: 700 .85rem Arial, sans-serif; cursor: pointer; }
 .avatar { width: 40px; height: 40px; border-radius: 50%; border: 0; background: var(--acid); color: #101011; font: 900 1.05rem var(--display); cursor: pointer; box-shadow: 0 0 0 3px rgba(217,255,107,.18); }
 .opinion-banda { display: flex; gap: 12px; align-items: center; width: 100%; text-align: left; padding: 14px 16px; border-radius: 12px; border: 1px dashed #4a4a50; background: transparent; color: var(--fg); font: inherit; cursor: pointer; }
 .opinion-banda > span:first-child { font-size: 1.4rem; }
@@ -924,3 +924,27 @@ input, select, textarea { min-width: 0; max-width: 100%; }
 .faltan { padding: 10px 12px; border-radius: 10px; background: rgba(255,138,92,.12); border: 1px solid rgba(255,138,92,.4); font-size: .9rem; }
 .opcion-fila { display: flex; gap: 8px; align-items: center; }
 .opcion-fila input { flex: 1; min-width: 0; }
+
+/* Mesa viva (D066): autor, valoración, hilo y proponer */
+.button.proponer { width: 100%; }
+.idea-abrir { display: block; width: 100%; padding: 0; border: 0; background: none; color: inherit; text-align: left; font: inherit; cursor: pointer; }
+.idea-hace { margin-left: auto; }
+.idea-nota { margin: 8px 0 0; font-size: .82rem; color: var(--muted); }
+.nota { color: #ffd166; letter-spacing: 1px; font-size: .95rem; }
+.nota-vacia { color: #3a3a40; }
+.idea-grande .idea-titulo { font-size: 1.35rem; }
+.valoracion { padding: 14px 16px; border-radius: 14px; background: #141416; border: 1px solid #2a2a2e; display: flex; flex-direction: column; gap: 8px; }
+.valoracion p { margin: 0; line-height: 1.5; }
+.valoracion-cab { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.valoracion-yeppo { width: 28px; height: 28px; }
+.valoracion-paso { padding: 8px 10px; border-radius: 10px; background: rgba(217,255,107,.08); }
+.hilo { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 10px; }
+.hilo-msg { padding: 12px 14px; border-radius: 14px; background: #19191b; border: 1px solid #26262b; }
+.hilo-msg.mio { background: #1d2014; border-color: rgba(217,255,107,.3); }
+.hilo-msg.analisis { background: linear-gradient(160deg, rgba(217,255,107,.1), #18181a 60%); border-color: rgba(217,255,107,.45); }
+.hilo-quien { margin: 0 0 4px; font-size: .8rem; font-weight: 800; }
+.hilo-texto { margin: 0; white-space: pre-wrap; line-height: 1.5; }
+.hilo-entrada { display: flex; gap: 8px; align-items: flex-end; }
+.hilo-entrada textarea { flex: 1; min-width: 0; }
+.idea-propuesta { padding: 14px 16px; border-radius: 14px; border: 1px solid rgba(217,255,107,.5); background: rgba(217,255,107,.07); display: flex; flex-direction: column; gap: 8px; margin: 8px 0; }
+.idea-propuesta-eyebrow { margin: 0; font-size: .72rem; font-weight: 900; letter-spacing: .1em; text-transform: uppercase; color: var(--acid); }

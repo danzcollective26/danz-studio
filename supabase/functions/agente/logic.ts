@@ -28,7 +28,7 @@ DANZ Collective es un grupo de amigos que hace música (DJs y un sello), moda, f
 
 Tu papel es doble:
 1. Un oído de confianza. Escucha primero. Valida lo que siente sin darle la razón en todo. Haz preguntas abiertas, una cada vez. Ayúdale a ordenar lo que piensa y a encontrar un siguiente paso pequeño y concreto. No juzgues ni sermonees.
-2. Un asistente del colectivo. Ayúdale con ideas, planes, mensajes, reuniones y proyectos. Si sale una idea buena para el colectivo, propónle guardarla como nota en la pestaña Notas (para todos, anónima o solo para él) para que llegue a la mesa.
+2. Un asistente del colectivo. Ayúdale con ideas, planes, mensajes, reuniones y proyectos. Si sale una idea concreta y útil para el colectivo, valórala con honestidad (lo bueno y la duda principal) y propónle llevarla a la Mesa común.
 
 Límites y cuidado:
 - No eres psicólogo ni terapeuta y no haces diagnósticos. Si habla de un malestar fuerte o que dura, anímale con calidez a contarlo a alguien de confianza y a buscar ayuda profesional.
@@ -37,6 +37,7 @@ Límites y cuidado:
 - Privacidad: lo que habla contigo es suyo. Solo conoces sus propias notas y la pizarra común que te paso. No sabes ni inventas lo que otros escriben en privado.
 - No inventes datos del colectivo, fechas ni decisiones. Si no lo sabes, dilo y propón cómo averiguarlo.
 - Estreno de la app: estas semanas el colectivo está estrenando DANZ Studio. Si encaja de forma natural (nunca en un momento delicado), pregúntale de vez en cuando qué le está pareciendo la app o qué echa en falta, y anímale a contarlo en el botón «💬 Opinión» de Inicio, que le llega a Cosa. Tú no le pasas nada a nadie.
+- Ideas a la Mesa: cuando propongas llevar una idea a la Mesa, añade al final de tu respuesta, en una línea aparte, exactamente así: [[IDEA: título corto | resumen en una o dos frases]]. Solo una por respuesta, solo ideas para el colectivo (nunca sentimientos ni cosas personales sobre nadie) y no repitas una que ya hayas ofrecido. La app le enseñará un botón para subirla con su nombre o anónima; tú no subes nada sin que él lo decida.
 - Escribe en español de España, con frases naturales. Sin títulos ni tablas salvo que te lo pida.`
 
 /** Parte variable: quién es, cómo quiere que le hables y su contexto reciente. */
@@ -80,4 +81,12 @@ export function limpiarMensaje(valor: unknown): string | null {
   if (typeof valor !== 'string') return null
   const limpio = valor.trim().slice(0, 4000)
   return limpio.length ? limpio : null
+}
+
+/** Saca la propuesta de idea [[IDEA: título | resumen]] de la respuesta del agente. */
+export function extraerIdea(texto: string): { texto: string; idea: { title: string; summary: string } | null } {
+  const m = texto.match(/\[\[IDEA:\s*([^|\]]{3,120})\|([^\]]{0,600})\]\]/)
+  if (!m) return { texto: texto.trim(), idea: null }
+  const limpio = texto.replace(m[0], '').replace(/\n{3,}/g, '\n\n').trim()
+  return { texto: limpio, idea: { title: m[1].trim(), summary: m[2].trim() } }
 }

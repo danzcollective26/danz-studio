@@ -34,3 +34,25 @@ test('una respuesta rota no escribe nada', () => {
   assert.deepEqual(parseMesaResponse('sin json', new Set()), { nuevas: [], actualizar: [], resumen: '' })
   assert.deepEqual(parseMesaResponse('{roto', new Set()), { nuevas: [], actualizar: [], resumen: '' })
 })
+
+test('mesa: autor solo si firmó nota pública, y valoración acotada', () => {
+  const text = JSON.stringify({
+    nuevas: [
+      { title: 'Barco', summary: 's', autor: 'León', valoracion: 5, veredicto: 'Muy buena', siguiente_paso: 'Pedir precio' },
+      { title: 'Otra', summary: 's', autor: 'Mike', valoracion: 9 },
+    ],
+    actualizar: [], resumen: '',
+  })
+  const r = parseMesaResponse(text, new Set(), ['Mike'], ['León'])
+  assert.equal(r.nuevas[0].author, 'León')
+  assert.equal(r.nuevas[0].score, 5)
+  assert.equal(r.nuevas[0].next_step, 'Pedir precio')
+  assert.equal(r.nuevas[1].author, null)
+  assert.equal(r.nuevas[1].score, null)
+})
+
+test('mesa: las tarjetas sin valorar se marcan en el prompt', () => {
+  const p = buildMesaPrompt([], [{ id: 'a', title: 'T', summary: 'S', area: null, board_column: 'nuevas', score: null }])
+  assert.match(p, /SIN VALORAR/)
+  assert.match(p, /ninguna; valora solo/)
+})

@@ -58,6 +58,7 @@ export function App() {
   const [notaModo, setNotaModo] = useState<NotaModo>(startNew ? 'nueva' : null)
   const welcome = useWelcome(member && member !== 'cargando' ? member.id : null)
   const [opinion, setOpinion] = useState(false)
+  const [ideaId, setIdeaId] = useState<string | null>(comunicadoInicial)
   const memberId = member && member !== 'cargando' ? member.id : null
 
   useEffect(() => { escucharFallos() }, [])
@@ -158,17 +159,17 @@ export function App() {
   return (
     <div className="app">
       <main className="content">
-        {tab === 'inicio' && <Inicio member={member} welcome={welcome} onGo={go} onOpenLetter={() => setLetterOpen(true)} onOpenGuia={() => setGuiaOpen(true)} onOpinion={() => setOpinion(true)} />}
+        {tab === 'inicio' && <Inicio member={member} welcome={welcome} onGo={go} onOpenLetter={() => setLetterOpen(true)} onOpenGuia={() => setGuiaOpen(true)} onOpinion={() => setOpinion(true)} onIdea={(id) => { setIdeaId(id); go('mesa') }} />}
         {tab === 'llamada' && <Llamada member={member} onVolver={() => go('inicio')} />}
         {tab === 'notas' && <Notas key={notaModo ?? 'lista'} member={member} startNew={notaModo !== null} startDictation={notaModo === 'dictar'} />}
-        {tab === 'mesa' && <Mesa member={member} onReuniones={() => go('reuniones')} onLlamada={() => go('llamada')} />}
+        {tab === 'mesa' && <Mesa member={member} onReuniones={() => go('reuniones')} onLlamada={() => go('llamada')} inicial={ideaId} />}
         {tab === 'sello' && <Sello member={member} onVolver={() => go('inicio')} />}
         {tab === 'agenda' && <Agenda member={member} onVolver={() => go('inicio')} onReuniones={() => go('reuniones')} onSello={() => go('sello')} />}
         {tab === 'contactos' && <Contactos member={member} onVolver={() => go('inicio')} />}
         {tab === 'comunicados' && <Comunicados member={member} inicial={comunicadoInicial} onVolver={() => go('inicio')} />}
         {tab === 'reuniones' && <Reuniones member={member} onVolver={() => go('mesa')} />}
         {tab === 'material' && <Material member={member} />}
-        {tab === 'agente' && <Agente member={member} onAjustes={() => go('yo')} />}
+        {tab === 'agente' && <Agente member={member} onAjustes={() => go('yo')} onMesa={() => go('mesa')} />}
         {tab === 'yo' && <Yo member={member} onVolver={() => go('inicio')} onOpinion={() => setOpinion(true)} />}
       </main>
       <nav className="tabbar" aria-label="Secciones">
