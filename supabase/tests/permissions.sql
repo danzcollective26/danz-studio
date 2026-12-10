@@ -620,5 +620,30 @@ select pg_temp.check(not exists (select 1 from jsonb_array_elements(public.studi
 select pg_temp.check((select count(*) from public.studio_backup_status()) = 1, 'el admin ve el estado de las copias');
 reset role;
 
+-- Código con dos usos en 24 h para iPhone (D065).
+insert into auth.users(id) values ('00000000-0000-0000-0000-0000000000d1'), ('00000000-0000-0000-0000-0000000000d2'), ('00000000-0000-0000-0000-0000000000d3');
+insert into public.studio_members(id, display_name, role) values ('10000000-0000-0000-0000-0000000000d0', 'D', 'member');
+insert into public.studio_invitations(member_id, code_hash) values ('10000000-0000-0000-0000-0000000000d0', public.studio_hash_code('DOSUSOS12345'));
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000d1');
+select pg_temp.check(public.studio_claim_invitation('DOSUSOS12345') is not null, 'primer uso en Safari');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000d2');
+select pg_temp.check(public.studio_claim_invitation('DOSUSOS12345') is not null, 'segundo uso en la app');
+reset role;
+delete from public.studio_member_logins where user_id = '00000000-0000-0000-0000-0000000000d2';
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000d3');
+do $$ begin
+  perform public.studio_claim_invitation('DOSUSOS12345');
+  raise exception 'FALLO: tercer uso del mismo código';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+update public.studio_invitations set uses = 1, used_at = now() - interval '25 hours' where code_hash = public.studio_hash_code('DOSUSOS12345');
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000d3');
+do $$ begin
+  perform public.studio_claim_invitation('DOSUSOS12345');
+  raise exception 'FALLO: segundo uso pasadas 24 h';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+
 rollback;
 \echo 'Permisos OK'
