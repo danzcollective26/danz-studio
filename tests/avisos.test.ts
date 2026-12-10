@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { avisoPrestamo, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, hoyMadrid, mismoSecreto } from '../supabase/functions/avisos/logic.ts'
+import { avisoPrestamo, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, hoyMadrid, mismoSecreto, avisosReunionCita, avisosVotar } from '../supabase/functions/avisos/logic.ts'
 
 const p = (due_on: string) => ({ member_id: 'm', due_on, item: 'Altavoz' })
 
@@ -75,4 +75,16 @@ test('comentario: avisa al autor de la idea y a quien comentó, sin repetir ni a
   const a = avisosComentario({ item_id: 'i', titulo: 'Barco', autor: 'Tomy', texto: 'Me apunto' }, ['leon', 'mike', 'leon', 'tomy'], 'tomy')
   assert.deepEqual(a.map((x) => x.member_id), ['leon', 'mike'])
   assert.equal(a[0].url, '/?pestana=mesa&id=i')
+})
+
+test('reuniones con cita: propuesta, fijada y empieza, nunca a quien la lanza', () => {
+  const r = { id: 'r1', title: 'Reunión de enero', scheduled_at: '2026-12-18T19:00:00Z', autor: 'Cosa' }
+  const p = avisosReunionCita('propuesta', r, ['cosa', 'leon', 'leon', 'tomy'], 'cosa')
+  assert.deepEqual(p.map((a) => a.member_id), ['leon', 'tomy'])
+  assert.match(p[0].title, /Cosa propone reunión/)
+  assert.equal(p[0].url, '/?pestana=reuniones&id=r1')
+  const f = avisosReunionCita('fijada', r, ['leon'], 'cosa')
+  assert.match(f[0].body, /20:00/)
+  assert.match(avisosReunionCita('empieza', r, ['leon'], 'cosa')[0].body, /desde casa/)
+  assert.equal(avisosVotar({ id: 'r1', title: 'Reunión' }, ['leon'])[0].tag, 'votar-r1')
 })

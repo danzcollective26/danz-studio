@@ -133,3 +133,23 @@ export function avisosComentario(c: { item_id: string; titulo: string; autor: st
     tag: `hilo-${c.item_id}`,
   }))
 }
+
+/** Reuniones con cita (D067): propuesta para votar, fecha fijada y «empieza: conéctate». */
+export function avisosReunionCita(tipo: 'propuesta' | 'fijada' | 'empieza', r: { id: string; title: string; scheduled_at: string; autor: string }, destinatarios: string[], quien: string): Aviso[] {
+  const cuando = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric', month: 'short' }).format(new Date(r.scheduled_at))
+  const textos = {
+    propuesta: { title: `📅 ${r.autor} propone reunión: ${r.title}`, body: '¿Qué día te viene bien? Vota en un toque.' },
+    fijada: { title: `📌 Reunión fijada: ${r.title}`, body: `El ${cuando} a las ${horaMadrid(r.scheduled_at)}. Si no puedes ir, podrás conectarte desde casa.` },
+    empieza: { title: `🔴 Empieza la reunión: ${r.title}`, body: 'Si no estás en el estudio, toca para entrar desde casa y opinar en directo.' },
+  }[tipo]
+  return [...new Set(destinatarios)].filter((m) => m && m !== quien).map((member_id) => ({
+    member_id, title: textos.title.slice(0, 120), body: textos.body, url: `/?pestana=reuniones&id=${r.id}`, tag: `reunion-${tipo}-${r.id}`,
+  }))
+}
+
+/** Recordatorio diario: reuniones que se están votando y en las que aún no has votado. */
+export function avisosVotar(r: { id: string; title: string }, faltan: string[]): Aviso[] {
+  return faltan.map((member_id) => ({
+    member_id, title: `📅 Falta tu voto: ${r.title}`.slice(0, 120), body: 'Dinos qué día te viene bien para la reunión.', url: `/?pestana=reuniones&id=${r.id}`, tag: `votar-${r.id}`,
+  }))
+}

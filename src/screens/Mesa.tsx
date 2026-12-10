@@ -2,6 +2,8 @@ import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { supabase, type Member } from '../supabase'
 import { YeppoFlor } from '../brand/YeppoFlor'
 import { IconoPizarra, IconoTelefono, IconoCorazon } from '../brand/Iconos'
+import { useCapa } from '../atras'
+import { FichaReunion, useReunionViva } from './Reuniones'
 
 type Column = 'nuevas' | 'debate' | 'aceptadas' | 'aparcadas'
 type Item = {
@@ -10,6 +12,8 @@ type Item = {
   studio_members: { display_name: string } | null
 }
 type Voto = { item_id: string; member_id: string }
+type Enlace = { a_id: string; b_id: string; kind: 'parecida' | 'complementa' | 'depende'; reason: string | null }
+const TIPO_ENLACE: Record<Enlace['kind'], string> = { parecida: 'Parecida', complementa: 'Se complementan', depende: 'Van unidas' }
 type Comentario = { id: string; item_id: string; member_id: string | null; kind: 'comentario' | 'analisis'; body: string; created_at: string; studio_members: { display_name: string } | null }
 
 const COLUMNS: { id: Column; label: string; emoji: string; help: string; accion: string }[] = [
@@ -62,25 +66,31 @@ async function codigoError(error: unknown) {
 }
 
 /** La pizarra: ideas de notas, del agente y propuestas directas; con autor, valoración e hilo. */
-export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Member; onReuniones: () => void; onLlamada: () => void; inicial?: string | null }) {
+export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Member; onReuniones: (id?: string) => void; onLlamada: () => void; inicial?: string | null }) {
   const [items, setItems] = useState<Item[]>([])
   const [votos, setVotos] = useState<Voto[]>([])
   const [conteo, setConteo] = useState<Record<string, number>>({})
+  const [enlaces, setEnlaces] = useState<Enlace[]>([])
   const [column, setColumn] = useState<Column>('nuevas')
   const [abierta, setAbierta] = useState<string | null>(inicial ?? null)
   const [proponer, setProponer] = useState(false)
+  useCapa(Boolean(abierta), () => setAbierta(null))
+  useCapa(proponer, () => setProponer(false))
+  const viva = useReunionViva(member.id)
   const [status, setStatus] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
 
   const load = useCallback(async () => {
     if (!supabase) return
-    const [{ data, error }, v, c] = await Promise.all([
+    const [{ data, error }, v, c, l] = await Promise.all([
       supabase.from('studio_board_items')
         .select('id, title, summary, area, board_column, note_count, updated_at, origin, author_id, score, verdict, next_step, studio_members(display_name)')
         .order('updated_at', { ascending: false }).limit(200),
       supabase.from('studio_board_votes').select('item_id, member_id'),
       supabase.from('studio_board_comments').select('item_id'),
+      supabase.from('studio_board_links').select('a_id, b_id, kind, reason'),
     ])
+    setEnlaces((l.data ?? []) as Enlace[])
     if (error) setStatus('No se ha podido cargar la pizarra.')
     else setItems((data ?? []) as unknown as Item[])
     setVotos((v.data ?? []) as Voto[])
@@ -90,6 +100,13 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
   }, [])
 
   useEffect(() => { void load() }, [load])
+  // Al volver a la app (o cada minuto con ella abierta), la Mesa se pone al día sola.
+  useEffect(() => {
+    const alVolver = () => { if (document.visibilityState === 'visible') void load() }
+    document.addEventListener('visibilitychange', alVolver)
+    const t = window.setInterval(alVolver, 60_000)
+    return () => { document.removeEventListener('visibilitychange', alVolver); window.clearInterval(t) }
+  }, [load])
 
   async function review() {
     if (!supabase || busy) return
@@ -98,8 +115,9 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
     const { data, error } = await supabase.functions.invoke('mesa-review', { method: 'POST', body: {} })
     setBusy(false)
     if (error) { setStatus(ERRORS[await codigoError(error)] ?? ERRORS.agente); return }
-    const result = data as { nuevas?: number; actualizadas?: number; resumen?: string }
-    setStatus(`${result.resumen ?? 'Revisión hecha.'} (${result.nuevas ?? 0} nuevas, ${result.actualizadas ?? 0} actualizadas)`)
+    const result = data as { nuevas?: number; actualizadas?: number; relacionadas?: number; unidas?: number; resumen?: string }
+    const extra = [result.relacionadas ? `${result.relacionadas} relaciones` : '', result.unidas ? `${result.unidas} unidas` : ''].filter(Boolean).join(', ')
+    setStatus(`${result.resumen ?? 'Revisión hecha.'} (${result.nuevas ?? 0} nuevas, ${result.actualizadas ?? 0} actualizadas${extra ? `, ${extra}` : ''})`)
     void load()
   }
 
@@ -123,11 +141,17 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
   const apoyos = (id: string) => votos.filter((v) => v.item_id === id).length
   const meMola = (id: string) => votos.some((v) => v.item_id === id && v.member_id === member.id)
   const detalle = items.find((i) => i.id === abierta)
+  const relacionadas = (id: string) => enlaces
+    .filter((e) => e.a_id === id || e.b_id === id)
+    .map((e) => ({ enlace: e, otra: items.find((i) => i.id === (e.a_id === id ? e.b_id : e.a_id)) }))
+    .filter((r): r is { enlace: Enlace; otra: Item } => Boolean(r.otra))
 
   if (detalle) {
     return (
       <IdeaDetalle
+        key={detalle.id}
         item={detalle} member={member} apoyos={apoyos(detalle.id)} mio={meMola(detalle.id)}
+        relacionadas={relacionadas(detalle.id)} onAbrir={(id) => { setAbierta(id); window.scrollTo(0, 0) }}
         onApoyar={() => void apoyar(detalle.id)} onMover={(to) => void move(detalle.id, to)}
         onVolver={() => { setAbierta(null); void load() }}
       />
@@ -147,10 +171,12 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
         <p className="mesa-lema">Vuestras ideas, valoradas y con su hilo. Apoyad las que os molen, contestad y decidid juntos.</p>
       </header>
 
+      {viva && <FichaReunion viva={viva} onAbrir={(id) => onReuniones(id)} />}
+
       <button type="button" className="button proponer" onClick={() => setProponer(true)}>💡 Proponer una idea</button>
 
       <div className="mesa-atajos">
-        <button type="button" className="atajo" onClick={onReuniones}><IconoPizarra className="atajo-icono" />Reuniones</button>
+        <button type="button" className="atajo" onClick={() => onReuniones()}><IconoPizarra className="atajo-icono" />Reuniones</button>
         <button type="button" className="atajo" onClick={onLlamada}><IconoTelefono className="atajo-icono" />Llamar</button>
         {member.role === 'admin' && (
           <button type="button" className="atajo" onClick={() => void review()} disabled={busy}>{busy ? 'Ordenando…' : '✨ Ordenar ya'}</button>
@@ -203,6 +229,7 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
                   <IconoCorazon className="apoyo-icono" /> {n > 0 ? n : ''} {mio ? 'Te mola' : 'Me mola'}
                 </button>
                 <button type="button" className="mover" onClick={() => setAbierta(item.id)}>💬 {conteo[item.id] ?? 0}</button>
+                {relacionadas(item.id).length > 0 && <button type="button" className="mover" onClick={() => setAbierta(item.id)} aria-label="Ideas relacionadas">🔗 {relacionadas(item.id).length}</button>}
                 <span className="muted small idea-hace">{hace(item.updated_at)}</span>
               </div>
             </li>
@@ -259,8 +286,9 @@ function Proponer({ onClose, onHecho }: { onClose: () => void; onHecho: (id: str
 }
 
 /** Una idea abierta: valoración, hilo, respuestas rápidas y análisis a fondo. */
-function IdeaDetalle({ item, member, apoyos, mio, onApoyar, onMover, onVolver }: {
-  item: Item; member: Member; apoyos: number; mio: boolean; onApoyar: () => void; onMover: (to: Column) => void; onVolver: () => void
+function IdeaDetalle({ item, member, apoyos, mio, relacionadas, onAbrir, onApoyar, onMover, onVolver }: {
+  item: Item; member: Member; apoyos: number; mio: boolean; relacionadas: { enlace: Enlace; otra: Item }[]; onAbrir: (id: string) => void
+  onApoyar: () => void; onMover: (to: Column) => void; onVolver: () => void
 }) {
   const [hilo, setHilo] = useState<Comentario[]>([])
   const [texto, setTexto] = useState('')
@@ -338,6 +366,19 @@ function IdeaDetalle({ item, member, apoyos, mio, onApoyar, onMover, onVolver }:
         </div>
       ) : (
         <p className="muted small">El agente la valorará en la próxima revisión (cada hora).</p>
+      )}
+
+      {relacionadas.length > 0 && (
+        <div className="relacionadas">
+          <h2 className="seccion-titulo sin-margen">🔗 Relacionadas</h2>
+          {relacionadas.map(({ enlace, otra }) => (
+            <button key={otra.id} type="button" className="relacionada" onClick={() => onAbrir(otra.id)}>
+              <span className="relacionada-tipo">{TIPO_ENLACE[enlace.kind]}{otra.board_column === 'aparcadas' ? ' · en Luego' : ''}</span>
+              <strong>{otra.title}</strong>
+              {enlace.reason && <span className="muted small">{enlace.reason}</span>}
+            </button>
+          ))}
+        </div>
       )}
 
       <button type="button" className="button ghost" onClick={() => void analizar()} disabled={analizando}>

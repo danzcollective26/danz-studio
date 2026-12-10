@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase, type Member } from '../supabase'
 import { PLANTILLAS, estadoDe, haceCuanto, recuentoRespuestas, resumenLectura, textoPlazo, type EstadoLectura, type Lectura } from '../domain/comunicados'
 import { IconoCheck, IconoPluma } from '../brand/Iconos'
+import { useCapa } from '../atras'
 
 export type Comunicado = { id: string; author_id: string; title: string; body: string; important: boolean; created_at: string; options: string[] | null; deadline: string | null; penalty: boolean }
 type MiembroBreve = { id: string; display_name: string }
@@ -38,7 +39,9 @@ const CHECKS: Record<EstadoLectura, { marca: string; texto: string }> = {
 export function Comunicados({ member, inicial, onVolver }: { member: Member; inicial: string | null; onVolver: () => void }) {
   const datos = useComunicados()
   const [abierto, setAbierto] = useState<string | null>(inicial)
+  useCapa(abierto !== null, () => setAbierto(null))
   const [escribiendo, setEscribiendo] = useState(false)
+  useCapa(escribiendo, () => setEscribiendo(false))
 
   if (escribiendo) return <Nuevo member={member} onListo={(id) => { setEscribiendo(false); void datos.recargar(); if (id) setAbierto(id) }} />
   const actual = datos.lista.find((c) => c.id === abierto)

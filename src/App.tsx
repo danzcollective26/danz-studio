@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type ReactNode } from 'react'
+import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { atrasCapa, soltarCapas, useCapa } from './atras'
 import type { Session } from '@supabase/supabase-js'
 import { DANZ_APP_URL } from './config'
 import { supabase, loadCurrentMember, type Member } from './supabase'
@@ -59,7 +60,44 @@ export function App() {
   const welcome = useWelcome(member && member !== 'cargando' ? member.id : null)
   const [opinion, setOpinion] = useState(false)
   const [ideaId, setIdeaId] = useState<string | null>(comunicadoInicial)
+  const [reunionId, setReunionId] = useState<string | null>(comunicadoInicial)
+  const [salir, setSalir] = useState(false)
   const memberId = member && member !== 'cargando' ? member.id : null
+
+  // Flecha atrás (D068): pila de pestañas en el historial; en Inicio, pregunta antes de salir.
+  const tabRef = useRef(tab)
+  tabRef.current = tab
+  const salirRef = useRef(salir)
+  salirRef.current = salir
+  const pilaTabs = useRef<Tab[]>([])
+  useEffect(() => {
+    window.history.replaceState({ danz: 'base' }, '')
+    window.history.pushState({ danz: 'tab', tab: tabRef.current }, '')
+    pilaTabs.current = [tabRef.current]
+    const onPop = (event: PopStateEvent) => {
+      if (atrasCapa()) return
+      const estado = event.state as { danz?: string; tab?: Tab } | null
+      if (estado?.danz === 'capa') { window.history.back(); return }
+      if (estado?.danz === 'tab' && estado.tab) {
+        pilaTabs.current = pilaTabs.current.slice(0, -1)
+        if (pilaTabs.current[pilaTabs.current.length - 1] !== estado.tab) pilaTabs.current.push(estado.tab)
+        setNotaModo(null)
+        setTab(estado.tab)
+        window.scrollTo(0, 0)
+        return
+      }
+      // Ha llegado al principio del historial.
+      if (salirRef.current) { window.history.back(); return }
+      window.history.pushState({ danz: 'tab', tab: 'inicio' }, '')
+      pilaTabs.current = ['inicio']
+      if (tabRef.current !== 'inicio') { setTab('inicio'); window.scrollTo(0, 0); return }
+      setSalir(true)
+    }
+    window.addEventListener('popstate', onPop)
+    return () => window.removeEventListener('popstate', onPop)
+  }, [])
+  useCapa(opinion, () => setOpinion(false))
+  useCapa(letterOpen, () => setLetterOpen(false))
 
   useEffect(() => { escucharFallos() }, [])
   useEffect(() => { estrenoMiembro(memberId) }, [memberId])
@@ -128,6 +166,14 @@ export function App() {
 
   const go = (next: Tab, modo: NotaModo = null) => {
     setNotaModo(modo)
+    if (next !== tab) {
+      soltarCapas()
+      const pila = pilaTabs.current
+      // Si es la pestaña de la que venías, se vuelve atrás de verdad (sin amontonar historial).
+      if (pila.length >= 2 && pila[pila.length - 2] === next) { window.history.back(); return }
+      pila.push(next)
+      window.history.pushState({ danz: 'tab', tab: next }, '')
+    }
     setTab(next)
     window.scrollTo(0, 0)
   }
@@ -159,15 +205,15 @@ export function App() {
   return (
     <div className="app">
       <main className="content">
-        {tab === 'inicio' && <Inicio member={member} welcome={welcome} onGo={go} onOpenLetter={() => setLetterOpen(true)} onOpenGuia={() => setGuiaOpen(true)} onOpinion={() => setOpinion(true)} onIdea={(id) => { setIdeaId(id); go('mesa') }} />}
+        {tab === 'inicio' && <Inicio member={member} welcome={welcome} onGo={go} onOpenLetter={() => setLetterOpen(true)} onOpenGuia={() => setGuiaOpen(true)} onOpinion={() => setOpinion(true)} onIdea={(id) => { setIdeaId(id); go('mesa') }} onReunion={(id) => { setReunionId(id); go('reuniones') }} />}
         {tab === 'llamada' && <Llamada member={member} onVolver={() => go('inicio')} />}
         {tab === 'notas' && <Notas key={notaModo ?? 'lista'} member={member} startNew={notaModo !== null} startDictation={notaModo === 'dictar'} />}
-        {tab === 'mesa' && <Mesa member={member} onReuniones={() => go('reuniones')} onLlamada={() => go('llamada')} inicial={ideaId} />}
+        {tab === 'mesa' && <Mesa member={member} onReuniones={(id) => { setReunionId(id ?? null); go('reuniones') }} onLlamada={() => go('llamada')} inicial={ideaId} />}
         {tab === 'sello' && <Sello member={member} onVolver={() => go('inicio')} />}
-        {tab === 'agenda' && <Agenda member={member} onVolver={() => go('inicio')} onReuniones={() => go('reuniones')} onSello={() => go('sello')} />}
+        {tab === 'agenda' && <Agenda member={member} onVolver={() => go('inicio')} onReuniones={() => { setReunionId(null); go('reuniones') }} onSello={() => go('sello')} />}
         {tab === 'contactos' && <Contactos member={member} onVolver={() => go('inicio')} />}
         {tab === 'comunicados' && <Comunicados member={member} inicial={comunicadoInicial} onVolver={() => go('inicio')} />}
-        {tab === 'reuniones' && <Reuniones member={member} onVolver={() => go('mesa')} />}
+        {tab === 'reuniones' && <Reuniones member={member} inicial={reunionId} onVolver={() => go('mesa')} />}
         {tab === 'material' && <Material member={member} />}
         {tab === 'agente' && <Agente member={member} onAjustes={() => go('yo')} onMesa={() => go('mesa')} />}
         {tab === 'yo' && <Yo member={member} onVolver={() => go('inicio')} onOpinion={() => setOpinion(true)} />}
@@ -186,6 +232,18 @@ export function App() {
         ))}
       </nav>
       {opinion && <Opinion member={member} screen={tab} onClose={() => setOpinion(false)} />}
+      {salir && (
+        <div className="salir-fondo" role="dialog" aria-modal="true" aria-labelledby="salir-titulo">
+          <div className="salir-caja">
+            <p id="salir-titulo" className="salir-titulo">¿Salir de DANZ Studio?</p>
+            <p className="muted small">Si solo querías volver atrás, quédate.</p>
+            <div className="fila-botones">
+              <button type="button" className="button" onClick={() => setSalir(false)}>Quedarme</button>
+              <button type="button" className="button ghost" onClick={() => { setSalir(false); salirRef.current = true; window.history.go(-2) }}>Salir</button>
+            </div>
+          </div>
+        </div>
+      )}
     </div>
   )
 }

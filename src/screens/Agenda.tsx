@@ -3,6 +3,7 @@ import { supabase, type Member } from '../supabase'
 import { TIPOS_EVENTO, cabeceraDia, hora, ics, porDias, tipoEvento, type EventoAgenda } from '../domain/agenda'
 import { hoyMadrid, sumarDias } from '../domain/material'
 import { aLocal, desdeLocal } from '../domain/reuniones'
+import { useCapa } from '../atras'
 
 type Respuesta = { event_id: string; member_id: string; answer: 'voy' | 'quizas' | 'no' }
 type MiembroBreve = { id: string; display_name: string }
@@ -21,7 +22,7 @@ function useAgenda(pasados: boolean) {
       supabase.from('studio_events').select('id, title, kind, starts_at, ends_at, all_day, place, notes, created_by').gte('starts_at', desde).order('starts_at').limit(200),
       supabase.from('studio_event_rsvps').select('event_id, member_id, answer'),
       supabase.from('studio_members').select('id, display_name').eq('active', true).neq('role', 'vip').order('display_name'),
-      supabase.from('studio_meetings').select('id, title, scheduled_at, place, status').gte('scheduled_at', desde).order('scheduled_at').limit(50),
+      supabase.from('studio_meetings').select('id, title, scheduled_at, place, status').neq('status', 'propuesta').gte('scheduled_at', desde).order('scheduled_at').limit(50),
       supabase.from('studio_releases').select('id, title, artist, release_date').gte('release_date', desde.slice(0, 10)).limit(50),
     ])
     const propios = ((e.data ?? []) as Fila[]).map((x) => ({ ...x, origen: 'evento' as const }))
@@ -62,6 +63,7 @@ export function Agenda({ member, onVolver, onReuniones, onSello }: { member: Mem
   const [pasados, setPasados] = useState(false)
   const datos = useAgenda(pasados)
   const [vista, setVista] = useState<Vista>({ tipo: 'lista' })
+  useCapa(vista.tipo !== 'lista', () => setVista({ tipo: 'lista' }))
   const ir = (v: Vista) => { setVista(v); window.scrollTo(0, 0) }
 
   if (vista.tipo === 'editar') {

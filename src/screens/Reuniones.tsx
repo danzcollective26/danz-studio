@@ -1,17 +1,38 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase, type Member } from '../supabase'
 import {
-  aLocal, desdeLocal, duracionReal, errorReunion, fechaHora, minutosTotales, reloj, textoActa, tiempoPunto,
-  type Acuerdo, type Punto, type Reunion,
+  HORAS_CITA, MAX_FECHAS, aLocal, desdeLocal, diaLargo, duracionReal, errorReunion, fechaHora, hora, minutosTotales, nombreMes,
+  opcionesCita, quienEsta, recuentoCita, reloj, semanasDelMes, textoActa, tiempoPunto,
+  type Acuerdo, type Opcion, type Presencia, type Punto, type Reunion, type Voto,
 } from '../domain/reuniones'
-import { hoyMadrid, sumarDias } from '../domain/material'
-import { IconoCheck, IconoDebate, IconoPausa, IconoPizarra } from '../brand/Iconos'
+import { hoyMadrid } from '../domain/material'
+import { IconoCalendario, IconoCheck, IconoDebate, IconoPausa, IconoPizarra, IconoVideo } from '../brand/Iconos'
+import { enlaceSala } from './Llamada'
+import { useCapa } from '../atras'
 
 type MiembroBreve = { id: string; display_name: string }
 type Idea = { id: string; title: string; board_column: string }
-type Vista = { tipo: 'lista' } | { tipo: 'reunion'; id: string }
+type Vista = { tipo: 'lista' } | { tipo: 'proponer' } | { tipo: 'reunion'; id: string }
+type EnVivo = { id: string; point_id: string | null; member_id: string; kind: 'comentario' | 'acuerdo' | 'desacuerdo' | 'mano' | 'duda'; body: string | null; resolved_at: string | null; created_at: string }
 
 const COLUMNA: Record<string, string> = { nuevas: 'Nueva', debate: 'En debate', aceptadas: 'Aceptada', aparcadas: 'Aparcada' }
+const RESPUESTAS: { id: Voto['answer']; label: string; corto: string }[] = [
+  { id: 'si', label: '✅ Me viene bien', corto: '✅' },
+  { id: 'quizas', label: '🤷 Si hace falta', corto: '🤷' },
+  { id: 'no', label: '❌ No puedo', corto: '❌' },
+]
+const REACCIONES: { id: EnVivo['kind']; label: string }[] = [
+  { id: 'acuerdo', label: '👍 De acuerdo' },
+  { id: 'desacuerdo', label: '👎 En contra' },
+  { id: 'mano', label: '✋ Quiero hablar' },
+  { id: 'duda', label: '❓ Tengo una duda' },
+]
+const EMOJI: Record<EnVivo['kind'], string> = { comentario: '💬', acuerdo: '👍', desacuerdo: '👎', mano: '✋', duda: '❓' }
+
+/** Aviso al móvil del resto del colectivo (la función comprueba que te toca a ti avisar). */
+function avisar(tipo: 'propuesta' | 'fijada' | 'empieza', id: string) {
+  void supabase?.functions.invoke('avisos', { method: 'POST', body: { accion: 'reunion', tipo, id } }).catch(() => null)
+}
 
 function useBase() {
   const [miembros, setMiembros] = useState<MiembroBreve[]>([])
@@ -30,37 +51,35 @@ function useBase() {
   return { miembros, ideas, nombre }
 }
 
-export function Reuniones({ member, onVolver }: { member: Member; onVolver: () => void }) {
+export function Reuniones({ member, inicial, onVolver }: { member: Member; inicial?: string | null; onVolver: () => void }) {
   const base = useBase()
-  const [vista, setVista] = useState<Vista>({ tipo: 'lista' })
+  const [vista, setVista] = useState<Vista>(inicial ? { tipo: 'reunion', id: inicial } : { tipo: 'lista' })
+  useCapa(vista.tipo !== 'lista', () => setVista({ tipo: 'lista' }))
+  const abrir = (id: string) => { setVista({ tipo: 'reunion', id }); window.scrollTo(0, 0) }
   if (vista.tipo === 'reunion') return <Detalle id={vista.id} member={member} base={base} onVolver={() => setVista({ tipo: 'lista' })} />
-  return <Lista member={member} onAbrir={(id) => { setVista({ tipo: 'reunion', id }); window.scrollTo(0, 0) }} onVolver={onVolver} />
+  if (vista.tipo === 'proponer') return <Proponer onVolver={() => setVista({ tipo: 'lista' })} onCreada={abrir} />
+  return <Lista member={member} onAbrir={abrir} onProponer={() => { setVista({ tipo: 'proponer' }); window.scrollTo(0, 0) }} onVolver={onVolver} />
 }
 
-function Lista({ member, onAbrir, onVolver }: { member: Member; onAbrir: (id: string) => void; onVolver: () => void }) {
+function Lista({ member, onAbrir, onProponer, onVolver }: { member: Member; onAbrir: (id: string) => void; onProponer: () => void; onVolver: () => void }) {
   const [reuniones, setReuniones] = useState<Reunion[]>([])
+  const [votadas, setVotadas] = useState<Set<string>>(new Set())
   const [cargando, setCargando] = useState(true)
-  const [creando, setCreando] = useState(false)
-  const [error, setError] = useState<string | null>(null)
 
   useEffect(() => {
     if (!supabase) return
-    void supabase.from('studio_meetings').select('*').order('scheduled_at', { ascending: false }).limit(40)
-      .then(({ data }) => { setReuniones((data ?? []) as Reunion[]); setCargando(false) })
-  }, [])
-
-  async function nueva() {
-    if (!supabase) return
-    setCreando(true)
-    const { data, error: e } = await supabase.from('studio_meetings')
-      .insert({ title: 'Reunión del colectivo', scheduled_at: desdeLocal(`${sumarDias(hoyMadrid(), 1)}T20:00`), created_by: member.id })
-      .select('id').single()
-    setCreando(false)
-    if (e || !data) { setError(errorReunion(e?.message)); return }
-    onAbrir(data.id)
-  }
+    void Promise.all([
+      supabase.from('studio_meetings').select('*').order('scheduled_at', { ascending: false }).limit(40),
+      supabase.from('studio_meeting_votes').select('meeting_id').eq('member_id', member.id),
+    ]).then(([r, v]) => {
+      setReuniones((r.data ?? []) as Reunion[])
+      setVotadas(new Set(((v.data ?? []) as { meeting_id: string }[]).map((x) => x.meeting_id)))
+      setCargando(false)
+    })
+  }, [member.id])
 
   const enCurso = reuniones.filter((r) => r.status === 'en_curso')
+  const votando = reuniones.filter((r) => r.status === 'propuesta').reverse()
   const proximas = reuniones.filter((r) => r.status === 'preparada').reverse()
   const pasadas = reuniones.filter((r) => r.status === 'cerrada')
 
@@ -68,24 +87,32 @@ function Lista({ member, onAbrir, onVolver }: { member: Member; onAbrir: (id: st
     <section className="stack">
       <button type="button" className="volver" onClick={onVolver}>‹ Mesa</button>
       <header className="hero">
-        <p className="eyebrow">Hablar, decidir, repartir</p>
+        <p className="eyebrow">Proponer, votar fecha y reunirse</p>
         <h1 className="titulo-grande">Reuniones</h1>
       </header>
-      <button type="button" className="button" disabled={creando} onClick={() => void nueva()}>{creando ? 'Creando…' : '+ Preparar una reunión'}</button>
-      {error && <p role="alert" className="alert">{error}</p>}
+      <button type="button" className="button grande" onClick={onProponer}>📅 Proponer una reunión</button>
       {cargando && <p className="muted">Cargando…</p>}
       {enCurso.map((r) => (
         <button key={r.id} type="button" className="reunion-fila en-curso" onClick={() => onAbrir(r.id)}>
           <span className="reunion-luz" aria-hidden="true" />
-          <span><strong>{r.title}</strong><span className="muted small">En marcha · entra a la sala</span></span>
+          <span><strong>{r.title}</strong><span className="muted small">En directo · entra desde el estudio o desde casa</span></span>
           <span className="pista-flecha" aria-hidden="true">›</span>
         </button>
       ))}
-      {proximas.length > 0 && <h2 className="seccion-titulo">Próximas</h2>}
+      {votando.length > 0 && <h2 className="seccion-titulo">Votando fecha</h2>}
+      {votando.map((r) => (
+        <button key={r.id} type="button" className="reunion-fila votando" onClick={() => onAbrir(r.id)}>
+          <IconoCalendario className="reunion-icono" />
+          <span><strong>{r.title}</strong><span className="muted small">{votadas.has(r.id) ? 'Ya has votado · mira cómo va' : '¡Falta tu voto! Dinos qué día te viene'}</span></span>
+          {!votadas.has(r.id) && <span className="punto-pendiente" aria-label="Sin votar" />}
+          <span className="pista-flecha" aria-hidden="true">›</span>
+        </button>
+      ))}
+      {proximas.length > 0 && <h2 className="seccion-titulo">Con fecha</h2>}
       {proximas.map((r) => (
         <button key={r.id} type="button" className="reunion-fila" onClick={() => onAbrir(r.id)}>
           <IconoPizarra className="reunion-icono" />
-          <span><strong>{r.title}</strong><span className="muted small">{fechaHora(r.scheduled_at)}{r.place ? ` · ${r.place}` : ''}</span></span>
+          <span><strong>{r.title}</strong><span className="muted small">{fechaHora(r.scheduled_at)}{r.mode === 'online' ? ' · online' : r.place ? ` · ${r.place} + online` : ''}</span></span>
           <span className="pista-flecha" aria-hidden="true">›</span>
         </button>
       ))}
@@ -101,14 +128,142 @@ function Lista({ member, onAbrir, onVolver }: { member: Member; onAbrir: (id: st
         <div className="card">
           <h3 className="ficha-sub">Cómo va</h3>
           <ol className="pasos-reunion">
-            <li>Preparas el orden del día con ideas de la mesa o puntos nuevos, y el tiempo de cada uno.</li>
-            <li>En la reunión, el temporizador avisa cuando os acercáis al tiempo y cuando os pasáis.</li>
-            <li>Apuntáis lo que se decide y quién lo hace: le llega como misión.</li>
-            <li>Al cerrar, el acta queda lista para pegar en el grupo de WhatsApp.</li>
+            <li>Propones la reunión marcando en el calendario varios días y horas.</li>
+            <li>Cada uno vota qué le viene bien. Quien la propuso fija la mejor fecha y a todos les llega el aviso.</li>
+            <li>Preparáis el orden del día con ideas de la Mesa.</li>
+            <li>El día de la reunión, unos estáis en el estudio y otros desde casa por videollamada, y todos opináis en directo.</li>
+            <li>Al cerrar, el acta queda lista y los acuerdos llegan como misiones.</li>
           </ol>
         </div>
       )}
     </section>
+  )
+}
+
+/** Calendario de un mes. En modo varios se marcan y desmarcan días; en modo uno, se elige un día. */
+function Calendario({ marcados, onCambiar, varios }: { marcados: string[]; onCambiar: (dias: string[]) => void; varios: boolean }) {
+  const hoy = hoyMadrid()
+  const [mes, setMes] = useState(() => {
+    const ref = marcados[0] ?? hoy
+    return { anio: Number(ref.slice(0, 4)), mes0: Number(ref.slice(5, 7)) - 1 }
+  })
+  const mover = (d: number) => setMes((m) => {
+    const t = m.mes0 + d
+    return { anio: m.anio + Math.floor(t / 12), mes0: ((t % 12) + 12) % 12 }
+  })
+  const esteMes = Number(hoy.slice(0, 4)) * 12 + Number(hoy.slice(5, 7)) - 1
+  const tocar = (dia: string) => {
+    if (!varios) { onCambiar([dia]); return }
+    onCambiar(marcados.includes(dia) ? marcados.filter((d) => d !== dia) : [...marcados, dia].sort())
+  }
+  return (
+    <div className="calendario">
+      <div className="calendario-cabeza">
+        <button type="button" className="mini" aria-label="Mes anterior" disabled={mes.anio * 12 + mes.mes0 <= esteMes} onClick={() => mover(-1)}>‹</button>
+        <strong className="calendario-mes">{nombreMes(mes.anio, mes.mes0)}</strong>
+        <button type="button" className="mini" aria-label="Mes siguiente" disabled={mes.anio * 12 + mes.mes0 >= esteMes + 5} onClick={() => mover(1)}>›</button>
+      </div>
+      <div className="calendario-rejilla" role="grid">
+        {['L', 'M', 'X', 'J', 'V', 'S', 'D'].map((d) => <span key={d} className="calendario-dia-semana">{d}</span>)}
+        {semanasDelMes(mes.anio, mes.mes0).flat().map((dia, i) => dia ? (
+          <button
+            key={dia} type="button" role="gridcell"
+            className={`calendario-dia${marcados.includes(dia) ? ' on' : ''}${dia === hoy ? ' hoy' : ''}`}
+            disabled={dia < hoy} aria-pressed={marcados.includes(dia)} aria-label={dia}
+            onClick={() => tocar(dia)}
+          >{Number(dia.slice(8))}</button>
+        ) : <span key={`h${i}`} />)}
+      </div>
+    </div>
+  )
+}
+
+/** Horas: las habituales en un toque y una hora a medida. */
+function Horas({ elegidas, onCambiar, varias }: { elegidas: string[]; onCambiar: (h: string[]) => void; varias: boolean }) {
+  const [otra, setOtra] = useState('')
+  const lista = [...new Set([...HORAS_CITA, ...elegidas])].sort()
+  const tocar = (h: string) => onCambiar(varias ? (elegidas.includes(h) ? elegidas.filter((x) => x !== h) : [...elegidas, h].sort()) : [h])
+  return (
+    <div className="horas">
+      <div className="chips">
+        {lista.map((h) => <button key={h} type="button" className={elegidas.includes(h) ? 'chip on' : 'chip'} aria-pressed={elegidas.includes(h)} onClick={() => tocar(h)}>{h}</button>)}
+      </div>
+      <div className="fila-anadir">
+        <input type="time" value={otra} onChange={(e) => setOtra(e.target.value)} aria-label="Otra hora" step={900} />
+        <button type="button" className="button ghost" disabled={!otra} onClick={() => { if (otra) { tocar(otra); setOtra('') } }}>+ Otra hora</button>
+      </div>
+    </div>
+  )
+}
+
+function Proponer({ onVolver, onCreada }: { onVolver: () => void; onCreada: (id: string) => void }) {
+  const [titulo, setTitulo] = useState('Reunión del colectivo')
+  const [dias, setDias] = useState<string[]>([])
+  const [horas, setHoras] = useState<string[]>(['20:00'])
+  const [modo, setModo] = useState<'mixta' | 'online'>('mixta')
+  const [lugar, setLugar] = useState('Estudio')
+  const [temas, setTemas] = useState('')
+  const [enviando, setEnviando] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  const opciones = opcionesCita(dias, horas)
+  const demasiadas = opciones.length > MAX_FECHAS
+
+  async function enviar(event: FormEvent) {
+    event.preventDefault()
+    if (!supabase || !opciones.length || demasiadas) return
+    setEnviando(true)
+    const { data, error: e } = await supabase.rpc('studio_meeting_propose', {
+      p_title: titulo, p_description: temas, p_place: lugar, p_mode: modo, p_options: opciones.map((o) => o.iso),
+    })
+    setEnviando(false)
+    if (e || !data) { setError(errorReunion(e?.message)); return }
+    avisar(opciones.length === 1 ? 'fijada' : 'propuesta', data as string)
+    onCreada(data as string)
+  }
+
+  return (
+    <form className="stack" onSubmit={enviar}>
+      <button type="button" className="volver" onClick={onVolver}>‹ Reuniones</button>
+      <header className="hero">
+        <p className="eyebrow">Paso 1 de 3 · Proponer</p>
+        <h1 className="titulo-grande">Nueva reunión</h1>
+        <p className="muted">No empieza nada todavía: primero el colectivo vota la fecha.</p>
+      </header>
+      <label>Nombre<input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120} /></label>
+
+      <div className="seccion">
+        <h2 className="seccion-titulo sin-margen">¿Qué días? <span>marca uno o varios</span></h2>
+        <Calendario marcados={dias} onCambiar={setDias} varios />
+      </div>
+      <div className="seccion">
+        <h2 className="seccion-titulo sin-margen">¿A qué hora? <span>una o varias</span></h2>
+        <Horas elegidas={horas} onCambiar={setHoras} varias />
+      </div>
+
+      {opciones.length > 0 && (
+        <div className={`cita-resumen${demasiadas ? ' mal' : ''}`}>
+          <strong>{opciones.length === 1 ? 'Una sola fecha: quedará fijada' : `${opciones.length} fechas para votar`}</strong>
+          <span className="muted small">{demasiadas ? `Como mucho ${MAX_FECHAS}. Quita algún día u hora.` : opciones.map((o) => `${diaLargo(o.iso)} ${o.hora}`).join(' · ')}</span>
+        </div>
+      )}
+
+      <div className="seccion">
+        <h2 className="seccion-titulo sin-margen">¿Dónde?</h2>
+        <div className="chips">
+          <button type="button" className={modo === 'mixta' ? 'chip on' : 'chip'} onClick={() => setModo('mixta')}>🏢 Estudio + 🏠 online</button>
+          <button type="button" className={modo === 'online' ? 'chip on' : 'chip'} onClick={() => setModo('online')}>🏠 Solo online</button>
+        </div>
+        {modo === 'mixta' && <label>Lugar<input value={lugar} onChange={(e) => setLugar(e.target.value)} maxLength={80} /></label>}
+        <p className="muted small">Quien no pueda venir entra desde casa por videollamada y opina en directo.</p>
+      </div>
+      <label>¿De qué vais a hablar? <span className="muted small">(opcional)</span>
+        <textarea className="motivo" value={temas} onChange={(e) => setTemas(e.target.value)} maxLength={600} placeholder="Fiesta de enero, cuota, sello…" />
+      </label>
+      {error && <p role="alert" className="alert">{error}</p>}
+      <button className="button grande" disabled={enviando || !opciones.length || demasiadas || !titulo.trim()}>
+        {enviando ? 'Enviando…' : opciones.length === 1 ? 'Fijar la reunión y avisar' : opciones.length ? `Enviar las ${opciones.length} fechas a votación` : 'Marca al menos un día'}
+      </button>
+    </form>
   )
 }
 
@@ -118,25 +273,37 @@ function useReunion(id: string) {
   const [reunion, setReunion] = useState<Reunion | null>(null)
   const [puntos, setPuntos] = useState<Punto[]>([])
   const [acuerdos, setAcuerdos] = useState<Acuerdo[]>([])
+  const [opciones, setOpciones] = useState<Opcion[]>([])
+  const [votos, setVotos] = useState<Voto[]>([])
+  const [presencias, setPresencias] = useState<Presencia[]>([])
+  const [vivo, setVivo] = useState<EnVivo[]>([])
   const recargar = useCallback(async () => {
     if (!supabase) return
-    const [r, p, a] = await Promise.all([
+    const [r, p, a, o, v, pr, l] = await Promise.all([
       supabase.from('studio_meetings').select('*').eq('id', id).maybeSingle(),
       supabase.from('studio_meeting_points').select('id, position, title, minutes, status, outcome, started_at, ended_at, board_item_id').eq('meeting_id', id).order('position'),
       supabase.from('studio_meeting_actions').select('id, point_id, text, owner_member_id, due_on').eq('meeting_id', id).order('created_at'),
+      supabase.from('studio_meeting_options').select('id, starts_at').eq('meeting_id', id).order('starts_at'),
+      supabase.from('studio_meeting_votes').select('option_id, member_id, answer').eq('meeting_id', id),
+      supabase.from('studio_meeting_presence').select('member_id, place, last_seen').eq('meeting_id', id),
+      supabase.from('studio_meeting_live').select('id, point_id, member_id, kind, body, resolved_at, created_at').eq('meeting_id', id).order('created_at', { ascending: false }).limit(80),
     ])
     setReunion((r.data ?? null) as Reunion | null)
     setPuntos((p.data ?? []) as Punto[])
     setAcuerdos((a.data ?? []) as Acuerdo[])
+    setOpciones((o.data ?? []) as Opcion[])
+    setVotos((v.data ?? []) as Voto[])
+    setPresencias((pr.data ?? []) as Presencia[])
+    setVivo((l.data ?? []) as EnVivo[])
   }, [id])
   useEffect(() => { void recargar() }, [recargar])
-  // En la sala, cada móvil se pone al día solo.
+  // En directo, cada móvil se pone al día solo; votando, un poco más despacio.
   useEffect(() => {
-    if (reunion?.status !== 'en_curso') return
-    const t = window.setInterval(() => { if (document.visibilityState === 'visible') void recargar() }, 8000)
+    if (reunion?.status !== 'en_curso' && reunion?.status !== 'propuesta') return
+    const t = window.setInterval(() => { if (document.visibilityState === 'visible') void recargar() }, reunion.status === 'en_curso' ? 5000 : 20000)
     return () => window.clearInterval(t)
   }, [reunion?.status, recargar])
-  return { reunion, puntos, acuerdos, recargar }
+  return { reunion, puntos, acuerdos, opciones, votos, presencias, vivo, recargar }
 }
 
 function Detalle({ id, member, base, onVolver }: { id: string; member: Member; base: Base; onVolver: () => void }) {
@@ -144,6 +311,7 @@ function Detalle({ id, member, base, onVolver }: { id: string; member: Member; b
   const [error, setError] = useState<string | null>(null)
   if (!datos.reunion) return <section className="stack"><button type="button" className="volver" onClick={onVolver}>‹ Reuniones</button><p className="muted">Cargando…</p></section>
   const props = { member, base, datos: { ...datos, reunion: datos.reunion }, onVolver, error, setError }
+  if (datos.reunion.status === 'propuesta') return <Votacion {...props} />
   if (datos.reunion.status === 'preparada') return <Preparar {...props} />
   if (datos.reunion.status === 'en_curso') return <Sala {...props} />
   return <Acta {...props} />
@@ -158,36 +326,126 @@ type DetalleProps = {
   setError: (e: string | null) => void
 }
 
+const puedeGestionar = (reunion: Reunion, member: Member) => reunion.created_by === member.id || member.role === 'admin'
+
+function Votacion({ member, base, datos, onVolver, error, setError }: DetalleProps) {
+  const { reunion, opciones, votos } = datos
+  const [ocupado, setOcupado] = useState(false)
+  const r = recuentoCita(opciones, votos, base.miembros.map((m) => m.id))
+  const miVoto = (op: string) => votos.find((v) => v.option_id === op && v.member_id === member.id)?.answer
+  const gestiona = puedeGestionar(reunion, member)
+  const total = Math.max(1, base.miembros.length)
+
+  async function votar(op: string, answer: Voto['answer']) {
+    if (!supabase) return
+    const { error: e } = await supabase.rpc('studio_meeting_vote', { p_option: op, p_answer: answer })
+    if (e) setError(errorReunion(e.message)); else { setError(null); void datos.recargar() }
+  }
+  async function fijar(op: Opcion) {
+    if (!supabase || !window.confirm(`¿Fijar la reunión el ${diaLargo(op.starts_at)} a las ${hora(op.starts_at)}? Les llegará un aviso a todos.`)) return
+    setOcupado(true)
+    const { error: e } = await supabase.rpc('studio_meeting_fix', { p_meeting: reunion.id, p_option: op.id })
+    setOcupado(false)
+    if (e) { setError(errorReunion(e.message)); return }
+    avisar('fijada', reunion.id)
+    window.scrollTo(0, 0)
+    void datos.recargar()
+  }
+  async function borrar() {
+    if (!supabase || !window.confirm('¿Borrar esta propuesta de reunión?')) return
+    const { error: e } = await supabase.from('studio_meetings').delete().eq('id', reunion.id)
+    if (e) { setError(errorReunion(e.message)); return }
+    onVolver()
+  }
+
+  return (
+    <section className="stack">
+      <button type="button" className="volver" onClick={onVolver}>‹ Reuniones</button>
+      <header className="hero">
+        <p className="eyebrow">Paso 2 de 3 · Votar la fecha</p>
+        <h1 className="titulo-grande">{reunion.title}</h1>
+        <p className="muted small">Propuesta por {base.nombre(reunion.created_by ?? '')} · {reunion.mode === 'online' ? 'solo online' : `${reunion.place ?? 'Estudio'} + online`}</p>
+        {reunion.description && <p className="cita-temas">{reunion.description}</p>}
+      </header>
+      <p className="muted">Toca en cada fecha si te viene bien. Puedes cambiar tu voto cuando quieras.</p>
+      <ul className="cita-opciones">
+        {r.filas.map((f) => {
+          const mio = miVoto(f.opcion.id)
+          return (
+            <li key={f.opcion.id} className={`cita-opcion${r.mejor === f.opcion.id ? ' mejor' : ''}`}>
+              <div className="cita-fecha">
+                <span className="cita-dia">{diaLargo(f.opcion.starts_at)}</span>
+                <span className="cita-hora">{hora(f.opcion.starts_at)}</span>
+                {r.mejor === f.opcion.id && <span className="cita-mejor">⭐ La que mejor va</span>}
+              </div>
+              <div className="cita-barra" aria-hidden="true">
+                <span className="si" style={{ width: `${(f.si.length / total) * 100}%` }} />
+                <span className="quizas" style={{ width: `${(f.quizas.length / total) * 100}%` }} />
+                <span className="no" style={{ width: `${(f.no.length / total) * 100}%` }} />
+              </div>
+              <p className="muted small cita-quien">
+                {f.si.length > 0 && <span>✅ {f.si.map(base.nombre).join(', ')}</span>}
+                {f.quizas.length > 0 && <span>🤷 {f.quizas.map(base.nombre).join(', ')}</span>}
+                {f.no.length > 0 && <span>❌ {f.no.map(base.nombre).join(', ')}</span>}
+              </p>
+              <div className="cita-botones" role="group" aria-label={`Tu voto para el ${diaLargo(f.opcion.starts_at)}`}>
+                {RESPUESTAS.map((x) => (
+                  <button key={x.id} type="button" className={`chip voto-${x.id}${mio === x.id ? ' on' : ''}`} aria-pressed={mio === x.id} onClick={() => void votar(f.opcion.id, x.id)}>{x.label}</button>
+                ))}
+              </div>
+              {gestiona && <button type="button" className="button ghost fijar" disabled={ocupado} onClick={() => void fijar(f.opcion)}>📌 Fijar esta fecha</button>}
+            </li>
+          )
+        })}
+      </ul>
+      {r.faltan.length > 0 && <p className="muted small">Faltan por votar: {r.faltan.map(base.nombre).join(', ')}.</p>}
+      {gestiona && <p className="muted small">Cuando veas una fecha clara, fíjala y les llegará un aviso a todos. Después preparáis el orden del día.</p>}
+      {error && <p role="alert" className="alert">{error}</p>}
+      {gestiona && <button type="button" className="agente-borrar" onClick={() => void borrar()}>Borrar esta propuesta</button>}
+    </section>
+  )
+}
+
 function Preparar({ member, base, datos, onVolver, error, setError }: DetalleProps) {
   const { reunion, puntos } = datos
   const [titulo, setTitulo] = useState(reunion.title)
-  const [cuando, setCuando] = useState(aLocal(reunion.scheduled_at))
   const [lugar, setLugar] = useState(reunion.place ?? '')
   const [nuevo, setNuevo] = useState('')
+  const [cambiarFecha, setCambiarFecha] = useState(false)
+  const [dia, setDia] = useState(aLocal(reunion.scheduled_at).slice(0, 10))
+  const [horaSel, setHoraSel] = useState(aLocal(reunion.scheduled_at).slice(11, 16))
   const usadas = new Set(puntos.map((p) => p.board_item_id).filter(Boolean))
   const sugeridas = base.ideas.filter((i) => !usadas.has(i.id)).sort((a, b) => (a.board_column === 'debate' ? -1 : 0) - (b.board_column === 'debate' ? -1 : 0))
+  const gestiona = puedeGestionar(reunion, member)
+  const faltaMin = Math.round((Date.parse(reunion.scheduled_at) - Date.now()) / 60000)
 
   async function guardarDatos() {
     if (!supabase) return
-    const { error: e } = await supabase.from('studio_meetings').update({ title: titulo.trim() || 'Reunión', scheduled_at: desdeLocal(cuando), place: lugar.trim() || null }).eq('id', reunion.id)
+    const { error: e } = await supabase.from('studio_meetings').update({ title: titulo.trim() || 'Reunión', place: reunion.mode === 'online' ? null : lugar.trim() || null }).eq('id', reunion.id)
     if (e) setError(errorReunion(e.message))
   }
+  async function guardarFecha() {
+    if (!supabase) return
+    const { error: e } = await supabase.from('studio_meetings').update({ scheduled_at: desdeLocal(`${dia}T${horaSel}`) }).eq('id', reunion.id)
+    if (e) { setError(errorReunion(e.message)); return }
+    setCambiarFecha(false)
+    avisar('fijada', reunion.id)
+    void datos.recargar()
+  }
 
-  async function anadir(titulo: string, ideaId: string | null) {
-    if (!supabase || !titulo.trim()) return
+  async function anadir(t: string, ideaId: string | null) {
+    if (!supabase || !t.trim()) return
     const posicion = Math.max(0, ...puntos.map((p) => p.position)) + 1
-    const { error: e } = await supabase.from('studio_meeting_points').insert({ meeting_id: reunion.id, position: posicion, title: titulo.trim().slice(0, 120), board_item_id: ideaId, minutes: 10 })
+    const { error: e } = await supabase.from('studio_meeting_points').insert({ meeting_id: reunion.id, position: posicion, title: t.trim().slice(0, 120), board_item_id: ideaId, minutes: 10 })
     if (e) { setError(errorReunion(e.message)); return }
     setNuevo('')
     void datos.recargar()
   }
-
   async function cambiar(p: Punto, cambios: Partial<Punto>) {
     if (!supabase) return
     await supabase.from('studio_meeting_points').update(cambios).eq('id', p.id)
     void datos.recargar()
   }
-
   async function mover(i: number, d: -1 | 1) {
     const a = puntos[i]; const b = puntos[i + d]
     if (!supabase || !a || !b) return
@@ -197,24 +455,23 @@ function Preparar({ member, base, datos, onVolver, error, setError }: DetallePro
     ])
     void datos.recargar()
   }
-
   async function quitar(p: Punto) {
     if (!supabase) return
     await supabase.from('studio_meeting_points').delete().eq('id', p.id)
     void datos.recargar()
   }
-
   async function empezar() {
     if (!supabase) return
+    if (faltaMin > 60 && !window.confirm(`La reunión es el ${diaLargo(reunion.scheduled_at)} a las ${hora(reunion.scheduled_at)}. ¿Seguro que queréis empezarla ya?`)) return
     await guardarDatos()
     const { error: e } = await supabase.rpc('studio_meeting_start', { p_meeting: reunion.id })
     if (e) { setError(errorReunion(e.message)); return }
+    avisar('empieza', reunion.id)
     window.scrollTo(0, 0)
     void datos.recargar()
   }
-
   async function borrar() {
-    if (!supabase || !window.confirm('¿Borrar esta reunión preparada?')) return
+    if (!supabase || !window.confirm('¿Borrar esta reunión?')) return
     const { error: e } = await supabase.from('studio_meetings').delete().eq('id', reunion.id)
     if (e) { setError(errorReunion(e.message)); return }
     onVolver()
@@ -223,16 +480,31 @@ function Preparar({ member, base, datos, onVolver, error, setError }: DetallePro
   return (
     <section className="stack">
       <button type="button" className="volver" onClick={() => { void guardarDatos(); onVolver() }}>‹ Reuniones</button>
-      <p className="eyebrow">Preparar</p>
-      <label>Nombre<input value={titulo} onChange={(e) => setTitulo(e.target.value)} onBlur={() => void guardarDatos()} maxLength={120} /></label>
-      <div className="fila-campos">
-        <label>Cuándo<input type="datetime-local" value={cuando} onChange={(e) => setCuando(e.target.value)} onBlur={() => void guardarDatos()} /></label>
-        <label>Dónde<input value={lugar} onChange={(e) => setLugar(e.target.value)} onBlur={() => void guardarDatos()} maxLength={80} placeholder="Estudio" /></label>
+      <p className="eyebrow">Paso 3 de 3 · Preparar el orden del día</p>
+
+      <div className="cita-fijada">
+        <IconoCalendario className="cita-fijada-icono" />
+        <div>
+          <strong className="cita-fijada-dia">{diaLargo(reunion.scheduled_at)}</strong>
+          <span className="cita-fijada-hora">{hora(reunion.scheduled_at)} · {reunion.mode === 'online' ? '🏠 online' : `🏢 ${reunion.place ?? 'Estudio'} + 🏠 online`}</span>
+        </div>
+        {gestiona && <button type="button" className="chip" onClick={() => setCambiarFecha((v) => !v)}>{cambiarFecha ? 'Cancelar' : 'Cambiar'}</button>}
       </div>
+      {cambiarFecha && (
+        <div className="card stack">
+          <Calendario marcados={[dia]} onCambiar={(d) => setDia(d[0] ?? dia)} varios={false} />
+          <Horas elegidas={[horaSel]} onCambiar={(h) => setHoraSel(h[0] ?? horaSel)} varias={false} />
+          <button type="button" className="button" onClick={() => void guardarFecha()}>Guardar fecha y avisar</button>
+        </div>
+      )}
+      {reunion.description && <p className="cita-temas">{reunion.description}</p>}
+
+      <label>Nombre<input value={titulo} onChange={(e) => setTitulo(e.target.value)} onBlur={() => void guardarDatos()} maxLength={120} /></label>
+      {reunion.mode !== 'online' && <label>Lugar<input value={lugar} onChange={(e) => setLugar(e.target.value)} onBlur={() => void guardarDatos()} maxLength={80} placeholder="Estudio" /></label>}
 
       <div className="seccion">
-        <h2 className="seccion-titulo">Orden del día <span>{puntos.length ? `${minutosTotales(puntos)} min` : ''}</span></h2>
-        {puntos.length === 0 && <p className="muted">Añade puntos de la mesa o escribe uno nuevo.</p>}
+        <h2 className="seccion-titulo">Orden del día <span>{puntos.length ? `${minutosTotales(puntos)} min en total` : ''}</span></h2>
+        {puntos.length === 0 && <p className="muted">Añade los temas: de la Mesa o uno nuevo. A cada tema le das unos minutos (se puede cambiar).</p>}
         <ol className="orden">
           {puntos.map((p, i) => (
             <li key={p.id} className="orden-punto">
@@ -241,7 +513,7 @@ function Preparar({ member, base, datos, onVolver, error, setError }: DetallePro
                 <span className="orden-titulo">{p.title}{p.board_item_id && <span className="orden-mesa">de la mesa</span>}</span>
               </div>
               <div className="orden-controles">
-                <div className="chips">
+                <div className="chips" aria-label="Minutos para este tema">
                   {[5, 10, 15, 20, 30].map((m) => <button key={m} type="button" className={p.minutes === m ? 'chip on' : 'chip'} onClick={() => void cambiar(p, { minutes: m })}>{m}′</button>)}
                 </div>
                 <div className="orden-flechas">
@@ -254,7 +526,7 @@ function Preparar({ member, base, datos, onVolver, error, setError }: DetallePro
           ))}
         </ol>
         <form className="fila-anadir" onSubmit={(e: FormEvent) => { e.preventDefault(); void anadir(nuevo, null) }}>
-          <input value={nuevo} onChange={(e) => setNuevo(e.target.value)} placeholder="Nuevo punto: cuota, fiesta, sello…" maxLength={120} aria-label="Nuevo punto" />
+          <input value={nuevo} onChange={(e) => setNuevo(e.target.value)} placeholder="Nuevo tema: cuota, fiesta, sello…" maxLength={120} aria-label="Nuevo tema" />
           <button className="button" disabled={!nuevo.trim()}>Añadir</button>
         </form>
       </div>
@@ -273,19 +545,22 @@ function Preparar({ member, base, datos, onVolver, error, setError }: DetallePro
       )}
 
       {error && <p role="alert" className="alert">{error}</p>}
-      <button type="button" className="button grande" disabled={puntos.length === 0} onClick={() => void empezar()}>Empezar la reunión</button>
-      {(reunion.created_by === member.id || member.role === 'admin') && <button type="button" className="agente-borrar" onClick={() => void borrar()}>Borrar esta reunión</button>}
+      <div className="card empezar-caja">
+        <p className="muted small">{faltaMin > 60 ? `Todavía faltan ${faltaMin > 1440 ? `${Math.round(faltaMin / 1440)} días` : `${Math.round(faltaMin / 60)} h`}. El día de la reunión, quien la lleve pulsa aquí y a los de casa les llega el aviso para conectarse.` : 'Cuando estéis listos, empezad: a los de casa les llega el aviso para conectarse.'}</p>
+        <button type="button" className={faltaMin > 60 ? 'button ghost' : 'button grande'} disabled={puntos.length === 0} onClick={() => void empezar()}>▶ Empezar la reunión</button>
+      </div>
+      {gestiona && <button type="button" className="agente-borrar" onClick={() => void borrar()}>Borrar esta reunión</button>}
     </section>
   )
 }
 
-function useAhora(activo: boolean) {
+function useAhora(activo: boolean, cada = 1000) {
   const [ahora, setAhora] = useState(Date.now())
   useEffect(() => {
     if (!activo) return
-    const t = window.setInterval(() => setAhora(Date.now()), 1000)
+    const t = window.setInterval(() => setAhora(Date.now()), cada)
     return () => window.clearInterval(t)
-  }, [activo])
+  }, [activo, cada])
   return ahora
 }
 
@@ -301,6 +576,129 @@ function Temporizador({ punto, ahora }: { punto: Punto; ahora: number }) {
       </svg>
       <span className="temporizador-tiempo">{reloj(t.restantes)}</span>
       <span className="temporizador-de">de {punto.minutes}′</span>
+    </div>
+  )
+}
+
+/** Quién está y dónde. Cada uno elige «en el estudio» o «desde casa» (que abre la videollamada). */
+function Presentes({ member, base, datos, setError }: Pick<DetalleProps, 'member' | 'base' | 'datos' | 'setError'>) {
+  const { reunion, presencias } = datos
+  const ahora = useAhora(true, 15000)
+  const yo = presencias.find((p) => p.member_id === member.id)
+  const { estudio, casa } = quienEsta(presencias, ahora)
+  const [marcar, setMarcar] = useState(false)
+  const enlace = enlaceSala({ room: reunion.room ?? `danz-reunion-${reunion.id.slice(0, 12)}`, kind: 'video' }, member.display_name)
+
+  // Desde casa, el móvil avisa de que sigues conectado cada 45 s.
+  useEffect(() => {
+    if (yo?.place !== 'casa' || !supabase) return
+    const t = window.setInterval(() => {
+      if (document.visibilityState === 'visible') void supabase?.rpc('studio_meeting_join', { p_meeting: reunion.id, p_place: 'casa' })
+    }, 45000)
+    return () => window.clearInterval(t)
+  }, [yo?.place, reunion.id])
+
+  async function entrar(place: 'estudio' | 'casa', quien?: string) {
+    if (!supabase) return
+    const { error } = await supabase.rpc('studio_meeting_join', { p_meeting: reunion.id, p_place: place, p_member: quien ?? null })
+    if (error) setError(errorReunion(error.message)); else void datos.recargar()
+  }
+  async function salir(quien?: string) {
+    if (!supabase) return
+    const { error } = await supabase.rpc('studio_meeting_leave', { p_meeting: reunion.id, p_member: quien ?? null })
+    if (error) setError(errorReunion(error.message)); else void datos.recargar()
+  }
+
+  return (
+    <div className="card presencia">
+      {!yo || (yo.place === 'casa' && !casa.includes(member.id)) ? (
+        <>
+          <p className="ficha-label">¿Dónde estás?</p>
+          <div className="presencia-elegir">
+            {reunion.mode !== 'online' && <button type="button" className="button" onClick={() => void entrar('estudio')}>🏢 En el estudio</button>}
+            <a className="button ghost" href={enlace} target="_blank" rel="noopener noreferrer" onClick={() => void entrar('casa')}><IconoVideo className="boton-icono" /> Desde casa</a>
+          </div>
+        </>
+      ) : (
+        <div className="presencia-yo">
+          <span>{yo.place === 'estudio' ? '🏢 Estás en el estudio' : '🏠 Estás desde casa'}</span>
+          {yo.place === 'casa' && <a className="button" href={enlace} target="_blank" rel="noopener noreferrer"><IconoVideo className="boton-icono" /> Abrir la videollamada</a>}
+          <button type="button" className="chip" onClick={() => void entrar(yo.place === 'estudio' ? 'casa' : 'estudio')}>{yo.place === 'estudio' ? 'Estoy en casa' : 'Estoy en el estudio'}</button>
+        </div>
+      )}
+      <div className="presencia-grupos">
+        <div><p className="presencia-titulo">🏢 En el estudio <span>{estudio.length}</span></p><p className="small">{estudio.length ? estudio.map(base.nombre).join(', ') : '—'}</p></div>
+        <div><p className="presencia-titulo">🏠 Desde casa <span>{casa.length}</span></p><p className="small">{casa.length ? casa.map(base.nombre).join(', ') : '—'}</p></div>
+      </div>
+      {reunion.mode !== 'online' && (
+        <>
+          <button type="button" className="enlace-suave" onClick={() => setMarcar((v) => !v)}>{marcar ? 'Listo' : '¿Hay alguien en el estudio sin móvil? Márcalo'}</button>
+          {marcar && (
+            <div className="chips presentes">
+              {base.miembros.filter((m) => m.id !== member.id && !casa.includes(m.id)).map((m) => {
+                const esta = estudio.includes(m.id)
+                return <button key={m.id} type="button" className={esta ? 'chip on' : 'chip'} aria-pressed={esta} onClick={() => void (esta ? salir(m.id) : entrar('estudio', m.id))}>{m.display_name}</button>
+              })}
+            </div>
+          )}
+        </>
+      )}
+    </div>
+  )
+}
+
+/** Opiniones en directo: reacciones de un toque, manos levantadas y comentarios, con 🏠 para los de casa. */
+function EnDirecto({ member, base, datos, actual, setError }: Pick<DetalleProps, 'member' | 'base' | 'datos' | 'setError'> & { actual: Punto | null }) {
+  const { reunion, vivo, presencias } = datos
+  const [texto, setTexto] = useState('')
+  const enCasa = new Set(presencias.filter((p) => p.place === 'casa').map((p) => p.member_id))
+  const delPunto = vivo.filter((v) => v.point_id === (actual?.id ?? null))
+  const manos = vivo.filter((v) => v.kind === 'mano' && !v.resolved_at)
+  const cuenta = (k: EnVivo['kind']) => new Set(delPunto.filter((v) => v.kind === k).map((v) => v.member_id)).size
+  const feed = delPunto.filter((v) => v.kind === 'comentario' || v.kind === 'duda' || v.body).slice(0, 20)
+
+  async function enviar(kind: EnVivo['kind'], body: string | null = null) {
+    if (!supabase) return
+    if (kind === 'mano' && manos.some((m) => m.member_id === member.id)) return
+    const { error } = await supabase.from('studio_meeting_live').insert({ meeting_id: reunion.id, point_id: actual?.id ?? null, member_id: member.id, kind, body })
+    if (error) { setError(errorReunion(error.message)); return }
+    void datos.recargar()
+  }
+  async function bajar(id: string) {
+    if (!supabase) return
+    await supabase.from('studio_meeting_live').update({ resolved_at: new Date().toISOString() }).eq('id', id)
+    void datos.recargar()
+  }
+
+  return (
+    <div className="card en-directo">
+      <p className="ficha-label">Opina en directo {actual ? `sobre «${actual.title}»` : ''}</p>
+      {manos.length > 0 && (
+        <ul className="manos">
+          {manos.map((m) => (
+            <li key={m.id}>✋ <strong>{base.nombre(m.member_id)}</strong>{enCasa.has(m.member_id) ? ' 🏠' : ''} quiere hablar
+              <button type="button" className="mini" onClick={() => void bajar(m.id)}>{m.member_id === member.id ? 'Bajar' : 'Ya ha hablado'}</button></li>
+          ))}
+        </ul>
+      )}
+      <div className="reacciones">
+        {REACCIONES.map((r) => (
+          <button key={r.id} type="button" className="chip" onClick={() => void enviar(r.id)}>
+            {r.label}{(r.id === 'acuerdo' || r.id === 'desacuerdo') && cuenta(r.id) > 0 ? ` · ${cuenta(r.id)}` : ''}
+          </button>
+        ))}
+      </div>
+      <form className="fila-anadir" onSubmit={(e: FormEvent) => { e.preventDefault(); if (texto.trim()) { void enviar('comentario', texto.trim().slice(0, 500)); setTexto('') } }}>
+        <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribe tu opinión…" maxLength={500} aria-label="Tu opinión en directo" />
+        <button className="button" disabled={!texto.trim()}>Enviar</button>
+      </form>
+      {feed.length > 0 && (
+        <ul className="vivo-lista">
+          {feed.map((v) => (
+            <li key={v.id}><span className="vivo-emoji">{EMOJI[v.kind]}</span> <strong>{base.nombre(v.member_id)}</strong>{enCasa.has(v.member_id) ? <span className="vivo-casa"> 🏠</span> : ''}: {v.body ?? (v.kind === 'duda' ? 'tiene una duda' : '')}</li>
+          ))}
+        </ul>
+      )}
     </div>
   )
 }
@@ -330,37 +728,25 @@ function Sala({ member, base, datos, error, setError }: DetalleProps) {
     await datos.recargar()
     return true
   }
-
   async function guardarActa() {
     if (!supabase || !actual) return
     await supabase.from('studio_meeting_points').update({ outcome: acta.trim() || null }).eq('id', actual.id)
   }
-
   async function siguiente(estado: 'hablado' | 'aplazado') {
     await guardarActa()
     await rpc('studio_meeting_advance', { p_meeting: reunion.id, p_status: estado })
   }
-
   async function masTiempo() {
     if (!supabase || !actual) return
     await supabase.from('studio_meeting_points').update({ minutes: Math.min(90, actual.minutes + 5) }).eq('id', actual.id)
     void datos.recargar()
   }
-
-  async function presente(id: string) {
-    if (!supabase) return
-    const lista = reunion.attendees.includes(id) ? reunion.attendees.filter((x) => x !== id) : [...reunion.attendees, id]
-    await supabase.from('studio_meetings').update({ attendees: lista }).eq('id', reunion.id)
-    void datos.recargar()
-  }
-
   async function anadirAcuerdo(event: FormEvent) {
     event.preventDefault()
     if (!quien) { setError('Elige quién se encarga.'); return }
     const ok = await rpc('studio_meeting_add_action', { p_meeting: reunion.id, p_point: actual?.id ?? null, p_text: texto, p_owner: quien, p_due: para || null })
     if (ok) { setTexto(''); setPara('') }
   }
-
   async function cerrar() {
     await guardarActa()
     await rpc('studio_meeting_close', { p_meeting: reunion.id, p_summary: resumen })
@@ -375,16 +761,12 @@ function Sala({ member, base, datos, error, setError }: DetalleProps) {
       <header className="sala-cabecera">
         <span className="reunion-luz" aria-hidden="true" />
         <div>
-          <p className="eyebrow">En marcha · punto {Math.min(hecho + 1, puntos.length)} de {puntos.length}</p>
+          <p className="eyebrow">En directo · tema {Math.min(hecho + 1, puntos.length)} de {puntos.length}</p>
           <h1 className="sala-titulo">{reunion.title}</h1>
         </div>
       </header>
 
-      <div className="presentes" aria-label="Quién está">
-        {base.miembros.map((m) => (
-          <button key={m.id} type="button" className={reunion.attendees.includes(m.id) ? 'chip on' : 'chip'} onClick={() => void presente(m.id)} aria-pressed={reunion.attendees.includes(m.id)}>{m.display_name}</button>
-        ))}
-      </div>
+      <Presentes member={member} base={base} datos={datos} setError={setError} />
 
       {actual && t ? (
         <div className={`card punto-actual ${t.estado}`}>
@@ -426,10 +808,12 @@ function Sala({ member, base, datos, error, setError }: DetalleProps) {
         </div>
       ) : (
         <div className="card">
-          <h2 className="ficha-sub">No quedan puntos</h2>
-          <p className="muted">Podéis añadir algo más o cerrar la reunión.</p>
+          <h2 className="ficha-sub">No quedan temas</h2>
+          <p className="muted">Podéis cerrar la reunión y hacer el acta.</p>
         </div>
       )}
+
+      <EnDirecto member={member} base={base} datos={datos} actual={actual} setError={setError} />
 
       <div className="seccion">
         <h2 className="seccion-titulo sin-margen">Orden del día</h2>
@@ -449,16 +833,16 @@ function Sala({ member, base, datos, error, setError }: DetalleProps) {
         <button type="button" className="button" disabled={ocupado} onClick={() => { if (window.confirm('¿Cerrar la reunión? El acta ya no se podrá cambiar.')) void cerrar() }}>Cerrar reunión y hacer el acta</button>
       </div>
       {error && <p role="alert" className="alert">{error}</p>}
-      <p className="muted small center">Los cambios se ven en los móviles de todos en unos segundos. {member.display_name}, gracias por llevarla.</p>
+      <p className="muted small center">Todo se ve en los móviles de todos en unos segundos, estéis en el estudio o en casa.</p>
     </section>
   )
 }
 
 function Acta({ base, datos, onVolver }: DetalleProps) {
-  const { reunion, puntos, acuerdos } = datos
+  const { reunion, puntos, acuerdos, presencias } = datos
   const [copiado, setCopiado] = useState(false)
   const [movidas, setMovidas] = useState<Record<string, string>>({})
-  const texto = textoActa(reunion, puntos, acuerdos, base.nombre)
+  const texto = textoActa(reunion, puntos, acuerdos, base.nombre, presencias.filter((p) => p.place === 'casa').map((p) => p.member_id))
 
   async function copiar() {
     try { await navigator.clipboard.writeText(texto); setCopiado(true) } catch { setCopiado(false) }
@@ -471,7 +855,6 @@ function Acta({ base, datos, onVolver }: DetalleProps) {
     const { error } = await supabase.from('studio_board_items').update({ board_column: columna, updated_at: new Date().toISOString() }).eq('id', ideaId)
     if (!error) setMovidas((m) => ({ ...m, [ideaId]: columna }))
   }
-
   const conIdea = puntos.filter((p) => p.board_item_id)
 
   return (
@@ -507,5 +890,66 @@ function Acta({ base, datos, onVolver }: DetalleProps) {
         </div>
       )}
     </section>
+  )
+}
+
+// ——— Ficha en directo para la Mesa e Inicio ———
+
+type Viva = { id: string; title: string; status: 'propuesta' | 'en_curso'; scheduled_at: string; mode: string | null; place: string | null; current_point: string | null; votado: boolean; estudio: number; casa: number; punto: string | null }
+
+/** La reunión en directo (o la que espera tu voto), para enseñarla arriba en la Mesa e Inicio. */
+export function useReunionViva(memberId: string) {
+  const [viva, setViva] = useState<Viva | null>(null)
+  const cargar = useCallback(async () => {
+    if (!supabase) return
+    const { data } = await supabase.from('studio_meetings').select('id, title, status, scheduled_at, mode, place, current_point')
+      .in('status', ['en_curso', 'propuesta']).order('status').order('created_at', { ascending: false }).limit(10)
+    const lista = (data ?? []) as Omit<Viva, 'votado' | 'estudio' | 'casa' | 'punto'>[]
+    const enCurso = lista.find((r) => r.status === 'en_curso')
+    if (enCurso) {
+      const [pr, pt] = await Promise.all([
+        supabase.from('studio_meeting_presence').select('member_id, place, last_seen').eq('meeting_id', enCurso.id),
+        enCurso.current_point ? supabase.from('studio_meeting_points').select('title').eq('id', enCurso.current_point).maybeSingle() : Promise.resolve({ data: null }),
+      ])
+      const q = quienEsta((pr.data ?? []) as Presencia[])
+      setViva({ ...enCurso, votado: true, estudio: q.estudio.length, casa: q.casa.length, punto: (pt.data as { title?: string } | null)?.title ?? null })
+      return
+    }
+    const propuestas = lista.filter((r) => r.status === 'propuesta')
+    if (!propuestas.length) { setViva(null); return }
+    const { data: mios } = await supabase.from('studio_meeting_votes').select('meeting_id').eq('member_id', memberId).in('meeting_id', propuestas.map((p) => p.id))
+    const votadas = new Set(((mios ?? []) as { meeting_id: string }[]).map((v) => v.meeting_id))
+    const pendiente = propuestas.find((p) => !votadas.has(p.id))
+    setViva(pendiente ? { ...pendiente, votado: false, estudio: 0, casa: 0, punto: null } : null)
+  }, [memberId])
+  useEffect(() => {
+    void cargar()
+    const t = window.setInterval(() => { if (document.visibilityState === 'visible') void cargar() }, 30000)
+    return () => window.clearInterval(t)
+  }, [cargar])
+  return viva
+}
+
+export function FichaReunion({ viva, onAbrir }: { viva: Viva; onAbrir: (id: string) => void }) {
+  if (viva.status === 'en_curso') {
+    return (
+      <button type="button" className="ficha-reunion en-directo" onClick={() => onAbrir(viva.id)}>
+        <span className="ficha-reunion-cabeza"><span className="reunion-luz" aria-hidden="true" /> EN DIRECTO</span>
+        <strong className="ficha-reunion-titulo">{viva.title}</strong>
+        {viva.punto && <span className="ficha-reunion-punto">Ahora: {viva.punto}</span>}
+        <span className="ficha-reunion-pie">
+          {viva.mode !== 'online' && <span>🏢 {viva.estudio} en el estudio</span>}
+          <span>🏠 {viva.casa} desde casa</span>
+          <span className="ficha-reunion-entrar">Entrar ›</span>
+        </span>
+      </button>
+    )
+  }
+  return (
+    <button type="button" className="ficha-reunion votar" onClick={() => onAbrir(viva.id)}>
+      <span className="ficha-reunion-cabeza">📅 FALTA TU VOTO</span>
+      <strong className="ficha-reunion-titulo">{viva.title}</strong>
+      <span className="ficha-reunion-pie"><span>¿Qué día te viene bien?</span><span className="ficha-reunion-entrar">Votar ›</span></span>
+    </button>
   )
 }

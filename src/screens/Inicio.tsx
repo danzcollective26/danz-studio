@@ -15,6 +15,7 @@ import { useComunicados } from './Comunicados'
 import { estadoDe } from '../domain/comunicados'
 import { Anillo, Portada } from '../brand/Portada'
 import { YeppoFlor } from '../brand/YeppoFlor'
+import { FichaReunion, useReunionViva } from './Reuniones'
 import {
   IconoCaja, IconoCalendario, IconoVinilo, IconoGente, IconoMegafono, IconoCheck, IconoFlecha, IconoMicro, IconoPizarra, IconoPluma, IconoTelefono,
 } from '../brand/Iconos'
@@ -73,7 +74,7 @@ function useProximaReunion() {
     void supabase
       .from('studio_meetings')
       .select('id, title, scheduled_at, status')
-      .neq('status', 'cerrada')
+      .in('status', ['preparada', 'en_curso'])
       .gte('scheduled_at', desde)
       .order('scheduled_at')
       .limit(1)
@@ -99,8 +100,8 @@ function useIdeas() {
   return ideas
 }
 
-export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpinion, onIdea }: {
-  member: Member; welcome: Welcome; onGo: (tab: Tab, modo?: NotaModo) => void; onOpenLetter: () => void; onOpenGuia: () => void; onOpinion: () => void; onIdea: (id: string) => void
+export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpinion, onIdea, onReunion }: {
+  member: Member; welcome: Welcome; onGo: (tab: Tab, modo?: NotaModo) => void; onOpenLetter: () => void; onOpenGuia: () => void; onOpinion: () => void; onIdea: (id: string) => void; onReunion: (id: string) => void
 }) {
   const { abiertas } = useLlamadas()
   const llamada = abiertas[0]
@@ -109,6 +110,7 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpin
   const ideas = useIdeas()
   const prestamos = useMisPrestamos(member.id)
   const reunion = useProximaReunion()
+  const viva = useReunionViva(member.id)
   const comunicados = useComunicados()
   const sinLeer = comunicados.lista.filter((c) => c.author_id !== member.id && estadoDe(comunicados.lecturas, c.id, member.id) !== 'leido')
   const [sinSugerencia, setSinSugerencia] = useState(() => { try { return localStorage.getItem('danz-avisos-sugerencia') === 'no' } catch { return false } })
@@ -178,8 +180,10 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpin
 
       {!sinSugerencia && <AvisosCard compacta onCerrar={cerrarSugerencia} />}
 
-      {reunion && (
-        <button type="button" className={`recordatorio ${reunion.status === 'en_curso' ? 'pronto' : ''}`} onClick={() => onGo('reuniones')}>
+      {viva && <FichaReunion viva={viva} onAbrir={onReunion} />}
+
+      {reunion && reunion.status !== 'en_curso' && (
+        <button type="button" className="recordatorio" onClick={() => onReunion(reunion.id)}>
           <IconoPizarra className="recordatorio-icono" />
           <span className="recordatorio-texto">
             <strong>{reunion.status === 'en_curso' ? `${reunion.title}: en marcha` : reunion.title}</strong>

@@ -5,7 +5,7 @@
 // solo la clave de servicio puede leerlos, con la función studio_avisos_config().
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
 import * as webpush from 'jsr:@negrel/webpush@0.5.0'
-import { avisoPrestamo, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, hoyMadrid, mismoSecreto, type Aviso } from './logic.ts'
+import { avisoPrestamo, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, avisosReunionCita, avisosVotar, hoyMadrid, mismoSecreto, type Aviso } from './logic.ts'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -107,6 +107,18 @@ Deno.serve(async (req) => {
         .filter((l) => (c.options ? l.answer != null : l.read_at != null)).map((l) => l.member_id))
       avisos.push(...avisosPendientes(c, ids.filter((m) => m !== c.author_id && !hechos.has(m))))
     }
+    // Reuniones votándose con fechas aún por llegar: recordatorio a quien no ha votado (D067).
+    const { data: votando } = await db.from('studio_meetings').select('id, title, created_at').eq('status', 'propuesta')
+      .lte('created_at', new Date(Date.now() - 12 * 3_600_000).toISOString())
+    for (const r of (votando ?? []) as { id: string; title: string }[]) {
+      const [{ data: futuras }, { data: votos }] = await Promise.all([
+        db.from('studio_meeting_options').select('id').eq('meeting_id', r.id).gte('starts_at', new Date().toISOString()).limit(1),
+        db.from('studio_meeting_votes').select('member_id').eq('meeting_id', r.id),
+      ])
+      if (!futuras?.length) continue
+      const votaron = new Set(((votos ?? []) as { member_id: string }[]).map((v) => v.member_id))
+      avisos.push(...avisosVotar(r, ids.filter((m) => !votaron.has(m))))
+    }
     // Estreno (D063): resumen de las últimas 24 h solo para administradores.
     const desde = new Date(Date.now() - 24 * 3_600_000).toISOString()
     const [admins, opiniones, logins, activos] = await Promise.all([
@@ -165,6 +177,33 @@ Deno.serve(async (req) => {
     const destinatarios = [idea?.author_id, ...((otros ?? []) as { member_id: string }[]).map((o) => o.member_id)].filter(Boolean) as string[]
     const autor = (c.studio_members as { display_name?: string } | null)?.display_name ?? 'Alguien'
     const avisos = avisosComentario({ item_id: c.item_id, titulo: idea?.title ?? 'una idea', autor, texto: c.body }, destinatarios, memberId)
+    return json({ ok: true, ...(await enviar(db, vapid, avisos)) })
+  }
+
+  // Reunión propuesta, fijada o empezada: solo quien lo ha hecho y en los 10 primeros minutos.
+  if (body?.accion === 'reunion' && typeof body.id === 'string' && ['propuesta', 'fijada', 'empieza'].includes(body.tipo)) {
+    const tipo = body.tipo as 'propuesta' | 'fijada' | 'empieza'
+    const [{ data: r }, { data: rol }] = await Promise.all([
+      db.from('studio_meetings').select('id, title, status, scheduled_at, created_at, created_by, fixed_at, started_at, started_by, studio_members!studio_meetings_created_by_fkey(display_name)').eq('id', body.id).maybeSingle(),
+      asUser.rpc('studio_current_role'),
+    ])
+    const reciente = (iso: string | null) => Boolean(iso) && Date.now() - Date.parse(iso as string) < 10 * 60_000
+    const permitido = r && (
+      (tipo === 'propuesta' && r.status === 'propuesta' && r.created_by === memberId && reciente(r.created_at)) ||
+      // Fijada o cambiada de fecha: solo quien la propuso o un admin (también al mover la fecha luego).
+      (tipo === 'fijada' && r.status === 'preparada' && (r.created_by === memberId || rol === 'admin')) ||
+      (tipo === 'empieza' && r.status === 'en_curso' && r.started_by === memberId && reciente(r.started_at))
+    )
+    if (!permitido) return json({ error: 'forbidden' }, 403)
+    const { data: equipo } = await db.from('studio_members').select('id').eq('active', true).in('role', ['admin', 'member'])
+    let destinatarios = ((equipo ?? []) as { id: string }[]).map((m) => m.id)
+    if (tipo === 'empieza') {
+      const { data: dentro } = await db.from('studio_meeting_presence').select('member_id').eq('meeting_id', r.id)
+      const ya = new Set(((dentro ?? []) as { member_id: string }[]).map((p) => p.member_id))
+      destinatarios = destinatarios.filter((m) => !ya.has(m))
+    }
+    const autor = (r.studio_members as { display_name?: string } | null)?.display_name ?? 'Alguien'
+    const avisos = avisosReunionCita(tipo, { id: r.id, title: r.title, scheduled_at: r.scheduled_at, autor }, destinatarios, memberId)
     return json({ ok: true, ...(await enviar(db, vapid, avisos)) })
   }
 
