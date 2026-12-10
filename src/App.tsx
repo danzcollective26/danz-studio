@@ -15,7 +15,7 @@ import { Contactos } from './screens/Contactos'
 import { Agenda } from './screens/Agenda'
 import { Sello } from './screens/Sello'
 import { Carta } from './screens/Carta'
-import { Guia, guiaVista } from './screens/Guia'
+import { Guia, contarGuia, guiaVista } from './screens/Guia'
 import { useWelcome } from './useWelcome'
 import { IconoCara, IconoCaja, IconoDebate, IconoNota, IconoPizarra, IconoBandera } from './brand/Iconos'
 
@@ -47,7 +47,11 @@ export function App() {
   const [loadError, setLoadError] = useState(false)
   const [tab, setTab] = useState<Tab>(initialTab)
   const [letterOpen, setLetterOpen] = useState(false)
-  const [guiaOpen, setGuiaOpen] = useState(() => !guiaVista())
+  const [guiaOpen, setGuiaOpen] = useState(() => {
+    if (guiaVista()) return false
+    contarGuia()
+    return true
+  })
   const [notaModo, setNotaModo] = useState<NotaModo>(startNew ? 'nueva' : null)
   const welcome = useWelcome(member && member !== 'cargando' ? member.id : null)
 

@@ -5,8 +5,20 @@ import { IconoCaja, IconoCara, IconoMegafono, IconoPizarra, IconoPluma, IconoNot
 // v2: al añadir agenda, sello, contactos, comunicados y avisos, se vuelve a enseñar a todos una vez.
 const CLAVE = 'danz-studio-guia-v2'
 
+// Sale sola como mucho dos veces; después solo desde «Ver la guía» en Inicio.
+const MAX_SOLA = 2
 export function guiaVista(): boolean {
-  try { return localStorage.getItem(CLAVE) === 'vista' } catch { return false }
+  try {
+    if (localStorage.getItem(CLAVE) === 'vista') return true
+    return Number(localStorage.getItem(`${CLAVE}-veces`) ?? 0) >= MAX_SOLA
+  } catch { return false }
+}
+/** Cuenta una aparición automática de la guía. */
+export function contarGuia() {
+  try {
+    const veces = Number(localStorage.getItem(`${CLAVE}-veces`) ?? 0) + 1
+    localStorage.setItem(`${CLAVE}-veces`, String(veces))
+  } catch { /* modo privado */ }
 }
 function marcarVista() {
   try { localStorage.setItem(CLAVE, 'vista') } catch { /* modo privado: se volverá a mostrar */ }
