@@ -667,5 +667,67 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
 select pg_temp.check((select count(*) from public.studio_board_comments) = 0, 'el VIP no ve los hilos');
 reset role;
 
+-- Reuniones con cita (D067): proponer, votar, fijar, estar en el estudio o en casa, opinar en directo.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+create temp table cita as select public.studio_meeting_propose('Reunión de enero', 'Fiesta y sello', 'Estudio', 'mixta',
+  array[now() + interval '3 days', now() + interval '4 days', now() + interval '4 days']) as id;
+reset role;
+grant select on cita to authenticated;
+select pg_temp.check((select status from public.studio_meetings where id = (select id from cita)) = 'propuesta', 'con varias fechas queda en votación');
+select pg_temp.check((select count(*) from public.studio_meeting_options where meeting_id = (select id from cita)) = 2, 'las fechas repetidas cuentan una vez');
+select pg_temp.check((select count(*) from public.studio_meeting_votes where meeting_id = (select id from cita) and answer = 'si') = 2, 'quien propone vota sí a sus fechas');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select public.studio_meeting_vote((select id from public.studio_meeting_options where meeting_id = (select id from cita) order by starts_at limit 1), 'no');
+select public.studio_meeting_vote((select id from public.studio_meeting_options where meeting_id = (select id from cita) order by starts_at limit 1), 'quizas');
+do $$ begin
+  perform public.studio_meeting_start((select id from cita));
+  raise exception 'FALLO: empezó una reunión que aún se está votando';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.check((select count(*) from public.studio_meeting_votes where member_id = '10000000-0000-0000-0000-00000000000a') = 1, 'cambiar el voto no lo duplica');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+do $$ begin
+  perform public.studio_meeting_vote((select id from public.studio_meeting_options limit 1), 'si');
+  raise exception 'FALLO: el VIP votó una fecha';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+select pg_temp.check((select count(*) from public.studio_meeting_options) = 0, 'el VIP no ve las fechas');
+reset role;
+-- Solo quien la propuso o un admin fija la fecha (aquí, el admin fija la segunda).
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select public.studio_meeting_fix((select id from cita), (select id from public.studio_meeting_options where meeting_id = (select id from cita) order by starts_at desc limit 1));
+reset role;
+select pg_temp.check((select status = 'preparada' and fixed_at is not null and scheduled_at > now() + interval '3 days 12 hours' from public.studio_meetings where id = (select id from cita)), 'fijada en la fecha elegida');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  perform public.studio_meeting_join((select id from cita), 'casa');
+  raise exception 'FALLO: entró a una reunión que no ha empezado';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+insert into public.studio_meeting_points(meeting_id, position, title) values ((select id from cita), 1, 'Fiesta');
+select public.studio_meeting_start((select id from cita));
+select public.studio_meeting_join((select id from cita), 'casa');
+select public.studio_meeting_join((select id from cita), 'estudio', '10000000-0000-0000-0000-00000000000a');
+do $$ begin
+  perform public.studio_meeting_join((select id from cita), 'casa', '10000000-0000-0000-0000-00000000000a');
+  raise exception 'FALLO: marcó a otro como «en casa»';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+insert into public.studio_meeting_live(meeting_id, member_id, kind) values ((select id from cita), '10000000-0000-0000-0000-00000000000c', 'mano');
+do $$ begin
+  insert into public.studio_meeting_live(meeting_id, member_id, kind, body) values ((select id from cita), '10000000-0000-0000-0000-00000000000a', 'comentario', 'Suplanto');
+  raise exception 'FALLO: opinó en nombre de otro';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.check((select place from public.studio_meeting_presence where member_id = '10000000-0000-0000-0000-00000000000c') = 'casa', 'C está en casa');
+select pg_temp.check((select place from public.studio_meeting_presence where member_id = '10000000-0000-0000-0000-00000000000a') = 'estudio', 'el admin está en el estudio');
+select pg_temp.check((select attendees @> array['10000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-00000000000c']::uuid[] from public.studio_meetings where id = (select id from cita)), 'los dos constan en el acta');
+select pg_temp.check((select started_by from public.studio_meetings where id = (select id from cita)) = '10000000-0000-0000-0000-00000000000c', 'consta quién la empezó');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+update public.studio_meeting_live set resolved_at = now() where kind = 'mano';
+reset role;
+select pg_temp.check((select resolved_at is not null from public.studio_meeting_live where kind = 'mano'), 'se puede bajar una mano');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+create temp table cita2 as select public.studio_meeting_propose('Fecha única', '', 'Estudio', 'online', array[now() + interval '2 days']) as id;
+reset role;
+select pg_temp.check((select status = 'preparada' and place is null from public.studio_meetings where id = (select id from cita2)), 'con una sola fecha queda fijada (y online sin lugar)');
+
 rollback;
 \echo 'Permisos OK'

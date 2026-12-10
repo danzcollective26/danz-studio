@@ -4,6 +4,7 @@ import {
   TIPOS, enlaceWhatsapp, limpiarEmail, limpiarInstagram, limpiarTelefono, limpiarWeb, media, textoEstrellas, tipoLabel,
 } from '../domain/contactos'
 import { haceCuanto } from '../domain/comunicados'
+import { useCapa } from '../atras'
 
 type Contacto = {
   id: string; name: string; kind: string; company: string | null; city: string | null; phone: string | null; email: string | null
@@ -40,6 +41,7 @@ type Vista = { tipo: 'lista' } | { tipo: 'ficha'; id: string } | { tipo: 'editar
 export function Contactos({ member, onVolver }: { member: Member; onVolver: () => void }) {
   const datos = useContactos()
   const [vista, setVista] = useState<Vista>({ tipo: 'lista' })
+  useCapa(vista.tipo !== 'lista', () => setVista({ tipo: 'lista' }))
   const ir = (v: Vista) => { setVista(v); window.scrollTo(0, 0) }
 
   if (vista.tipo === 'editar') {

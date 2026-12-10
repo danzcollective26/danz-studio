@@ -5,6 +5,7 @@ import {
 } from '../domain/sello'
 import { fechaCorta, hoyMadrid } from '../domain/material'
 import { Anillo, Portada } from '../brand/Portada'
+import { useCapa } from '../atras'
 
 type Lanzamiento = {
   id: string; title: string; artist: string; kind: string; catalog_no: string | null; stage: string; release_date: string | null
@@ -36,6 +37,7 @@ type Vista = { tipo: 'lista' } | { tipo: 'ficha'; id: string } | { tipo: 'editar
 export function Sello({ member, onVolver }: { member: Member; onVolver: () => void }) {
   const datos = useSello()
   const [vista, setVista] = useState<Vista>({ tipo: 'lista' })
+  useCapa(vista.tipo !== 'lista', () => setVista({ tipo: 'lista' }))
   const ir = (v: Vista) => { setVista(v); window.scrollTo(0, 0) }
   if (vista.tipo === 'editar') {
     const l = vista.id ? datos.lista.find((x) => x.id === vista.id) ?? null : null

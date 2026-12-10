@@ -11,7 +11,9 @@ export type BoardRow = { id: string; title: string; summary: string; area: strin
 export type Valoracion = { score: number | null; verdict: string | null; next_step: string | null }
 export type NewItem = { title: string; summary: string; area: string | null; note_count: number; author: string | null } & Valoracion
 export type Update = { id: string; summary: string; note_count: number } & Valoracion
-export type MesaResult = { nuevas: NewItem[]; actualizar: Update[]; resumen: string }
+export type Relacion = { a: string; b: string; kind: 'parecida' | 'complementa' | 'depende'; reason: string | null }
+export type Union = { queda: string; sale: string; reason: string | null }
+export type MesaResult = { nuevas: NewItem[]; actualizar: Update[]; relaciones: Relacion[]; unir: Union[]; resumen: string }
 
 export const MESA_SYSTEM = `Eres el agente de mesa del colectivo DANZ (música, moda, fiestas, sello, foto y vídeo, impresión 3D).
 Lees notas nuevas de los miembros y mantienes una pizarra de ideas.
@@ -29,11 +31,15 @@ Tu trabajo:
 - Escribe en español, claro y breve. Título de hasta 80 caracteres; resumen de 1 a 3 frases.
 - Si una idea viene de una sola nota PÚBLICA, pon su autor en "autor" (exactamente como aparece). Si mezcla varias personas o alguna privada, "autor": null.
 - Valora cada idea nueva y cada tarjeta marcada SIN VALORAR, con honestidad y cariño: "valoracion" de 1 (floja o poco viable) a 5 (muy buena y realista para un colectivo de amigos con poco presupuesto), "veredicto" en una o dos frases (por qué, lo mejor y el riesgo principal) y "siguiente_paso": una acción pequeña y concreta.
+- Relaciona ideas entre sí (las de la pizarra y las nuevas): "parecida" si tratan lo mismo, "complementa" si juntas suman, "depende" si una necesita a la otra. Solo relaciones claras y útiles, como mucho 10, con un motivo corto. Para una idea nueva usa "nueva:0", "nueva:1"… según su orden en "nuevas".
+- Si dos tarjetas de la pizarra son casi la misma idea, únelas en "unir": "queda" la más completa o con más apoyo y "sale" la repetida (como mucho 3; nunca saques una de [aceptadas]).
 - No inventes datos.
 
 Responde SOLO con JSON con esta forma:
 {"nuevas":[{"title":"...","summary":"...","area":"moda|foto y vídeo|DJs|DANZERS|sello|redes|impresión 3D|estudio|apps|otra|null","notas":2,"autor":"León|null","valoracion":4,"veredicto":"...","siguiente_paso":"..."}],
  "actualizar":[{"id":"<id de tarjeta existente>","summary":"...","notas":1,"valoracion":4,"veredicto":"...","siguiente_paso":"..."}],
+ "relaciones":[{"a":"<id o nueva:0>","b":"<id o nueva:1>","tipo":"parecida|complementa|depende","motivo":"..."}],
+ "unir":[{"queda":"<id>","sale":"<id>","motivo":"..."}],
  "resumen":"Una frase para el colectivo sobre lo que has visto."}`
 
 /** Prepara las notas para el modelo: solo las públicas llevan autor; «solo para mí» nunca sale. */
@@ -87,12 +93,13 @@ function valoracion(item: Record<string, unknown>, names: string[]): Valoracion 
 export function parseMesaResponse(text: string, existingIds: Set<string>, protectedNames: string[] = [], publicAuthors: string[] = []): MesaResult {
   const start = text.indexOf('{')
   const end = text.lastIndexOf('}')
-  if (start < 0 || end <= start) return { nuevas: [], actualizar: [], resumen: '' }
+  const vacio: MesaResult = { nuevas: [], actualizar: [], relaciones: [], unir: [], resumen: '' }
+  if (start < 0 || end <= start) return vacio
   let raw: Record<string, unknown>
   try {
     raw = JSON.parse(text.slice(start, end + 1))
   } catch {
-    return { nuevas: [], actualizar: [], resumen: '' }
+    return vacio
   }
   const nuevas = (Array.isArray(raw.nuevas) ? raw.nuevas : [])
     .map((item: Record<string, unknown>) => ({
@@ -114,8 +121,37 @@ export function parseMesaResponse(text: string, existingIds: Set<string>, protec
     }))
     .filter((item) => existingIds.has(item.id) && item.summary)
     .slice(0, 30)
-  return { nuevas, actualizar, resumen: scrub(clip(raw.resumen, 400), protectedNames) }
+  // Referencias válidas: tarjetas existentes o «nueva:N» dentro de las nuevas aceptadas.
+  const valida = (ref: unknown) => typeof ref === 'string' && (existingIds.has(ref) || (/^nueva:\d+$/.test(ref) && Number(ref.slice(6)) < nuevas.length))
+  const vistos = new Set<string>()
+  const relaciones = (Array.isArray(raw.relaciones) ? raw.relaciones : [])
+    .map((r: Record<string, unknown>) => ({
+      a: r?.a as string, b: r?.b as string,
+      kind: (['parecida', 'complementa', 'depende'].includes(r?.tipo as string) ? r.tipo : 'complementa') as Relacion['kind'],
+      reason: scrub(clip(r?.motivo, 200), protectedNames) || null,
+    }))
+    .filter((r) => {
+      if (!valida(r.a) || !valida(r.b) || r.a === r.b) return false
+      const clave = [r.a, r.b].sort().join('|')
+      if (vistos.has(clave)) return false
+      vistos.add(clave)
+      return true
+    })
+    .slice(0, 15)
+  const salen = new Set<string>()
+  const unir = (Array.isArray(raw.unir) ? raw.unir : [])
+    .map((u: Record<string, unknown>) => ({ queda: u?.queda as string, sale: u?.sale as string, reason: scrub(clip(u?.motivo, 200), protectedNames) || null }))
+    .filter((u) => {
+      if (!existingIds.has(u.queda) || !existingIds.has(u.sale) || u.queda === u.sale || salen.has(u.sale) || salen.has(u.queda)) return false
+      salen.add(u.sale)
+      return true
+    })
+    .slice(0, 3)
+  return { nuevas, actualizar, relaciones, unir, resumen: scrub(clip(raw.resumen, 400), protectedNames) }
 }
+
+/** Par ordenado para guardar una relación una sola vez (a < b). */
+export const par = (x: string, y: string): [string, string] => (x < y ? [x, y] : [y, x])
 
 /** Autores que firmaron alguna nota pública en esta tanda. */
 export function publicAuthors(notes: NoteRow[]): string[] {

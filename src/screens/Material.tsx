@@ -5,6 +5,7 @@ import {
   CATEGORIAS, PLAZOS_RAPIDOS, cantidad, categoriaLabel, errorMaterial, fechaCorta, hoyMadrid, nivel, plazo, puntosDevolucion, sumarDias, diasEntre,
 } from '../domain/material'
 import { Anillo } from '../brand/Portada'
+import { useCapa } from '../atras'
 import {
   IconoAltavoz, IconoBobina, IconoCaja, IconoCamara, IconoCamiseta, IconoCheck, IconoEstrella, IconoImpresora, IconoLlave, IconoVinilo,
 } from '../brand/Iconos'
@@ -21,6 +22,7 @@ type Vista = { tipo: 'lista' } | { tipo: 'ficha'; id: string } | { tipo: 'nuevo'
 export function Material({ member }: { member: Member }) {
   const datos = useMaterial(member.id)
   const [vista, setVista] = useState<Vista>({ tipo: 'lista' })
+  useCapa(vista.tipo !== 'lista', () => setVista({ tipo: 'lista' }))
   const [aviso, setAviso] = useState<string | null>(null)
 
   const volver = (texto?: string) => {
