@@ -908,3 +908,19 @@ input, select, textarea { min-width: 0; max-width: 100%; }
 .mover { min-height: 36px; padding: 0 12px; border-radius: 999px; border: 1px solid #3a3a40; background: transparent; color: var(--muted); font: 700 .82rem Arial, sans-serif; cursor: pointer; }
 .mover[aria-expanded='true'] { color: var(--fg); border-color: var(--fg); }
 .idea-mover { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; padding-top: 10px; border-top: 1px solid #2a2a2e; }
+
+/* Comunicados con respuesta (D064) */
+.comunicado-plazo { display: inline-block; font-size: .8rem; font-weight: 700; color: var(--acid); }
+.comunicado-plazo.urgente { color: #ff8a5c; }
+.respuestas { display: flex; flex-direction: column; gap: 10px; margin-top: 6px; }
+.respuesta { display: flex; align-items: center; justify-content: center; gap: 8px; min-height: 54px; border-radius: 12px; border: 1.5px solid #3a3a40; background: #141416; color: var(--fg); font: 800 1rem Arial, sans-serif; cursor: pointer; transition: transform .1s; }
+.respuesta:active:not(:disabled) { transform: scale(.98); }
+.respuesta.elegida { background: var(--acid); color: #101011; border-color: var(--acid); }
+.respuesta:disabled:not(.elegida) { opacity: .5; }
+.resultados { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 12px; }
+.resultado-cab { display: flex; justify-content: space-between; }
+.resultado-barra { height: 8px; border-radius: 4px; background: #232327; overflow: hidden; margin: 6px 0 4px; }
+.resultado-barra span { display: block; height: 100%; background: var(--acid); border-radius: 4px; }
+.faltan { padding: 10px 12px; border-radius: 10px; background: rgba(255,138,92,.12); border: 1px solid rgba(255,138,92,.4); font-size: .9rem; }
+.opcion-fila { display: flex; gap: 8px; align-items: center; }
+.opcion-fila input { flex: 1; min-width: 0; }

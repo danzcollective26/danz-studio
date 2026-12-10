@@ -109,3 +109,15 @@ export function avisosEstreno(admins: string[], s: { dentro: number; total: numb
     tag: 'estreno',
   }))
 }
+
+/** Recordatorio: comunicados con plazo en las próximas horas que aún no has respondido. */
+export function avisosPendientes(c: { id: string; title: string; deadline: string; penalty: boolean; options: string[] | null }, faltan: string[]): Aviso[] {
+  const hora = horaMadrid(c.deadline)
+  return faltan.map((member_id) => ({
+    member_id,
+    title: `⏰ Te falta ${c.options ? 'responder' : 'confirmar'}: ${c.title}`.slice(0, 120),
+    body: `Antes de las ${hora}${c.penalty ? '. Si no, pierdes 1 punto' : ''}. Es un toque.`,
+    url: `/?pestana=comunicados&id=${c.id}`,
+    tag: `pendiente-${c.id}`,
+  }))
+}

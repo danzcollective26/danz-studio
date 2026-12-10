@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { avisoPrestamo, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosReunion, hoyMadrid, mismoSecreto } from '../supabase/functions/avisos/logic.ts'
+import { avisoPrestamo, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, hoyMadrid, mismoSecreto } from '../supabase/functions/avisos/logic.ts'
 
 const p = (due_on: string) => ({ member_id: 'm', due_on, item: 'Altavoz' })
 
@@ -62,4 +62,11 @@ test('estreno: sin novedades no molesta al admin', () => {
   assert.equal(avisosEstreno(['a'], { dentro: 2, total: 9, opiniones: 0, fallos: 0, activos: 0 }).length, 0)
   const [aviso] = avisosEstreno(['a'], { dentro: 3, total: 9, opiniones: 2, fallos: 1, activos: 3 })
   assert.match(aviso.body, /3\/9 dentro · 3 activos ayer · 2 opiniones nuevas · 1 fallo/)
+})
+
+test('pendientes: recuerda a quien falta y avisa del punto', () => {
+  const a = avisosPendientes({ id: 'x', title: '¿Vienes?', deadline: '2026-12-10T19:00:00Z', penalty: true, options: ['Sí', 'No'] }, ['b'])
+  assert.equal(a.length, 1)
+  assert.match(a[0].title, /Te falta responder/)
+  assert.match(a[0].body, /20:00.*pierdes 1 punto/)
 })

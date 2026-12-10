@@ -172,7 +172,7 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpin
         <button type="button" className={`comunicado-aviso${sinLeer.some((c) => c.important) ? ' importante' : ''}`} onClick={() => onGo('comunicados')}>
           <span className="eyebrow">{sinLeer.length === 1 ? 'Comunicado sin leer' : `${sinLeer.length} comunicados sin leer`}</span>
           <strong>{sinLeer[0].title}</strong>
-          <span className="muted small">De {comunicados.nombre(sinLeer[0].author_id)} · toca para leerlo</span>
+          <span className="muted small">De {comunicados.nombre(sinLeer[0].author_id)} · {sinLeer[0].options ? 'toca para responder' : sinLeer[0].deadline ? 'toca para confirmar' : 'toca para leerlo'}</span>
         </button>
       )}
 
