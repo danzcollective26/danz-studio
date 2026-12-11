@@ -1079,3 +1079,10 @@ label.que-avisar-fila { display: flex; flex-direction: row; align-items: center;
 .citados-linea { display: flex; flex-direction: column; gap: 10px; }
 .citados-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .sin-margen { margin: 0; }
+
+/* ===== Cada día sus horas (D072) ===== */
+.dia-horas { display: flex; flex-direction: column; gap: 8px; padding: 12px; border-radius: 10px; background: #18181a; border: 1.5px solid #3a3a40; }
+.dia-horas.vacio { border-color: #ff9f5a; }
+.dia-horas-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 8px; }
+.dia-horas-cabeza strong { font-family: var(--display); font-size: 1.2rem; text-transform: uppercase; }
+.aviso-hora { margin: 0; color: #ff9f5a; }

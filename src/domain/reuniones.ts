@@ -124,7 +124,7 @@ export type Opcion = { id: string; starts_at: string }
 export type Voto = { option_id: string; member_id: string; answer: 'si' | 'quizas' | 'no' }
 export type Presencia = { member_id: string; place: 'estudio' | 'casa'; last_seen: string }
 
-export const HORAS_CITA = ['17:00', '18:00', '19:00', '20:00', '21:00', '22:00']
+export const HORAS_CITA = ['10:00', '11:00', '12:00', '13:00', '17:00', '18:00', '19:00', '20:00', '21:00', '22:00']
 export const MAX_FECHAS = 8
 const MESES = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre']
 
@@ -144,6 +144,12 @@ export function semanasDelMes(anio: number, mes0: number): (string | null)[][] {
 export const nombreMes = (anio: number, mes0: number) => `${MESES[mes0]} ${anio}`
 
 /** Cada día marcado × cada hora elegida, en orden y sin las que ya han pasado. */
+/** Cada día con sus propias horas (p. ej. sábado por la mañana y martes por la tarde), en orden y sin las pasadas. */
+export function opcionesPorDia(horasDia: Record<string, string[]>, ahora = Date.now()): { dia: string; hora: string; iso: string }[] {
+  const lista = Object.entries(horasDia).flatMap(([dia, horas]) => horas.map((hora) => ({ dia, hora, iso: desdeLocal(`${dia}T${hora}`) })))
+  return lista.filter((o) => Date.parse(o.iso) > ahora).sort((a, b) => a.iso.localeCompare(b.iso))
+}
+
 export function opcionesCita(dias: string[], horas: string[], ahora = Date.now()): { dia: string; hora: string; iso: string }[] {
   const lista = dias.flatMap((dia) => horas.map((hora) => ({ dia, hora, iso: desdeLocal(`${dia}T${hora}`) })))
   return lista.filter((o) => Date.parse(o.iso) > ahora).sort((a, b) => a.iso.localeCompare(b.iso))

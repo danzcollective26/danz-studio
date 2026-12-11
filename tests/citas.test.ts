@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { citados, estaCitado, opcionesCita, quienEsta, recuentoAsistencia, recuentoCita, semanasDelMes, textoActa, type Reunion } from '../src/domain/reuniones.ts'
+import { citados, estaCitado, opcionesCita, opcionesPorDia, quienEsta, recuentoAsistencia, recuentoCita, semanasDelMes, textoActa, type Reunion } from '../src/domain/reuniones.ts'
 
 test('el calendario empieza en lunes y rellena huecos', () => {
   const dic = semanasDelMes(2026, 11) // diciembre de 2026 empieza en martes
@@ -66,4 +66,10 @@ test('citados: la lista elegida o todo el colectivo', () => {
   assert.deepEqual(citados({ invitees: ['b', 'x'] }, ['a', 'b']), ['b'])
   assert.equal(estaCitado({ invitees: ['b'] }, 'a'), false)
   assert.equal(estaCitado({ invitees: null }, 'a'), true)
+})
+
+test('cada día con sus horas: sábado por la mañana y martes por la tarde', () => {
+  const ahora = Date.parse('2026-12-11T12:00:00Z')
+  const o = opcionesPorDia({ '2026-12-15': ['19:00', '20:00'], '2026-12-12': ['11:00', '12:00'], '2026-12-10': ['20:00'] }, ahora)
+  assert.deepEqual(o.map((x) => `${x.dia} ${x.hora}`), ['2026-12-12 11:00', '2026-12-12 12:00', '2026-12-15 19:00', '2026-12-15 20:00'])
 })
