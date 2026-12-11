@@ -6,8 +6,7 @@ import { InstallButton } from '../pwa/InstallButton'
 import type { useWelcome } from '../useWelcome'
 import type { NotaModo, Tab } from '../App'
 import { DANZ_APP_URL } from '../config'
-import { fechaCorta, plazo } from '../domain/material'
-import { fechaHora } from '../domain/reuniones'
+import { plazo } from '../domain/material'
 import { Tarea } from './Tarea'
 import { useLlamadas, enlaceSala } from './Llamada'
 import { useComunicados } from './Comunicados'
@@ -15,8 +14,9 @@ import { estadoDe } from '../domain/comunicados'
 import { Anillo, Portada } from '../brand/Portada'
 import { YeppoFlor } from '../brand/YeppoFlor'
 import { FichaReunion, useReunionViva } from './Reuniones'
+import { Resumen } from './Resumen'
 import {
-  IconoCaja, IconoCalendario, IconoVinilo, IconoGente, IconoMegafono, IconoCheck, IconoFlecha, IconoMicro, IconoPizarra, IconoPluma, IconoTelefono,
+  IconoCalendario, IconoVinilo, IconoGente, IconoMegafono, IconoCheck, IconoFlecha, IconoMicro, IconoPizarra, IconoPluma, IconoTelefono,
 } from '../brand/Iconos'
 
 type Welcome = ReturnType<typeof useWelcome>
@@ -113,7 +113,6 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpin
   const comunicados = useComunicados()
   const sinLeer = comunicados.lista.filter((c) => c.author_id !== member.id && estadoDe(comunicados.lecturas, c.id, member.id) !== 'leido')
   const primero = prestamos[0]
-  const plazoPrimero = primero ? plazo(primero.due_on) : null
   const task = welcome.tasks.find((item) => item.id === taskId)
 
   if (task) {
@@ -138,6 +137,21 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpin
         <p className="eyebrow">{settings.agentName}</p>
         <h1 className="titulo-grande">{greetingFor(settings, member.display_name)}</h1>
       </header>
+
+      {viva?.status === 'en_curso' && <FichaReunion viva={viva} onAbrir={onReunion} />}
+
+      <Resumen
+        memberId={member.id}
+        comunicados={{ total: sinLeer.length, importantes: sinLeer.filter((c) => c.important || c.options || c.deadline).length, primero: sinLeer[0]?.title }}
+        prestamos={{ total: prestamos.length, vencidos: prestamos.filter((p) => plazo(p.due_on).estado === 'tarde').length, primero: primero?.studio_items?.name }}
+        misiones={{ pendientes: pending.length, primera: destacada ? { id: destacada.id, title: destacada.title } : undefined }}
+        onIr={(d) => {
+          if (d.tab === 'mision' && d.id) setTaskId(d.id)
+          else if (d.tab === 'reuniones' && d.id) onReunion(d.id)
+          else if (d.tab === 'mesa' && d.id) onIdea(d.id)
+          else if (d.tab !== 'mision') onGo(d.tab)
+        }}
+      />
 
       {destacada && (
         <button type="button" className="destacada" onClick={() => setTaskId(destacada.id)}>
@@ -166,39 +180,6 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpin
       )}
 
       <InstallButton />
-
-      {sinLeer.length > 0 && (
-        <button type="button" className={`comunicado-aviso${sinLeer.some((c) => c.important) ? ' importante' : ''}`} onClick={() => onGo('comunicados')}>
-          <span className="eyebrow">{sinLeer.length === 1 ? 'Comunicado sin leer' : `${sinLeer.length} comunicados sin leer`}</span>
-          <strong>{sinLeer[0].title}</strong>
-          <span className="muted small">De {comunicados.nombre(sinLeer[0].author_id)} · {sinLeer[0].options ? 'toca para responder' : sinLeer[0].deadline ? 'toca para confirmar' : 'toca para leerlo'}</span>
-        </button>
-      )}
-
-
-      {viva && <FichaReunion viva={viva} onAbrir={onReunion} />}
-
-      {reunion && reunion.status !== 'en_curso' && viva?.id !== reunion.id && (
-        <button type="button" className="recordatorio" onClick={() => onReunion(reunion.id)}>
-          <IconoPizarra className="recordatorio-icono" />
-          <span className="recordatorio-texto">
-            <strong>{reunion.status === 'en_curso' ? `${reunion.title}: en marcha` : reunion.title}</strong>
-            <span>{reunion.status === 'en_curso' ? 'Entra a la sala' : fechaHora(reunion.scheduled_at)}</span>
-          </span>
-          <span className="pista-flecha" aria-hidden="true">›</span>
-        </button>
-      )}
-
-      {primero && plazoPrimero && (
-        <button type="button" className={`recordatorio ${plazoPrimero.estado}`} onClick={() => onGo('material')}>
-          <IconoCaja className="recordatorio-icono" />
-          <span className="recordatorio-texto">
-            <strong>{prestamos.length === 1 ? `Tienes «${primero.studio_items?.name ?? 'material'}»` : `Tienes ${prestamos.length} cosas prestadas`}</strong>
-            <span>{plazoPrimero.texto} · {fechaCorta(primero.due_on)}</span>
-          </span>
-          <span className="pista-flecha" aria-hidden="true">›</span>
-        </button>
-      )}
 
       <div className="seccion">
         <h2 className="seccion-titulo">Apuntar</h2>
