@@ -729,5 +729,40 @@ create temp table cita2 as select public.studio_meeting_propose('Fecha única', 
 reset role;
 select pg_temp.check((select status = 'preparada' and place is null from public.studio_meetings where id = (select id from cita2)), 'con una sola fecha queda fijada (y online sin lugar)');
 
+-- Confirmar asistencia (D070).
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select public.studio_meeting_rsvp((select id from cita2), 'casa');
+select public.studio_meeting_rsvp((select id from cita2), 'no');
+do $$ begin
+  perform public.studio_meeting_rsvp((select id from cita2), 'estudio');
+  raise exception 'FALLO: confirmó estudio en una reunión solo online';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  perform public.studio_meeting_rsvp((select id from cita), 'casa');
+  raise exception 'FALLO: confirmó una reunión que ya está en marcha';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.check((select count(*) = 1 and min(answer) = 'no' from public.studio_meeting_rsvps where member_id = '10000000-0000-0000-0000-00000000000a'), 'cambiar la respuesta no la duplica');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+do $$ begin
+  perform public.studio_meeting_rsvp((select id from cita2), 'casa');
+  raise exception 'FALLO: el VIP confirmó asistencia';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+select pg_temp.check((select count(*) from public.studio_meeting_rsvps) = 0, 'el VIP no ve las asistencias');
+reset role;
+
+-- Preferencias de avisos: cada uno las suyas.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+insert into public.studio_notify_prefs(member_id, prefs) values ('10000000-0000-0000-0000-00000000000c', '{"material": true}');
+update public.studio_notify_prefs set prefs = '{"material": false}' where member_id = '10000000-0000-0000-0000-00000000000c';
+do $$ begin
+  insert into public.studio_notify_prefs(member_id, prefs) values ('10000000-0000-0000-0000-00000000000a', '{}');
+  raise exception 'FALLO: cambió los avisos de otro';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select pg_temp.check((select count(*) from public.studio_notify_prefs) = 0, 'nadie ve los avisos de otro');
+reset role;
+
 rollback;
 \echo 'Permisos OK'

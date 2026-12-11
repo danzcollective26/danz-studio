@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { opcionesCita, quienEsta, recuentoCita, semanasDelMes, textoActa, type Reunion } from '../src/domain/reuniones.ts'
+import { opcionesCita, quienEsta, recuentoAsistencia, recuentoCita, semanasDelMes, textoActa, type Reunion } from '../src/domain/reuniones.ts'
 
 test('el calendario empieza en lunes y rellena huecos', () => {
   const dic = semanasDelMes(2026, 11) // diciembre de 2026 empieza en martes
@@ -52,4 +52,11 @@ test('el acta marca quién estuvo online', () => {
   const r: Reunion = { id: 'r', title: 'Reunión', scheduled_at: '2026-12-18T19:00:00Z', place: 'Estudio', status: 'cerrada', current_point: null, attendees: ['c', 'l'], summary: null, started_at: null, ended_at: null }
   const t = textoActa(r, [], [], (id) => (id === 'c' ? 'Cosa' : 'León'), ['l'])
   assert.match(t, /Estuvimos: Cosa, León \(online\)/)
+})
+
+test('asistencia: estudio, casa, no y quién falta por confirmar', () => {
+  const r = recuentoAsistencia([
+    { member_id: 'cosa', answer: 'estudio' }, { member_id: 'leon', answer: 'casa' }, { member_id: 'tomy', answer: 'no' }, { member_id: 'vip', answer: 'casa' },
+  ], ['cosa', 'leon', 'tomy', 'bau'])
+  assert.deepEqual(r, { estudio: ['cosa'], casa: ['leon'], no: ['tomy'], faltan: ['bau'] })
 })

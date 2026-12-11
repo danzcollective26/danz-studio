@@ -177,3 +177,13 @@ export function quienEsta(presencias: Presencia[], ahora = Date.now()) {
   const vivos = presencias.filter((p) => p.place === 'estudio' || conectado(p, ahora))
   return { estudio: vivos.filter((p) => p.place === 'estudio').map((p) => p.member_id), casa: vivos.filter((p) => p.place === 'casa').map((p) => p.member_id) }
 }
+
+// ——— Confirmar asistencia (D070) ———
+export type Asistencia = { member_id: string; answer: 'estudio' | 'casa' | 'no' }
+
+/** Quién va al estudio, quién se conecta desde casa, quién no puede y quién falta por confirmar. */
+export function recuentoAsistencia(respuestas: Asistencia[], miembros: string[]) {
+  const de = (a: Asistencia['answer']) => respuestas.filter((r) => r.answer === a && miembros.includes(r.member_id)).map((r) => r.member_id)
+  const respondieron = new Set(respuestas.map((r) => r.member_id))
+  return { estudio: de('estudio'), casa: de('casa'), no: de('no'), faltan: miembros.filter((m) => !respondieron.has(m)) }
+}
