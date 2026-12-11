@@ -90,7 +90,7 @@ function useIdeas() {
     let alive = true
     void supabase
       .from('studio_board_items')
-      .select('id, title, area, board_column, origin, studio_members(display_name)')
+      .select('id, title, area, board_column, origin, studio_members!studio_board_items_author_id_fkey(display_name)')
       .order('updated_at', { ascending: false })
       .limit(10)
       .then(({ data }) => { if (alive) setIdeas((data ?? []) as unknown as Idea[]) })

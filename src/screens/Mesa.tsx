@@ -84,7 +84,7 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
     if (!supabase) return
     const [{ data, error }, v, c, l] = await Promise.all([
       supabase.from('studio_board_items')
-        .select('id, title, summary, area, board_column, note_count, updated_at, origin, author_id, score, verdict, next_step, studio_members(display_name)')
+        .select('id, title, summary, area, board_column, note_count, updated_at, origin, author_id, score, verdict, next_step, studio_members!studio_board_items_author_id_fkey(display_name)')
         .order('updated_at', { ascending: false }).limit(200),
       supabase.from('studio_board_votes').select('item_id, member_id'),
       supabase.from('studio_board_comments').select('item_id'),

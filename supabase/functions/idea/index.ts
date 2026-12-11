@@ -29,7 +29,7 @@ Deno.serve(async (req) => {
   if (!apiKey) return json({ error: 'sin_clave' }, 503)
 
   const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
-  const { data: item } = await db.from('studio_board_items').select('id, title, summary, area, verdict, studio_members(display_name)').eq('id', body.id).maybeSingle()
+  const { data: item } = await db.from('studio_board_items').select('id, title, summary, area, verdict, studio_members!studio_board_items_author_id_fkey(display_name)').eq('id', body.id).maybeSingle()
   if (!item) return json({ error: 'not_found' }, 404)
   const { data: ultimo } = await db.from('studio_board_comments').select('created_at').eq('item_id', item.id).eq('kind', 'analisis')
     .order('created_at', { ascending: false }).limit(1).maybeSingle()
