@@ -165,7 +165,7 @@ Deno.serve(async (req) => {
 
   // Comunicado recién enviado: solo su autor puede pedir que se avise, y solo en los 10 primeros minutos.
   if (body?.accion === 'comunicado' && typeof body.id === 'string') {
-    const { data: c } = await db.from('studio_announcements').select('id, author_id, title, body, important, options, deadline, created_at, studio_members(display_name)').eq('id', body.id).maybeSingle()
+    const { data: c } = await db.from('studio_announcements').select('id, author_id, title, body, important, options, deadline, created_at, studio_members!studio_announcements_author_id_fkey(display_name)').eq('id', body.id).maybeSingle()
     if (!c || c.author_id !== memberId || Date.now() - Date.parse(c.created_at) > 10 * 60_000) return json({ error: 'forbidden' }, 403)
     const { data: equipo } = await db.from('studio_members').select('id').eq('active', true).in('role', ['admin', 'member'])
     const autor = (c.studio_members as { display_name?: string } | null)?.display_name ?? 'DANZ'
