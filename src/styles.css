@@ -1072,3 +1072,10 @@ input, select, textarea { min-width: 0; max-width: 100%; }
 .como-opcion.on strong { color: var(--acid); }
 label.que-avisar-fila { display: flex; flex-direction: row; align-items: center; text-align: left; font-weight: 400; }
 .que-avisar-fila input.interruptor { width: 46px; min-width: 46px; height: 28px; min-height: 0; padding: 0; border: 0; box-shadow: none; }
+
+/* ===== Citados (D071) ===== */
+.citados { display: flex; flex-direction: column; gap: 10px; }
+.citados-chips .chip:disabled { opacity: 1; cursor: default; }
+.citados-linea { display: flex; flex-direction: column; gap: 10px; }
+.citados-cabeza { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.sin-margen { margin: 0; }

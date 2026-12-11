@@ -82,7 +82,7 @@ Deno.serve(async (req) => {
     const hoy = hoyMadrid()
     const [prestamos, reuniones, equipo, misiones, eventos, respuestas] = await Promise.all([
       db.from('studio_loans').select('member_id, due_on, studio_items(name)').is('returned_at', null),
-      db.from('studio_meetings').select('title, scheduled_at, place, status').eq('status', 'preparada')
+      db.from('studio_meetings').select('title, scheduled_at, place, status, invitees').eq('status', 'preparada')
         .gte('scheduled_at', new Date(Date.now() - 2 * 3_600_000).toISOString()).lte('scheduled_at', new Date(Date.now() + 20 * 3_600_000).toISOString()),
       db.from('studio_members').select('id').eq('active', true).in('role', ['admin', 'member']),
       db.from('studio_tasks').select('member_id, title').is('completed_at', null).gte('created_at', new Date(Date.now() - 24 * 3_600_000).toISOString()),
@@ -96,8 +96,10 @@ Deno.serve(async (req) => {
       if (aviso) avisos.push(aviso)
     }
     const ids = ((equipo.data ?? []) as { id: string }[]).map((m) => m.id)
-    for (const r of (reuniones.data ?? []) as { title: string; scheduled_at: string; place: string | null }[]) {
-      if (hoyMadrid(new Date(r.scheduled_at)) === hoy) avisos.push(...avisosReunion(r, ids))
+    // Solo a los citados (D071); sin lista, a todo el colectivo.
+    const deCitados = (invitees: string[] | null) => (invitees?.length ? ids.filter((m) => invitees.includes(m)) : ids)
+    for (const r of (reuniones.data ?? []) as { title: string; scheduled_at: string; place: string | null; invitees: string[] | null }[]) {
+      if (hoyMadrid(new Date(r.scheduled_at)) === hoy) avisos.push(...avisosReunion(r, deCitados(r.invitees)))
     }
     for (const e of (eventos.data ?? []) as { id: string; title: string; starts_at: string; all_day: boolean; place: string | null }[]) {
       if (hoyMadrid(new Date(e.starts_at)) !== hoy) continue
@@ -115,24 +117,24 @@ Deno.serve(async (req) => {
       avisos.push(...avisosPendientes(c, ids.filter((m) => m !== c.author_id && !hechos.has(m))))
     }
     // Reuniones votándose con fechas aún por llegar: recordatorio a quien no ha votado (D067).
-    const { data: votando } = await db.from('studio_meetings').select('id, title, created_at').eq('status', 'propuesta')
+    const { data: votando } = await db.from('studio_meetings').select('id, title, created_at, invitees').eq('status', 'propuesta')
       .lte('created_at', new Date(Date.now() - 12 * 3_600_000).toISOString())
-    for (const r of (votando ?? []) as { id: string; title: string }[]) {
+    for (const r of (votando ?? []) as { id: string; title: string; invitees: string[] | null }[]) {
       const [{ data: futuras }, { data: votos }] = await Promise.all([
         db.from('studio_meeting_options').select('id').eq('meeting_id', r.id).gte('starts_at', new Date().toISOString()).limit(1),
         db.from('studio_meeting_votes').select('member_id').eq('meeting_id', r.id),
       ])
       if (!futuras?.length) continue
       const votaron = new Set(((votos ?? []) as { member_id: string }[]).map((v) => v.member_id))
-      avisos.push(...avisosVotar(r, ids.filter((m) => !votaron.has(m))))
+      avisos.push(...avisosVotar(r, deCitados(r.invitees).filter((m) => !votaron.has(m))))
     }
     // Reuniones con fecha en los próximos 7 días: recordatorio a quien no ha confirmado asistencia (D070).
-    const { data: conFecha } = await db.from('studio_meetings').select('id, title, scheduled_at').eq('status', 'preparada')
+    const { data: conFecha } = await db.from('studio_meetings').select('id, title, scheduled_at, invitees').eq('status', 'preparada')
       .gte('scheduled_at', new Date().toISOString()).lte('scheduled_at', new Date(Date.now() + 7 * 86_400_000).toISOString())
-    for (const r of (conFecha ?? []) as { id: string; title: string; scheduled_at: string }[]) {
+    for (const r of (conFecha ?? []) as { id: string; title: string; scheduled_at: string; invitees: string[] | null }[]) {
       const { data: rs } = await db.from('studio_meeting_rsvps').select('member_id').eq('meeting_id', r.id)
       const ya = new Set(((rs ?? []) as { member_id: string }[]).map((x) => x.member_id))
-      avisos.push(...avisosConfirmar(r, ids.filter((m) => !ya.has(m))))
+      avisos.push(...avisosConfirmar(r, deCitados(r.invitees).filter((m) => !ya.has(m))))
     }
     // Estreno (D063): resumen de las últimas 24 h solo para administradores.
     const desde = new Date(Date.now() - 24 * 3_600_000).toISOString()
@@ -200,7 +202,7 @@ Deno.serve(async (req) => {
   if (body?.accion === 'reunion' && typeof body.id === 'string' && ['propuesta', 'fijada', 'empieza'].includes(body.tipo)) {
     const tipo = body.tipo as 'propuesta' | 'fijada' | 'empieza'
     const [{ data: r }, { data: rol }] = await Promise.all([
-      db.from('studio_meetings').select('id, title, status, scheduled_at, created_at, created_by, fixed_at, started_at, started_by, studio_members!studio_meetings_created_by_fkey(display_name)').eq('id', body.id).maybeSingle(),
+      db.from('studio_meetings').select('id, title, status, scheduled_at, created_at, created_by, fixed_at, started_at, started_by, invitees, studio_members!studio_meetings_created_by_fkey(display_name)').eq('id', body.id).maybeSingle(),
       asUser.rpc('studio_current_role'),
     ])
     const reciente = (iso: string | null) => Boolean(iso) && Date.now() - Date.parse(iso as string) < 10 * 60_000
@@ -213,6 +215,9 @@ Deno.serve(async (req) => {
     if (!permitido) return json({ error: 'forbidden' }, 403)
     const { data: equipo } = await db.from('studio_members').select('id').eq('active', true).in('role', ['admin', 'member'])
     let destinatarios = ((equipo ?? []) as { id: string }[]).map((m) => m.id)
+    // Solo los citados (D071); sin lista, todo el colectivo.
+    const invitees = r.invitees as string[] | null
+    if (invitees?.length) destinatarios = destinatarios.filter((m) => invitees.includes(m))
     if (tipo === 'empieza') {
       const { data: dentro } = await db.from('studio_meeting_presence').select('member_id').eq('meeting_id', r.id)
       const ya = new Set(((dentro ?? []) as { member_id: string }[]).map((p) => p.member_id))
