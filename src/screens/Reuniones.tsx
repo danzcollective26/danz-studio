@@ -9,6 +9,7 @@ import { hoyMadrid } from '../domain/material'
 import { IconoCalendario, IconoCheck, IconoDebate, IconoPausa, IconoPizarra, IconoVideo } from '../brand/Iconos'
 import { enlaceSala } from './Llamada'
 import { useCapa } from '../atras'
+import { normalizarHora } from '../domain/resumen'
 
 type MiembroBreve = { id: string; display_name: string }
 type Idea = { id: string; title: string; board_column: string }
@@ -183,15 +184,28 @@ function Horas({ elegidas, onCambiar, varias }: { elegidas: string[]; onCambiar:
   const [otra, setOtra] = useState('')
   const lista = [...new Set([...HORAS_CITA, ...elegidas])].sort()
   const tocar = (h: string) => onCambiar(varias ? (elegidas.includes(h) ? elegidas.filter((x) => x !== h) : [...elegidas, h].sort()) : [h])
+  // Hora escrita a mano (D073): 19, 19:30, 1930, 7.30…
+  const anadir = () => {
+    const h = normalizarHora(otra)
+    if (!h) return
+    onCambiar(varias ? [...new Set([...elegidas, h])].sort() : [h])
+    setOtra('')
+  }
   return (
     <div className="horas">
       <div className="chips">
         {lista.map((h) => <button key={h} type="button" className={elegidas.includes(h) ? 'chip on' : 'chip'} aria-pressed={elegidas.includes(h)} onClick={() => tocar(h)}>{h}</button>)}
       </div>
       <div className="fila-anadir">
-        <input type="time" value={otra} onChange={(e) => setOtra(e.target.value)} aria-label="Otra hora" step={900} />
-        <button type="button" className="button ghost" disabled={!otra} onClick={() => { if (otra) { tocar(otra); setOtra('') } }}>+ Otra hora</button>
+        <input
+          type="text" inputMode="numeric" value={otra} placeholder="Escribe la hora: 19:30" aria-label="Escribe otra hora" maxLength={6}
+          className={otra && !normalizarHora(otra) ? 'hora-mal' : undefined}
+          onChange={(e) => setOtra(e.target.value)}
+          onKeyDown={(e) => { if (e.key === 'Enter') { e.preventDefault(); anadir() } }}
+        />
+        <button type="button" className="button ghost" disabled={!normalizarHora(otra)} onClick={anadir}>+ Añadir</button>
       </div>
+      {otra && !normalizarHora(otra) && <p className="small aviso-hora">Escribe la hora así: 19, 19:30 o 1930.</p>}
     </div>
   )
 }
