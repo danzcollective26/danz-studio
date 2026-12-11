@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase, type Member } from '../supabase'
 import {
   HORAS_CITA, MAX_FECHAS, aLocal, desdeLocal, diaLargo, duracionReal, errorReunion, fechaHora, hora, minutosTotales, nombreMes,
-  citados, estaCitado, opcionesCita, quienEsta, recuentoAsistencia, recuentoCita, reloj, semanasDelMes, textoActa, tiempoPunto,
+  citados, estaCitado, opcionesCita, opcionesPorDia, quienEsta, recuentoAsistencia, recuentoCita, reloj, semanasDelMes, textoActa, tiempoPunto,
   type Acuerdo, type Asistencia, type Opcion, type Presencia, type Punto, type Reunion, type Voto,
 } from '../domain/reuniones'
 import { hoyMadrid } from '../domain/material'
@@ -233,6 +233,9 @@ function Proponer({ member, base, onVolver, onCreada }: { member: Member; base: 
   const [titulo, setTitulo] = useState('Reunión del colectivo')
   const [dias, setDias] = useState<string[]>([])
   const [horas, setHoras] = useState<string[]>(['20:00'])
+  // Votando, cada día tiene sus propias horas (D072).
+  const [horasDia, setHorasDia] = useState<Record<string, string[]>>({})
+  const [ultimas, setUltimas] = useState<string[]>(['20:00'])
   const [modo, setModo] = useState<'mixta' | 'online'>('mixta')
   const [lugar, setLugar] = useState('Estudio')
   const [temas, setTemas] = useState('')
@@ -243,8 +246,20 @@ function Proponer({ member, base, onVolver, onCreada }: { member: Member; base: 
   const elegirComo = (c: 'fija' | 'votar') => {
     setComo(c)
     if (c === 'fija') { setDias((d) => d.slice(0, 1)); setHoras((h) => h.slice(0, 1).length ? h.slice(0, 1) : ['20:00']) }
+    else setHorasDia(Object.fromEntries(dias.map((d) => [d, horasDia[d] ?? horas])))
   }
-  const opciones = opcionesCita(dias, horas)
+  // Al marcar un día nuevo, se le ponen las últimas horas que elegiste; luego las cambias para ese día.
+  const cambiarDias = (nuevos: string[]) => {
+    setDias(nuevos)
+    if (como === 'votar') setHorasDia((h) => Object.fromEntries(nuevos.map((d) => [d, h[d] ?? ultimas])))
+  }
+  const cambiarHorasDia = (dia: string, h: string[]) => {
+    setHorasDia((prev) => ({ ...prev, [dia]: h }))
+    if (h.length) setUltimas(h)
+  }
+  const opciones = como === 'votar'
+    ? opcionesPorDia(Object.fromEntries(dias.map((d) => [d, horasDia[d] ?? []])))
+    : opcionesCita(dias, horas)
   const demasiadas = opciones.length > MAX_FECHAS
 
   async function enviar(event: FormEvent) {
@@ -285,12 +300,29 @@ function Proponer({ member, base, onVolver, onCreada }: { member: Member; base: 
 
       <div className="seccion">
         <h2 className="seccion-titulo sin-margen">{como === 'fija' ? '¿Qué día?' : '¿Qué días?'} <span>{como === 'fija' ? 'toca uno' : 'marca varios'}</span></h2>
-        <Calendario marcados={dias} onCambiar={setDias} varios={como === 'votar'} />
+        <Calendario marcados={dias} onCambiar={cambiarDias} varios={como === 'votar'} />
       </div>
-      <div className="seccion">
-        <h2 className="seccion-titulo sin-margen">¿A qué hora? <span>{como === 'fija' ? 'una' : 'una o varias'}</span></h2>
-        <Horas elegidas={horas} onCambiar={setHoras} varias={como === 'votar'} />
-      </div>
+      {como === 'fija' ? (
+        <div className="seccion">
+          <h2 className="seccion-titulo sin-margen">¿A qué hora? <span>una</span></h2>
+          <Horas elegidas={horas} onCambiar={setHoras} varias={false} />
+        </div>
+      ) : (
+        <div className="seccion">
+          <h2 className="seccion-titulo sin-margen">¿A qué horas? <span>cada día las suyas</span></h2>
+          {dias.length === 0 && <p className="muted small">Marca primero los días en el calendario.</p>}
+          {[...dias].sort().map((dia) => (
+            <div key={dia} className={`dia-horas${(horasDia[dia] ?? []).length ? '' : ' vacio'}`}>
+              <div className="dia-horas-cabeza">
+                <strong>{diaLargo(desdeLocal(`${dia}T12:00`))}</strong>
+                <button type="button" className="mini" aria-label={`Quitar el ${diaLargo(desdeLocal(`${dia}T12:00`))}`} onClick={() => cambiarDias(dias.filter((d) => d !== dia))}>✕</button>
+              </div>
+              <Horas elegidas={horasDia[dia] ?? []} onCambiar={(h) => cambiarHorasDia(dia, h)} varias />
+              {!(horasDia[dia] ?? []).length && <p className="small aviso-hora">Elige al menos una hora para este día.</p>}
+            </div>
+          ))}
+        </div>
+      )}
 
       {opciones.length > 0 && (
         <div className={`cita-resumen${demasiadas ? ' mal' : ''}`}>
