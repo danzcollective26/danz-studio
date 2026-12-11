@@ -19,6 +19,7 @@ import { Carta } from './screens/Carta'
 import { Guia, contarGuia, guiaVista } from './screens/Guia'
 import { Llamada } from './screens/Llamada'
 import { Opinion } from './screens/Opinion'
+import { AvisosImportantes } from './screens/AvisosCard'
 import { contarPantalla, escucharFallos, estrenoMiembro, estrenoPantalla } from './estreno'
 import { useWelcome } from './useWelcome'
 import { IconoCaja, IconoDebate, IconoNota, IconoPizarra, IconoBandera } from './brand/Iconos'
@@ -232,6 +233,7 @@ export function App() {
         ))}
       </nav>
       {opinion && <Opinion member={member} screen={tab} onClose={() => setOpinion(false)} />}
+      {!letterOpen && !opinion && <AvisosImportantes />}
       {salir && (
         <div className="salir-fondo" role="dialog" aria-modal="true" aria-labelledby="salir-titulo">
           <div className="salir-caja">

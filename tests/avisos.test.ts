@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { avisoPrestamo, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, hoyMadrid, mismoSecreto, avisosReunionCita, avisosVotar } from '../supabase/functions/avisos/logic.ts'
+import { avisoPrestamo, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, hoyMadrid, mismoSecreto, avisosReunionCita, avisosVotar, avisosConfirmar, comunicadoAvisa, categoria, quiere } from '../supabase/functions/avisos/logic.ts'
 
 const p = (due_on: string) => ({ member_id: 'm', due_on, item: 'Altavoz' })
 
@@ -87,4 +87,30 @@ test('reuniones con cita: propuesta, fijada y empieza, nunca a quien la lanza', 
   assert.match(f[0].body, /20:00/)
   assert.match(avisosReunionCita('empieza', r, ['leon'], 'cosa')[0].body, /desde casa/)
   assert.equal(avisosVotar({ id: 'r1', title: 'Reunión' }, ['leon'])[0].tag, 'votar-r1')
+})
+
+test('solo decisiones importantes: comunicados importantes, con respuesta o con plazo; confirmar asistencia', () => {
+  assert.equal(comunicadoAvisa({ important: false, options: null, deadline: null }), false)
+  assert.equal(comunicadoAvisa({ important: true, options: null, deadline: null }), true)
+  assert.equal(comunicadoAvisa({ important: false, options: ['Sí', 'No'], deadline: null }), true)
+  assert.equal(comunicadoAvisa({ important: false, options: [], deadline: '2026-12-20T10:00:00Z' }), true)
+  const a = avisosConfirmar({ id: 'r1', title: 'Reunión', scheduled_at: '2026-12-15T19:00:00Z' }, ['leon'])
+  assert.match(a[0].title, /Confirma tu asistencia/)
+  assert.match(a[0].body, /martes 15 a las 20:00/)
+  assert.equal(a[0].url, '/?pestana=reuniones&id=r1')
+})
+
+test('cada uno elige sus avisos; votación y fecha fijada llegan siempre', () => {
+  assert.equal(categoria('reunion-fijada-r1'), 'siempre')
+  assert.equal(categoria('reunion-propuesta-r1'), 'siempre')
+  assert.equal(categoria('reunion-empieza-r1'), 'empieza')
+  assert.equal(categoria('reunion-2026-12-15T19:00:00Z'), 'recordatorios')
+  assert.equal(categoria('comunicado-normal-c1'), 'comunicados_todos')
+  assert.equal(categoria('pendiente-c1'), 'comunicados')
+  assert.equal(quiere({ eventos: false, recordatorios: false }, 'reunion-fijada-r1'), true)
+  assert.equal(quiere(null, 'evento-e1'), true)
+  assert.equal(quiere(null, 'prestamo-JBL'), false)
+  assert.equal(quiere({ material: true }, 'prestamo-JBL'), true)
+  assert.equal(quiere({ eventos: false }, 'evento-e1'), false)
+  assert.equal(avisosComunicado({ id: 'c', title: 't', body: 'b', important: false, autor: 'Cosa', normal: true }, ['a'], 'x')[0].tag, 'comunicado-normal-c')
 })

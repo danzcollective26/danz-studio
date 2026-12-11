@@ -110,7 +110,7 @@ export function Yo({ member, onVolver, onOpinion }: { member: Member; onVolver: 
       </form>
 
       {member.role !== 'vip' && <AtajoIphone />}
-      <AvisosCard />
+      <AvisosCard memberId={member.id} />
       {member.role === 'admin' && <FotosCartas />}
       {member.role === 'admin' && <PuntosAdmin member={member} />}
       {member.role === 'admin' && <Copias />}

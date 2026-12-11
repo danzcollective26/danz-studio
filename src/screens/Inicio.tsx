@@ -10,7 +10,6 @@ import { fechaCorta, plazo } from '../domain/material'
 import { fechaHora } from '../domain/reuniones'
 import { Tarea } from './Tarea'
 import { useLlamadas, enlaceSala } from './Llamada'
-import { AvisosCard } from './AvisosCard'
 import { useComunicados } from './Comunicados'
 import { estadoDe } from '../domain/comunicados'
 import { Anillo, Portada } from '../brand/Portada'
@@ -113,8 +112,6 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpin
   const viva = useReunionViva(member.id)
   const comunicados = useComunicados()
   const sinLeer = comunicados.lista.filter((c) => c.author_id !== member.id && estadoDe(comunicados.lecturas, c.id, member.id) !== 'leido')
-  const [sinSugerencia, setSinSugerencia] = useState(() => { try { return localStorage.getItem('danz-avisos-sugerencia') === 'no' } catch { return false } })
-  const cerrarSugerencia = () => { setSinSugerencia(true); try { localStorage.setItem('danz-avisos-sugerencia', 'no') } catch { /* sin almacenamiento */ } }
   const primero = prestamos[0]
   const plazoPrimero = primero ? plazo(primero.due_on) : null
   const task = welcome.tasks.find((item) => item.id === taskId)
@@ -178,11 +175,10 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpin
         </button>
       )}
 
-      {!sinSugerencia && <AvisosCard compacta onCerrar={cerrarSugerencia} />}
 
       {viva && <FichaReunion viva={viva} onAbrir={onReunion} />}
 
-      {reunion && reunion.status !== 'en_curso' && (
+      {reunion && reunion.status !== 'en_curso' && viva?.id !== reunion.id && (
         <button type="button" className="recordatorio" onClick={() => onReunion(reunion.id)}>
           <IconoPizarra className="recordatorio-icono" />
           <span className="recordatorio-texto">

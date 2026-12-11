@@ -1,11 +1,12 @@
-// Edge Function: avisos en el móvil (Web Push).
+// Edge Function: avisos en el móvil (Web Push). Cada uno elige qué le avisa (D070); la votación
+// de fecha y la fecha fijada de una reunión llegan siempre a todos.
 // - Un miembro puede pedir un aviso de prueba para su propio móvil.
 // - La tarea diaria de Supabase (con su secreto) envía los recordatorios del día.
 // Las claves VAPID y el secreto de la tarea diaria viven en Supabase Vault (nunca en Git);
 // solo la clave de servicio puede leerlos, con la función studio_avisos_config().
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
 import * as webpush from 'jsr:@negrel/webpush@0.5.0'
-import { avisoPrestamo, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, avisosReunionCita, avisosVotar, hoyMadrid, mismoSecreto, type Aviso } from './logic.ts'
+import { avisoPrestamo, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, avisosConfirmar, avisosReunionCita, avisosVotar, comunicadoAvisa, hoyMadrid, mismoSecreto, quiere, type Aviso, type Preferencias } from './logic.ts'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -37,8 +38,14 @@ type Fila = { id: string; member_id: string; endpoint: string; p256dh: string; a
 async function enviar(db: ReturnType<typeof createClient>, vapid: string, avisos: Aviso[]) {
   if (!avisos.length) return { enviados: 0, fallidos: 0 }
   const miembros = [...new Set(avisos.map((a) => a.member_id))]
-  const { data } = await db.from('studio_push_subscriptions').select('id, member_id, endpoint, p256dh, auth').in('member_id', miembros)
+  const [{ data }, { data: prefsFilas }] = await Promise.all([
+    db.from('studio_push_subscriptions').select('id, member_id, endpoint, p256dh, auth').in('member_id', miembros),
+    db.from('studio_notify_prefs').select('member_id, prefs').in('member_id', miembros),
+  ])
   const subs = (data ?? []) as Fila[]
+  const prefs = new Map(((prefsFilas ?? []) as { member_id: string; prefs: Preferencias }[]).map((p) => [p.member_id, p.prefs]))
+  // Cada uno recibe solo lo que ha elegido (lo importante viene de serie).
+  avisos = avisos.filter((a) => quiere(prefs.get(a.member_id), a.tag))
   const server = await appServer(vapid)
   let enviados = 0
   let fallidos = 0
@@ -119,6 +126,14 @@ Deno.serve(async (req) => {
       const votaron = new Set(((votos ?? []) as { member_id: string }[]).map((v) => v.member_id))
       avisos.push(...avisosVotar(r, ids.filter((m) => !votaron.has(m))))
     }
+    // Reuniones con fecha en los próximos 7 días: recordatorio a quien no ha confirmado asistencia (D070).
+    const { data: conFecha } = await db.from('studio_meetings').select('id, title, scheduled_at').eq('status', 'preparada')
+      .gte('scheduled_at', new Date().toISOString()).lte('scheduled_at', new Date(Date.now() + 7 * 86_400_000).toISOString())
+    for (const r of (conFecha ?? []) as { id: string; title: string; scheduled_at: string }[]) {
+      const { data: rs } = await db.from('studio_meeting_rsvps').select('member_id').eq('meeting_id', r.id)
+      const ya = new Set(((rs ?? []) as { member_id: string }[]).map((x) => x.member_id))
+      avisos.push(...avisosConfirmar(r, ids.filter((m) => !ya.has(m))))
+    }
     // Estreno (D063): resumen de las últimas 24 h solo para administradores.
     const desde = new Date(Date.now() - 24 * 3_600_000).toISOString()
     const [admins, opiniones, logins, activos] = await Promise.all([
@@ -148,11 +163,12 @@ Deno.serve(async (req) => {
 
   // Comunicado recién enviado: solo su autor puede pedir que se avise, y solo en los 10 primeros minutos.
   if (body?.accion === 'comunicado' && typeof body.id === 'string') {
-    const { data: c } = await db.from('studio_announcements').select('id, author_id, title, body, important, created_at, studio_members(display_name)').eq('id', body.id).maybeSingle()
+    const { data: c } = await db.from('studio_announcements').select('id, author_id, title, body, important, options, deadline, created_at, studio_members(display_name)').eq('id', body.id).maybeSingle()
     if (!c || c.author_id !== memberId || Date.now() - Date.parse(c.created_at) > 10 * 60_000) return json({ error: 'forbidden' }, 403)
     const { data: equipo } = await db.from('studio_members').select('id').eq('active', true).in('role', ['admin', 'member'])
     const autor = (c.studio_members as { display_name?: string } | null)?.display_name ?? 'DANZ'
-    const avisos = avisosComunicado({ id: c.id, title: c.title, body: c.body, important: c.important, autor }, ((equipo ?? []) as { id: string }[]).map((m) => m.id), memberId)
+    // Los importantes (o con respuesta o plazo) llegan de serie; los normales, solo a quien los pide.
+    const avisos = avisosComunicado({ id: c.id, title: c.title, body: c.body, important: c.important, autor, normal: !comunicadoAvisa(c) }, ((equipo ?? []) as { id: string }[]).map((m) => m.id), memberId)
     return json({ ok: true, ...(await enviar(db, vapid, avisos)) })
   }
 
@@ -209,7 +225,7 @@ Deno.serve(async (req) => {
 
   if (body?.accion !== 'probar') return json({ error: 'accion' }, 400)
   const resultado = await enviar(db, vapid, [{
-    member_id: memberId, title: '¡Funciona! 🌼', body: 'Así te llegarán los avisos de DANZ Studio: devoluciones, reuniones y misiones.', url: '/', tag: 'prueba',
+    member_id: memberId, title: '¡Funciona! 🌼', body: 'Así te llegarán los avisos de DANZ Studio. En Yo eliges cuáles quieres.', url: '/', tag: 'prueba',
   }])
   return json({ ok: true, ...resultado })
 })

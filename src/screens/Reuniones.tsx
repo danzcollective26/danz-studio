@@ -2,8 +2,8 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase, type Member } from '../supabase'
 import {
   HORAS_CITA, MAX_FECHAS, aLocal, desdeLocal, diaLargo, duracionReal, errorReunion, fechaHora, hora, minutosTotales, nombreMes,
-  opcionesCita, quienEsta, recuentoCita, reloj, semanasDelMes, textoActa, tiempoPunto,
-  type Acuerdo, type Opcion, type Presencia, type Punto, type Reunion, type Voto,
+  opcionesCita, quienEsta, recuentoAsistencia, recuentoCita, reloj, semanasDelMes, textoActa, tiempoPunto,
+  type Acuerdo, type Asistencia, type Opcion, type Presencia, type Punto, type Reunion, type Voto,
 } from '../domain/reuniones'
 import { hoyMadrid } from '../domain/material'
 import { IconoCalendario, IconoCheck, IconoDebate, IconoPausa, IconoPizarra, IconoVideo } from '../brand/Iconos'
@@ -205,6 +205,12 @@ function Proponer({ onVolver, onCreada }: { onVolver: () => void; onCreada: (id:
   const [temas, setTemas] = useState('')
   const [enviando, setEnviando] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [como, setComo] = useState<'fija' | 'votar'>('fija')
+  // Con fecha fija se elige un día y una hora; votando, varios.
+  const elegirComo = (c: 'fija' | 'votar') => {
+    setComo(c)
+    if (c === 'fija') { setDias((d) => d.slice(0, 1)); setHoras((h) => h.slice(0, 1).length ? h.slice(0, 1) : ['20:00']) }
+  }
   const opciones = opcionesCita(dias, horas)
   const demasiadas = opciones.length > MAX_FECHAS
 
@@ -227,22 +233,34 @@ function Proponer({ onVolver, onCreada }: { onVolver: () => void; onCreada: (id:
       <header className="hero">
         <p className="eyebrow">Paso 1 de 3 · Proponer</p>
         <h1 className="titulo-grande">Nueva reunión</h1>
-        <p className="muted">No empieza nada todavía: primero el colectivo vota la fecha.</p>
+        <p className="muted">No empieza nada todavía: se avisa a todos y cada uno confirma o vota.</p>
       </header>
       <label>Nombre<input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120} /></label>
 
       <div className="seccion">
-        <h2 className="seccion-titulo sin-margen">¿Qué días? <span>marca uno o varios</span></h2>
-        <Calendario marcados={dias} onCambiar={setDias} varios />
+        <h2 className="seccion-titulo sin-margen">¿Cómo se decide la fecha?</h2>
+        <div className="como-fecha" role="radiogroup" aria-label="Cómo se decide la fecha">
+          <button type="button" role="radio" aria-checked={como === 'fija'} className={`como-opcion${como === 'fija' ? ' on' : ''}`} onClick={() => elegirComo('fija')}>
+            <strong>📌 Fecha fija</strong><span>Eliges día y hora y se avisa a todos para que confirmen.</span>
+          </button>
+          <button type="button" role="radio" aria-checked={como === 'votar'} className={`como-opcion${como === 'votar' ? ' on' : ''}`} onClick={() => elegirComo('votar')}>
+            <strong>🗳️ Que voten</strong><span>Propones varias fechas y cada uno vota cuál le viene. Luego fijas la ganadora.</span>
+          </button>
+        </div>
+      </div>
+
+      <div className="seccion">
+        <h2 className="seccion-titulo sin-margen">{como === 'fija' ? '¿Qué día?' : '¿Qué días?'} <span>{como === 'fija' ? 'toca uno' : 'marca varios'}</span></h2>
+        <Calendario marcados={dias} onCambiar={setDias} varios={como === 'votar'} />
       </div>
       <div className="seccion">
-        <h2 className="seccion-titulo sin-margen">¿A qué hora? <span>una o varias</span></h2>
-        <Horas elegidas={horas} onCambiar={setHoras} varias />
+        <h2 className="seccion-titulo sin-margen">¿A qué hora? <span>{como === 'fija' ? 'una' : 'una o varias'}</span></h2>
+        <Horas elegidas={horas} onCambiar={setHoras} varias={como === 'votar'} />
       </div>
 
       {opciones.length > 0 && (
         <div className={`cita-resumen${demasiadas ? ' mal' : ''}`}>
-          <strong>{opciones.length === 1 ? 'Una sola fecha: quedará fijada' : `${opciones.length} fechas para votar`}</strong>
+          <strong>{opciones.length === 1 ? (como === 'votar' ? 'Solo hay una fecha: quedará fijada (marca más para votar)' : 'Quedará fijada y se avisará a todos') : `${opciones.length} fechas para votar`}</strong>
           <span className="muted small">{demasiadas ? `Como mucho ${MAX_FECHAS}. Quita algún día u hora.` : opciones.map((o) => `${diaLargo(o.iso)} ${o.hora}`).join(' · ')}</span>
         </div>
       )}
@@ -261,7 +279,7 @@ function Proponer({ onVolver, onCreada }: { onVolver: () => void; onCreada: (id:
       </label>
       {error && <p role="alert" className="alert">{error}</p>}
       <button className="button grande" disabled={enviando || !opciones.length || demasiadas || !titulo.trim()}>
-        {enviando ? 'Enviando…' : opciones.length === 1 ? 'Fijar la reunión y avisar' : opciones.length ? `Enviar las ${opciones.length} fechas a votación` : 'Marca al menos un día'}
+        {enviando ? 'Enviando…' : opciones.length === 1 ? '📌 Fijar la reunión y avisar a todos' : opciones.length ? `🗳️ Enviar las ${opciones.length} fechas a votación` : 'Marca al menos un día'}
       </button>
     </form>
   )
@@ -277,9 +295,10 @@ function useReunion(id: string) {
   const [votos, setVotos] = useState<Voto[]>([])
   const [presencias, setPresencias] = useState<Presencia[]>([])
   const [vivo, setVivo] = useState<EnVivo[]>([])
+  const [asistencia, setAsistencia] = useState<Asistencia[]>([])
   const recargar = useCallback(async () => {
     if (!supabase) return
-    const [r, p, a, o, v, pr, l] = await Promise.all([
+    const [r, p, a, o, v, pr, l, rs] = await Promise.all([
       supabase.from('studio_meetings').select('*').eq('id', id).maybeSingle(),
       supabase.from('studio_meeting_points').select('id, position, title, minutes, status, outcome, started_at, ended_at, board_item_id').eq('meeting_id', id).order('position'),
       supabase.from('studio_meeting_actions').select('id, point_id, text, owner_member_id, due_on').eq('meeting_id', id).order('created_at'),
@@ -287,7 +306,9 @@ function useReunion(id: string) {
       supabase.from('studio_meeting_votes').select('option_id, member_id, answer').eq('meeting_id', id),
       supabase.from('studio_meeting_presence').select('member_id, place, last_seen').eq('meeting_id', id),
       supabase.from('studio_meeting_live').select('id, point_id, member_id, kind, body, resolved_at, created_at').eq('meeting_id', id).order('created_at', { ascending: false }).limit(80),
+      supabase.from('studio_meeting_rsvps').select('member_id, answer').eq('meeting_id', id),
     ])
+    setAsistencia((rs.data ?? []) as Asistencia[])
     setReunion((r.data ?? null) as Reunion | null)
     setPuntos((p.data ?? []) as Punto[])
     setAcuerdos((a.data ?? []) as Acuerdo[])
@@ -303,7 +324,7 @@ function useReunion(id: string) {
     const t = window.setInterval(() => { if (document.visibilityState === 'visible') void recargar() }, reunion.status === 'en_curso' ? 5000 : 20000)
     return () => window.clearInterval(t)
   }, [reunion?.status, recargar])
-  return { reunion, puntos, acuerdos, opciones, votos, presencias, vivo, recargar }
+  return { reunion, puntos, acuerdos, opciones, votos, presencias, vivo, asistencia, recargar }
 }
 
 function Detalle({ id, member, base, onVolver }: { id: string; member: Member; base: Base; onVolver: () => void }) {
@@ -480,7 +501,7 @@ function Preparar({ member, base, datos, onVolver, error, setError }: DetallePro
   return (
     <section className="stack">
       <button type="button" className="volver" onClick={() => { void guardarDatos(); onVolver() }}>‹ Reuniones</button>
-      <p className="eyebrow">Paso 3 de 3 · Preparar el orden del día</p>
+      <p className="eyebrow">Con fecha · confirmad asistencia y preparad el orden del día</p>
 
       <div className="cita-fijada">
         <IconoCalendario className="cita-fijada-icono" />
@@ -497,6 +518,7 @@ function Preparar({ member, base, datos, onVolver, error, setError }: DetallePro
           <button type="button" className="button" onClick={() => void guardarFecha()}>Guardar fecha y avisar</button>
         </div>
       )}
+      <Confirmar member={member} base={base} datos={datos} setError={setError} />
       {reunion.description && <p className="cita-temas">{reunion.description}</p>}
 
       <label>Nombre<input value={titulo} onChange={(e) => setTitulo(e.target.value)} onBlur={() => void guardarDatos()} maxLength={120} /></label>
@@ -551,6 +573,41 @@ function Preparar({ member, base, datos, onVolver, error, setError }: DetallePro
       </div>
       {gestiona && <button type="button" className="agente-borrar" onClick={() => void borrar()}>Borrar esta reunión</button>}
     </section>
+  )
+}
+
+const RESPUESTAS_ASISTENCIA: { id: Asistencia['answer']; label: string }[] = [
+  { id: 'estudio', label: '🏢 Voy al estudio' },
+  { id: 'casa', label: '🏠 Me conecto desde casa' },
+  { id: 'no', label: '❌ No puedo' },
+]
+
+/** Confirmar asistencia (D070): cada uno dice si va, se conecta o no puede; todos ven quién falta. */
+function Confirmar({ member, base, datos, setError }: Pick<DetalleProps, 'member' | 'base' | 'datos' | 'setError'>) {
+  const { reunion, asistencia } = datos
+  const mia = asistencia.find((a) => a.member_id === member.id)?.answer
+  const r = recuentoAsistencia(asistencia, base.miembros.map((m) => m.id))
+  const opciones = RESPUESTAS_ASISTENCIA.filter((o) => reunion.mode !== 'online' || o.id !== 'estudio')
+  async function responder(answer: Asistencia['answer']) {
+    if (!supabase) return
+    const { error } = await supabase.rpc('studio_meeting_rsvp', { p_meeting: reunion.id, p_answer: answer })
+    if (error) setError(errorReunion(error.message)); else { setError(null); void datos.recargar() }
+  }
+  return (
+    <div className={`card asistencia${mia ? '' : ' pendiente'}`}>
+      <p className="ficha-label">{mia ? 'Tu asistencia' : '✋ Confirma tu asistencia'}</p>
+      <div className="asistencia-botones" role="group" aria-label="¿Vienes a la reunión?">
+        {opciones.map((o) => (
+          <button key={o.id} type="button" className={`chip asistencia-${o.id}${mia === o.id ? ' on' : ''}`} aria-pressed={mia === o.id} onClick={() => void responder(o.id)}>{o.label}</button>
+        ))}
+      </div>
+      <div className="asistencia-grupos">
+        {reunion.mode !== 'online' && <p className="small"><strong>🏢 Estudio · {r.estudio.length}</strong> {r.estudio.map(base.nombre).join(', ')}</p>}
+        <p className="small"><strong>🏠 Desde casa · {r.casa.length}</strong> {r.casa.map(base.nombre).join(', ')}</p>
+        <p className="small"><strong>❌ No pueden · {r.no.length}</strong> {r.no.map(base.nombre).join(', ')}</p>
+        {r.faltan.length > 0 && <p className="small muted">Faltan por confirmar: {r.faltan.map(base.nombre).join(', ')}</p>}
+      </div>
+    </div>
   )
 }
 
@@ -895,7 +952,7 @@ function Acta({ base, datos, onVolver }: DetalleProps) {
 
 // ——— Ficha en directo para la Mesa e Inicio ———
 
-type Viva = { id: string; title: string; status: 'propuesta' | 'en_curso'; scheduled_at: string; mode: string | null; place: string | null; current_point: string | null; votado: boolean; estudio: number; casa: number; punto: string | null }
+type Viva = { id: string; title: string; status: 'propuesta' | 'en_curso' | 'preparada'; scheduled_at: string; mode: string | null; place: string | null; current_point: string | null; votado: boolean; estudio: number; casa: number; punto: string | null }
 
 /** La reunión en directo (o la que espera tu voto), para enseñarla arriba en la Mesa e Inicio. */
 export function useReunionViva(memberId: string) {
@@ -903,7 +960,7 @@ export function useReunionViva(memberId: string) {
   const cargar = useCallback(async () => {
     if (!supabase) return
     const { data } = await supabase.from('studio_meetings').select('id, title, status, scheduled_at, mode, place, current_point')
-      .in('status', ['en_curso', 'propuesta']).order('status').order('created_at', { ascending: false }).limit(10)
+      .in('status', ['en_curso', 'propuesta', 'preparada']).order('status').order('created_at', { ascending: false }).limit(15)
     const lista = (data ?? []) as Omit<Viva, 'votado' | 'estudio' | 'casa' | 'punto'>[]
     const enCurso = lista.find((r) => r.status === 'en_curso')
     if (enCurso) {
@@ -914,6 +971,15 @@ export function useReunionViva(memberId: string) {
       const q = quienEsta((pr.data ?? []) as Presencia[])
       setViva({ ...enCurso, votado: true, estudio: q.estudio.length, casa: q.casa.length, punto: (pt.data as { title?: string } | null)?.title ?? null })
       return
+    }
+    // Reuniones con fecha (próximas 2 semanas) sin tu confirmación, y luego las que esperan tu voto.
+    const conFecha = lista.filter((r) => r.status === 'preparada' && Date.parse(r.scheduled_at) > Date.now() - 3_600_000 && Date.parse(r.scheduled_at) < Date.now() + 14 * 86_400_000)
+      .sort((a, b) => a.scheduled_at.localeCompare(b.scheduled_at))
+    if (conFecha.length) {
+      const { data: confirmadas } = await supabase.from('studio_meeting_rsvps').select('meeting_id').eq('member_id', memberId).in('meeting_id', conFecha.map((p) => p.id))
+      const hechas = new Set(((confirmadas ?? []) as { meeting_id: string }[]).map((v) => v.meeting_id))
+      const sinConfirmar = conFecha.find((p) => !hechas.has(p.id))
+      if (sinConfirmar) { setViva({ ...sinConfirmar, votado: true, estudio: 0, casa: 0, punto: null }); return }
     }
     const propuestas = lista.filter((r) => r.status === 'propuesta')
     if (!propuestas.length) { setViva(null); return }
@@ -942,6 +1008,15 @@ export function FichaReunion({ viva, onAbrir }: { viva: Viva; onAbrir: (id: stri
           <span>🏠 {viva.casa} desde casa</span>
           <span className="ficha-reunion-entrar">Entrar ›</span>
         </span>
+      </button>
+    )
+  }
+  if (viva.status === 'preparada') {
+    return (
+      <button type="button" className="ficha-reunion confirmar" onClick={() => onAbrir(viva.id)}>
+        <span className="ficha-reunion-cabeza">✋ CONFIRMA TU ASISTENCIA</span>
+        <strong className="ficha-reunion-titulo">{viva.title}</strong>
+        <span className="ficha-reunion-pie"><span>{diaLargo(viva.scheduled_at)} · {hora(viva.scheduled_at)}</span><span className="ficha-reunion-entrar">¿Vienes? ›</span></span>
       </button>
     )
   }

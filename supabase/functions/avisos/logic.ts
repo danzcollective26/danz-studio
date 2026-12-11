@@ -61,14 +61,14 @@ export function mismoSecreto(a: string, b: string): boolean {
 }
 
 /** Comunicado nuevo: a todo el colectivo menos a quien lo envía. */
-export function avisosComunicado(c: { id: string; title: string; body: string; important: boolean; autor: string }, miembros: string[], autorId: string): Aviso[] {
+export function avisosComunicado(c: { id: string; title: string; body: string; important: boolean; autor: string; normal?: boolean }, miembros: string[], autorId: string): Aviso[] {
   const cuerpo = c.body.replace(/\s+/g, ' ').trim()
   return miembros.filter((m) => m !== autorId).map((member_id) => ({
     member_id,
     title: `${c.important ? '❗ ' : ''}${c.autor}: ${c.title}`.slice(0, 120),
     body: cuerpo.length > 140 ? `${cuerpo.slice(0, 137)}…` : cuerpo,
     url: `/?pestana=comunicados&id=${c.id}`,
-    tag: `comunicado-${c.id}`,
+    tag: c.normal ? `comunicado-normal-${c.id}` : `comunicado-${c.id}`,
   }))
 }
 
@@ -139,7 +139,7 @@ export function avisosReunionCita(tipo: 'propuesta' | 'fijada' | 'empieza', r: {
   const cuando = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric', month: 'short' }).format(new Date(r.scheduled_at))
   const textos = {
     propuesta: { title: `📅 ${r.autor} propone reunión: ${r.title}`, body: '¿Qué día te viene bien? Vota en un toque.' },
-    fijada: { title: `📌 Reunión fijada: ${r.title}`, body: `El ${cuando} a las ${horaMadrid(r.scheduled_at)}. Si no puedes ir, podrás conectarte desde casa.` },
+    fijada: { title: `📌 Reunión fijada: ${r.title}`, body: `El ${cuando} a las ${horaMadrid(r.scheduled_at)}. Toca para confirmar si vienes al estudio, te conectas desde casa o no puedes.` },
     empieza: { title: `🔴 Empieza la reunión: ${r.title}`, body: 'Si no estás en el estudio, toca para entrar desde casa y opinar en directo.' },
   }[tipo]
   return [...new Set(destinatarios)].filter((m) => m && m !== quien).map((member_id) => ({
@@ -151,5 +151,49 @@ export function avisosReunionCita(tipo: 'propuesta' | 'fijada' | 'empieza', r: {
 export function avisosVotar(r: { id: string; title: string }, faltan: string[]): Aviso[] {
   return faltan.map((member_id) => ({
     member_id, title: `📅 Falta tu voto: ${r.title}`.slice(0, 120), body: 'Dinos qué día te viene bien para la reunión.', url: `/?pestana=reuniones&id=${r.id}`, tag: `votar-${r.id}`,
+  }))
+}
+
+// ——— Qué avisa a quién (D070) ———
+// La votación de fecha y la fecha fijada de una reunión llegan siempre a todos. El resto, cada uno decide
+// en Yo; de serie solo lo importante (empieza la reunión, recordatorios, eventos y comunicados importantes).
+export type Categoria = 'siempre' | 'empieza' | 'recordatorios' | 'eventos' | 'comunicados' | 'comunicados_todos' | 'material' | 'misiones' | 'hilos' | 'llamadas'
+export type Preferencias = Partial<Record<Exclude<Categoria, 'siempre'>, boolean>>
+export const PREFERENCIAS_DE_SERIE: Required<Preferencias> = {
+  empieza: true, recordatorios: true, eventos: true, comunicados: true,
+  comunicados_todos: false, material: false, misiones: false, hilos: false, llamadas: false,
+}
+
+/** Un comunicado es importante si se marca así, pide respuesta o tiene plazo. */
+export const comunicadoAvisa = (c: { important: boolean; options: unknown[] | null; deadline: string | null }) => c.important || Boolean(c.options?.length) || Boolean(c.deadline)
+
+/** La categoría de un aviso, por su etiqueta. */
+export function categoria(tag: string): Categoria {
+  if (tag.startsWith('reunion-propuesta-') || tag.startsWith('reunion-fijada-') || tag === 'prueba' || tag === 'estreno') return 'siempre'
+  if (tag.startsWith('reunion-empieza-')) return 'empieza'
+  if (tag.startsWith('votar-') || tag.startsWith('confirmar-') || tag.startsWith('reunion-')) return 'recordatorios'
+  if (tag.startsWith('evento-')) return 'eventos'
+  if (tag.startsWith('comunicado-normal-')) return 'comunicados_todos'
+  if (tag.startsWith('comunicado-') || tag.startsWith('pendiente-')) return 'comunicados'
+  if (tag.startsWith('prestamo-')) return 'material'
+  if (tag === 'misiones') return 'misiones'
+  if (tag.startsWith('hilo-')) return 'hilos'
+  if (tag.startsWith('llamada-')) return 'llamadas'
+  return 'siempre'
+}
+
+/** ¿Quiere esta persona este aviso? */
+export function quiere(prefs: Preferencias | null | undefined, tag: string): boolean {
+  const c = categoria(tag)
+  if (c === 'siempre') return true
+  return prefs?.[c] ?? PREFERENCIAS_DE_SERIE[c]
+}
+
+/** Recordatorio diario: reuniones con fecha en los próximos días en las que aún no has confirmado asistencia. */
+export function avisosConfirmar(r: { id: string; title: string; scheduled_at: string }, faltan: string[]): Aviso[] {
+  const cuando = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric' }).format(new Date(r.scheduled_at))
+  return faltan.map((member_id) => ({
+    member_id, title: `✋ Confirma tu asistencia: ${r.title}`.slice(0, 120), body: `Es el ${cuando} a las ${horaMadrid(r.scheduled_at)}. ¿Vienes, te conectas desde casa o no puedes?`,
+    url: `/?pestana=reuniones&id=${r.id}`, tag: `confirmar-${r.id}`,
   }))
 }
