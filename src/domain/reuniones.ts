@@ -29,6 +29,7 @@ export type Reunion = {
   room?: string | null
   fixed_at?: string | null
   started_by?: string | null
+  invitees?: string[] | null
 }
 
 export type EstadoTiempo = 'bien' | 'aviso' | 'pasado'
@@ -187,3 +188,8 @@ export function recuentoAsistencia(respuestas: Asistencia[], miembros: string[])
   const respondieron = new Set(respuestas.map((r) => r.member_id))
   return { estudio: de('estudio'), casa: de('casa'), no: de('no'), faltan: miembros.filter((m) => !respondieron.has(m)) }
 }
+
+// ——— Citados (D071) ———
+/** A quién se cita: la lista elegida o, si no hay, todo el colectivo. */
+export const citados = (r: Pick<Reunion, 'invitees'>, miembros: string[]) => (r.invitees?.length ? miembros.filter((m) => r.invitees!.includes(m)) : miembros)
+export const estaCitado = (r: Pick<Reunion, 'invitees'>, id: string) => !r.invitees?.length || r.invitees.includes(id)

@@ -751,6 +751,25 @@ exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
 select pg_temp.check((select count(*) from public.studio_meeting_rsvps) = 0, 'el VIP no ve las asistencias');
 reset role;
 
+-- Citados (D071): todos (null) o una lista limpia que siempre incluye a quien convoca.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+create temp table cita3 as select public.studio_meeting_propose('Solo sello', '', 'Estudio', 'mixta', array[now() + interval '5 days'],
+  array['10000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-00000000000f']::uuid[]) as id;
+reset role;
+grant select on cita3 to authenticated;
+select pg_temp.check((select invitees = array['10000000-0000-0000-0000-00000000000a', '10000000-0000-0000-0000-00000000000c']::uuid[] from public.studio_meetings where id = (select id from cita3)), 'citados sin repetidos, sin VIP y con quien convoca');
+select pg_temp.check((select invitees is null from public.studio_meetings where id = (select id from cita2)), 'sin lista se cita a todos');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  perform public.studio_meeting_set_invitees((select id from cita3), null);
+  raise exception 'FALLO: cambió los citados sin ser quien convoca';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select public.studio_meeting_set_invitees((select id from cita3), null);
+reset role;
+select pg_temp.check((select invitees is null from public.studio_meetings where id = (select id from cita3)), 'el admin cita a todos');
+
 -- Preferencias de avisos: cada uno las suyas.
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
 insert into public.studio_notify_prefs(member_id, prefs) values ('10000000-0000-0000-0000-00000000000c', '{"material": true}');

@@ -2,7 +2,7 @@ import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase, type Member } from '../supabase'
 import {
   HORAS_CITA, MAX_FECHAS, aLocal, desdeLocal, diaLargo, duracionReal, errorReunion, fechaHora, hora, minutosTotales, nombreMes,
-  opcionesCita, quienEsta, recuentoAsistencia, recuentoCita, reloj, semanasDelMes, textoActa, tiempoPunto,
+  citados, estaCitado, opcionesCita, quienEsta, recuentoAsistencia, recuentoCita, reloj, semanasDelMes, textoActa, tiempoPunto,
   type Acuerdo, type Asistencia, type Opcion, type Presencia, type Punto, type Reunion, type Voto,
 } from '../domain/reuniones'
 import { hoyMadrid } from '../domain/material'
@@ -57,7 +57,7 @@ export function Reuniones({ member, inicial, onVolver }: { member: Member; inici
   useCapa(vista.tipo !== 'lista', () => setVista({ tipo: 'lista' }))
   const abrir = (id: string) => { setVista({ tipo: 'reunion', id }); window.scrollTo(0, 0) }
   if (vista.tipo === 'reunion') return <Detalle id={vista.id} member={member} base={base} onVolver={() => setVista({ tipo: 'lista' })} />
-  if (vista.tipo === 'proponer') return <Proponer onVolver={() => setVista({ tipo: 'lista' })} onCreada={abrir} />
+  if (vista.tipo === 'proponer') return <Proponer member={member} base={base} onVolver={() => setVista({ tipo: 'lista' })} onCreada={abrir} />
   return <Lista member={member} onAbrir={abrir} onProponer={() => { setVista({ tipo: 'proponer' }); window.scrollTo(0, 0) }} onVolver={onVolver} />
 }
 
@@ -196,7 +196,40 @@ function Horas({ elegidas, onCambiar, varias }: { elegidas: string[]; onCambiar:
   )
 }
 
-function Proponer({ onVolver, onCreada }: { onVolver: () => void; onCreada: (id: string) => void }) {
+/** A quién se cita (D071): a todo el colectivo o a quien elijas; quien convoca siempre va incluido. */
+function ElegirCitados({ miembros, yo, valor, onCambiar }: { miembros: MiembroBreve[]; yo: string; valor: string[] | null; onCambiar: (v: string[] | null) => void }) {
+  const elegidos = valor ?? []
+  const tocar = (id: string) => {
+    if (id === yo) return
+    onCambiar(elegidos.includes(id) ? elegidos.filter((x) => x !== id) : [...elegidos, id])
+  }
+  return (
+    <div className="citados">
+      <div className="como-fecha" role="radiogroup" aria-label="A quién citas">
+        <button type="button" role="radio" aria-checked={valor === null} className={`como-opcion${valor === null ? ' on' : ''}`} onClick={() => onCambiar(null)}>
+          <strong>👥 A todo el colectivo</strong><span>Les llega el aviso a todos y todos confirman.</span>
+        </button>
+        <button type="button" role="radio" aria-checked={valor !== null} className={`como-opcion${valor !== null ? ' on' : ''}`} onClick={() => onCambiar(valor ?? [yo])}>
+          <strong>✋ Elegir a quién</strong><span>Solo los citados reciben el aviso. El resto la ve, pero sin avisos.</span>
+        </button>
+      </div>
+      {valor !== null && (
+        <>
+          <div className="chips citados-chips">
+            {miembros.map((m) => {
+              const on = m.id === yo || elegidos.includes(m.id)
+              return <button key={m.id} type="button" className={on ? 'chip on' : 'chip'} aria-pressed={on} disabled={m.id === yo} onClick={() => tocar(m.id)}>{m.display_name}{m.id === yo ? ' (tú)' : ''}</button>
+            })}
+          </div>
+          <p className="muted small">{new Set([yo, ...elegidos]).size} citados</p>
+        </>
+      )}
+    </div>
+  )
+}
+
+function Proponer({ member, base, onVolver, onCreada }: { member: Member; base: Base; onVolver: () => void; onCreada: (id: string) => void }) {
+  const [invitados, setInvitados] = useState<string[] | null>(null)
   const [titulo, setTitulo] = useState('Reunión del colectivo')
   const [dias, setDias] = useState<string[]>([])
   const [horas, setHoras] = useState<string[]>(['20:00'])
@@ -220,6 +253,7 @@ function Proponer({ onVolver, onCreada }: { onVolver: () => void; onCreada: (id:
     setEnviando(true)
     const { data, error: e } = await supabase.rpc('studio_meeting_propose', {
       p_title: titulo, p_description: temas, p_place: lugar, p_mode: modo, p_options: opciones.map((o) => o.iso),
+      p_invitees: invitados ? [...new Set([member.id, ...invitados])] : null,
     })
     setEnviando(false)
     if (e || !data) { setError(errorReunion(e?.message)); return }
@@ -264,6 +298,11 @@ function Proponer({ onVolver, onCreada }: { onVolver: () => void; onCreada: (id:
           <span className="muted small">{demasiadas ? `Como mucho ${MAX_FECHAS}. Quita algún día u hora.` : opciones.map((o) => `${diaLargo(o.iso)} ${o.hora}`).join(' · ')}</span>
         </div>
       )}
+
+      <div className="seccion">
+        <h2 className="seccion-titulo sin-margen">¿A quién citas?</h2>
+        <ElegirCitados miembros={base.miembros} yo={member.id} valor={invitados} onCambiar={setInvitados} />
+      </div>
 
       <div className="seccion">
         <h2 className="seccion-titulo sin-margen">¿Dónde?</h2>
@@ -352,7 +391,7 @@ const puedeGestionar = (reunion: Reunion, member: Member) => reunion.created_by 
 function Votacion({ member, base, datos, onVolver, error, setError }: DetalleProps) {
   const { reunion, opciones, votos } = datos
   const [ocupado, setOcupado] = useState(false)
-  const r = recuentoCita(opciones, votos, base.miembros.map((m) => m.id))
+  const r = recuentoCita(opciones, votos, citados(reunion, base.miembros.map((m) => m.id)))
   const miVoto = (op: string) => votos.find((v) => v.option_id === op && v.member_id === member.id)?.answer
   const gestiona = puedeGestionar(reunion, member)
   const total = Math.max(1, base.miembros.length)
@@ -388,6 +427,7 @@ function Votacion({ member, base, datos, onVolver, error, setError }: DetallePro
         <p className="muted small">Propuesta por {base.nombre(reunion.created_by ?? '')} · {reunion.mode === 'online' ? 'solo online' : `${reunion.place ?? 'Estudio'} + online`}</p>
         {reunion.description && <p className="cita-temas">{reunion.description}</p>}
       </header>
+      <LineaCitados reunion={reunion} member={member} base={base} />
       <p className="muted">Toca en cada fecha si te viene bien. Puedes cambiar tu voto cuando quieras.</p>
       <ul className="cita-opciones">
         {r.filas.map((f) => {
@@ -519,6 +559,7 @@ function Preparar({ member, base, datos, onVolver, error, setError }: DetallePro
         </div>
       )}
       <Confirmar member={member} base={base} datos={datos} setError={setError} />
+      <LineaCitados reunion={reunion} member={member} base={base} editable={gestiona} onCambiado={() => void datos.recargar()} setError={setError} />
       {reunion.description && <p className="cita-temas">{reunion.description}</p>}
 
       <label>Nombre<input value={titulo} onChange={(e) => setTitulo(e.target.value)} onBlur={() => void guardarDatos()} maxLength={120} /></label>
@@ -576,6 +617,38 @@ function Preparar({ member, base, datos, onVolver, error, setError }: DetallePro
   )
 }
 
+/** Quién está citado; quien convoca (o un admin) puede cambiarlo y avisar a los citados. */
+function LineaCitados({ reunion, member, base, editable = false, onCambiado, setError }: {
+  reunion: Reunion; member: Member; base: Base; editable?: boolean; onCambiado?: () => void; setError?: (e: string | null) => void
+}) {
+  const [editando, setEditando] = useState(false)
+  const [valor, setValor] = useState<string[] | null>(reunion.invitees ?? null)
+  const lista = citados(reunion, base.miembros.map((m) => m.id))
+  async function guardar() {
+    if (!supabase) return
+    const { error } = await supabase.rpc('studio_meeting_set_invitees', { p_meeting: reunion.id, p_invitees: valor ? [...new Set([reunion.created_by ?? member.id, ...valor])] : null })
+    if (error) { setError?.(errorReunion(error.message)); return }
+    setEditando(false)
+    if (reunion.status === 'preparada') avisar('fijada', reunion.id)
+    onCambiado?.()
+  }
+  return (
+    <div className="card citados-linea">
+      <div className="citados-cabeza">
+        <p className="small sin-margen"><strong>{reunion.invitees?.length ? `✋ Citados (${lista.length}):` : '👥 Citado todo el colectivo'}</strong> {reunion.invitees?.length ? lista.map(base.nombre).join(', ') : ''}</p>
+        {editable && <button type="button" className="chip" onClick={() => setEditando((v) => !v)}>{editando ? 'Cancelar' : 'Cambiar'}</button>}
+      </div>
+      {!estaCitado(reunion, member.id) && <p className="muted small sin-margen">No estás citado, pero puedes ir o conectarte si quieres.</p>}
+      {editando && (
+        <>
+          <ElegirCitados miembros={base.miembros} yo={reunion.created_by ?? member.id} valor={valor} onCambiar={setValor} />
+          <button type="button" className="button" onClick={() => void guardar()}>{reunion.status === 'preparada' ? 'Guardar y avisar a los citados' : 'Guardar'}</button>
+        </>
+      )}
+    </div>
+  )
+}
+
 const RESPUESTAS_ASISTENCIA: { id: Asistencia['answer']; label: string }[] = [
   { id: 'estudio', label: '🏢 Voy al estudio' },
   { id: 'casa', label: '🏠 Me conecto desde casa' },
@@ -586,7 +659,7 @@ const RESPUESTAS_ASISTENCIA: { id: Asistencia['answer']; label: string }[] = [
 function Confirmar({ member, base, datos, setError }: Pick<DetalleProps, 'member' | 'base' | 'datos' | 'setError'>) {
   const { reunion, asistencia } = datos
   const mia = asistencia.find((a) => a.member_id === member.id)?.answer
-  const r = recuentoAsistencia(asistencia, base.miembros.map((m) => m.id))
+  const r = recuentoAsistencia(asistencia, citados(reunion, base.miembros.map((m) => m.id)))
   const opciones = RESPUESTAS_ASISTENCIA.filter((o) => reunion.mode !== 'online' || o.id !== 'estudio')
   async function responder(answer: Asistencia['answer']) {
     if (!supabase) return
@@ -959,9 +1032,11 @@ export function useReunionViva(memberId: string) {
   const [viva, setViva] = useState<Viva | null>(null)
   const cargar = useCallback(async () => {
     if (!supabase) return
-    const { data } = await supabase.from('studio_meetings').select('id, title, status, scheduled_at, mode, place, current_point')
+    const { data } = await supabase.from('studio_meetings').select('id, title, status, scheduled_at, mode, place, current_point, invitees')
       .in('status', ['en_curso', 'propuesta', 'preparada']).order('status').order('created_at', { ascending: false }).limit(15)
-    const lista = (data ?? []) as Omit<Viva, 'votado' | 'estudio' | 'casa' | 'punto'>[]
+    // Las fichas de «confirma» y «vota» solo salen a los citados; la de «en directo», a todos.
+    const todas = (data ?? []) as (Omit<Viva, 'votado' | 'estudio' | 'casa' | 'punto'> & { invitees: string[] | null })[]
+    const lista = todas.filter((r) => r.status === 'en_curso' || estaCitado(r, memberId))
     const enCurso = lista.find((r) => r.status === 'en_curso')
     if (enCurso) {
       const [pr, pt] = await Promise.all([

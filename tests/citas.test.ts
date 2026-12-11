@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { opcionesCita, quienEsta, recuentoAsistencia, recuentoCita, semanasDelMes, textoActa, type Reunion } from '../src/domain/reuniones.ts'
+import { citados, estaCitado, opcionesCita, quienEsta, recuentoAsistencia, recuentoCita, semanasDelMes, textoActa, type Reunion } from '../src/domain/reuniones.ts'
 
 test('el calendario empieza en lunes y rellena huecos', () => {
   const dic = semanasDelMes(2026, 11) // diciembre de 2026 empieza en martes
@@ -59,4 +59,11 @@ test('asistencia: estudio, casa, no y quién falta por confirmar', () => {
     { member_id: 'cosa', answer: 'estudio' }, { member_id: 'leon', answer: 'casa' }, { member_id: 'tomy', answer: 'no' }, { member_id: 'vip', answer: 'casa' },
   ], ['cosa', 'leon', 'tomy', 'bau'])
   assert.deepEqual(r, { estudio: ['cosa'], casa: ['leon'], no: ['tomy'], faltan: ['bau'] })
+})
+
+test('citados: la lista elegida o todo el colectivo', () => {
+  assert.deepEqual(citados({ invitees: null }, ['a', 'b']), ['a', 'b'])
+  assert.deepEqual(citados({ invitees: ['b', 'x'] }, ['a', 'b']), ['b'])
+  assert.equal(estaCitado({ invitees: ['b'] }, 'a'), false)
+  assert.equal(estaCitado({ invitees: null }, 'a'), true)
 })
