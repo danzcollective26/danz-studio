@@ -97,3 +97,33 @@ export function normalizarHora(texto: string): string | null {
   if (h > 23 || m > 59) return null
   return `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`
 }
+
+// ——— Lo pendiente al abrir la app (D074) ———
+export type Pendiente = { kind: 'reunion_votar' | 'reunion_confirmar' | 'comunicado'; ref: string; texto: string; detalle?: string; boton: string; destino: Destino }
+export type ComunicadoR = { id: string; title: string; important: boolean; options: unknown[] | null; deadline: string | null }
+
+/** Lo que hay que responder sí o sí: votar fecha, confirmar asistencia y comunicados importantes sin responder. */
+export function pendientesAlAbrir(d: { yo: string; ahora?: number; reuniones: ReunionR[]; votadas: string[]; confirmadas: string[]; comunicados: ComunicadoR[] }): Pendiente[] {
+  const ahora = d.ahora ?? Date.now()
+  const mias = d.reuniones.filter((r) => citado(r, d.yo) && Date.parse(r.scheduled_at) > ahora - 3 * 3_600_000)
+  return [
+    ...mias.filter((r) => r.status === 'propuesta' && !d.votadas.includes(r.id)).map((r): Pendiente => ({
+      kind: 'reunion_votar', ref: r.id, texto: `Vota qué día te viene para «${r.title}»`, boton: '🗳️ Votar fecha', destino: { tab: 'reuniones', id: r.id },
+    })),
+    ...mias.filter((r) => r.status === 'preparada' && !d.confirmadas.includes(r.id) && Date.parse(r.scheduled_at) < ahora + 14 * DIA).map((r): Pendiente => ({
+      kind: 'reunion_confirmar', ref: r.id, texto: `Confirma si vas a «${r.title}»`, detalle: cuando(r.scheduled_at), boton: '✋ Confirmar', destino: { tab: 'reuniones', id: r.id },
+    })),
+    ...d.comunicados.filter((c) => c.important || c.options?.length || c.deadline).map((c): Pendiente => ({
+      kind: 'comunicado', ref: c.id, texto: c.title, detalle: c.options?.length ? 'Pide tu respuesta' : c.deadline ? `Antes del ${cuando(c.deadline)}` : 'Importante',
+      boton: c.options?.length ? '📝 Responder' : '👀 Leer', destino: { tab: 'comunicados', id: c.id },
+    })),
+  ]
+}
+
+/** «👀 Visto 3 veces · hace 2 h» o «🙈 Aún no lo ha visto». */
+export function textoVisto(v: { times: number; last_at: string } | undefined, ahora = Date.now()): string {
+  if (!v) return '🙈 aún no lo ha visto'
+  const min = Math.max(0, Math.round((ahora - Date.parse(v.last_at)) / 60_000))
+  const hace = min < 1 ? 'ahora' : min < 60 ? `hace ${min} min` : min < 1440 ? `hace ${Math.round(min / 60)} h` : `hace ${Math.round(min / 1440)} d`
+  return `👀 visto ${v.times === 1 ? '1 vez' : `${v.times} veces`} · ${hace}`
+}

@@ -20,6 +20,7 @@ import { Guia, contarGuia, guiaVista } from './screens/Guia'
 import { Llamada } from './screens/Llamada'
 import { Opinion } from './screens/Opinion'
 import { AvisosImportantes } from './screens/AvisosCard'
+import { Pendientes } from './screens/Pendientes'
 import { contarPantalla, escucharFallos, estrenoMiembro, estrenoPantalla } from './estreno'
 import { useWelcome } from './useWelcome'
 import { IconoCaja, IconoDebate, IconoNota, IconoPizarra, IconoBandera } from './brand/Iconos'
@@ -63,6 +64,9 @@ export function App() {
   const [ideaId, setIdeaId] = useState<string | null>(comunicadoInicial)
   const [reunionId, setReunionId] = useState<string | null>(comunicadoInicial)
   const [salir, setSalir] = useState(false)
+  const [comunicadoId, setComunicadoId] = useState<string | null>(comunicadoInicial)
+  const [pendientesListos, setPendientesListos] = useState(false)
+  const pendientesHechos = useCallback(() => setPendientesListos(true), [])
   const memberId = member && member !== 'cargando' ? member.id : null
 
   // Flecha atrás (D068): pila de pestañas en el historial; en Inicio, pregunta antes de salir.
@@ -167,6 +171,7 @@ export function App() {
 
   const go = (next: Tab, modo: NotaModo = null) => {
     setNotaModo(modo)
+    if (next === 'comunicados') setComunicadoId(null)
     if (next !== tab) {
       soltarCapas()
       const pila = pilaTabs.current
@@ -213,7 +218,7 @@ export function App() {
         {tab === 'sello' && <Sello member={member} onVolver={() => go('inicio')} />}
         {tab === 'agenda' && <Agenda member={member} onVolver={() => go('inicio')} onReuniones={() => { setReunionId(null); go('reuniones') }} onSello={() => go('sello')} />}
         {tab === 'contactos' && <Contactos member={member} onVolver={() => go('inicio')} />}
-        {tab === 'comunicados' && <Comunicados member={member} inicial={comunicadoInicial} onVolver={() => go('inicio')} />}
+        {tab === 'comunicados' && <Comunicados key={comunicadoId ?? 'lista'} member={member} inicial={comunicadoId} onVolver={() => go('inicio')} />}
         {tab === 'reuniones' && <Reuniones member={member} inicial={reunionId} onVolver={() => go('mesa')} />}
         {tab === 'material' && <Material member={member} />}
         {tab === 'agente' && <Agente member={member} onAjustes={() => go('yo')} onMesa={() => go('mesa')} />}
@@ -233,7 +238,17 @@ export function App() {
         ))}
       </nav>
       {opinion && <Opinion member={member} screen={tab} onClose={() => setOpinion(false)} />}
-      {!letterOpen && !opinion && <AvisosImportantes />}
+      {!letterOpen && !opinion && member.role !== 'vip' && (
+        <Pendientes
+          member={member}
+          onListo={pendientesHechos}
+          onIr={(d) => {
+            if (d.tab === 'reuniones') { setReunionId(d.id ?? null); go('reuniones') }
+            else if (d.tab === 'comunicados') { go('comunicados'); setComunicadoId(d.id ?? null) }
+          }}
+        />
+      )}
+      {!letterOpen && !opinion && (pendientesListos || member.role === 'vip') && <AvisosImportantes />}
       {salir && (
         <div className="salir-fondo" role="dialog" aria-modal="true" aria-labelledby="salir-titulo">
           <div className="salir-caja">

@@ -697,6 +697,8 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
 select public.studio_meeting_fix((select id from cita), (select id from public.studio_meeting_options where meeting_id = (select id from cita) order by starts_at desc limit 1));
 reset role;
 select pg_temp.check((select status = 'preparada' and fixed_at is not null and scheduled_at > now() + interval '3 days 12 hours' from public.studio_meetings where id = (select id from cita)), 'fijada en la fecha elegida');
+select pg_temp.check((select count(*) = 1 and bool_and(auto) and min(answer) = 'estudio' from public.studio_meeting_rsvps where meeting_id = (select id from cita) and member_id = '10000000-0000-0000-0000-00000000000c'), 'quien votó sí a la fecha fijada queda confirmado solo');
+select pg_temp.check((select count(*) = 0 from public.studio_meeting_rsvps where meeting_id = (select id from cita) and member_id = '10000000-0000-0000-0000-00000000000a'), 'quien dijo «si hace falta» no queda confirmado');
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
 do $$ begin
   perform public.studio_meeting_join((select id from cita), 'casa');
@@ -769,6 +771,24 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
 select public.studio_meeting_set_invitees((select id from cita3), null);
 reset role;
 select pg_temp.check((select invitees is null from public.studio_meetings where id = (select id from cita3)), 'el admin cita a todos');
+
+-- Visto (D074): cada uno apunta solo lo suyo y solo cosas que existen.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select public.studio_mark_seen('reunion_votar', array[(select id from cita3), gen_random_uuid()]);
+select public.studio_mark_seen('reunion_votar', array[(select id from cita3)]);
+do $$ begin
+  perform public.studio_mark_seen('otra_cosa', array[gen_random_uuid()]);
+  raise exception 'FALLO: aceptó un tipo de visto desconocido';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  insert into public.studio_seen(member_id, kind, ref_id) values ('10000000-0000-0000-0000-00000000000c', 'comunicado', gen_random_uuid());
+  raise exception 'FALLO: apuntó un visto a mano en nombre de otro';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.check((select count(*) = 1 and min(times) = 1 from public.studio_seen where member_id = '10000000-0000-0000-0000-00000000000a'), 'un visto por cosa que existe, sin contar dos veces en el mismo minuto');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check((select count(*) from public.studio_seen) = 0, 'el VIP no ve quién ha visto qué');
+reset role;
 
 -- Preferencias de avisos: cada uno las suyas.
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
