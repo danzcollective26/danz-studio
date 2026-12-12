@@ -9,9 +9,10 @@ import { hoyMadrid } from '../domain/material'
 import { IconoCalendario, IconoCheck, IconoDebate, IconoPausa, IconoPizarra, IconoVideo } from '../brand/Iconos'
 import { enlaceSala } from './Llamada'
 import { useCapa } from '../atras'
-import { normalizarHora } from '../domain/resumen'
+import { normalizarHora, textoVisto } from '../domain/resumen'
 
 type MiembroBreve = { id: string; display_name: string }
+type Visto = { member_id: string; kind: string; times: number; last_at: string }
 type Idea = { id: string; title: string; board_column: string }
 type Vista = { tipo: 'lista' } | { tipo: 'proponer' } | { tipo: 'reunion'; id: string }
 type EnVivo = { id: string; point_id: string | null; member_id: string; kind: 'comentario' | 'acuerdo' | 'desacuerdo' | 'mano' | 'duda'; body: string | null; resolved_at: string | null; created_at: string }
@@ -381,9 +382,10 @@ function useReunion(id: string) {
   const [presencias, setPresencias] = useState<Presencia[]>([])
   const [vivo, setVivo] = useState<EnVivo[]>([])
   const [asistencia, setAsistencia] = useState<Asistencia[]>([])
+  const [vistos, setVistos] = useState<Visto[]>([])
   const recargar = useCallback(async () => {
     if (!supabase) return
-    const [r, p, a, o, v, pr, l, rs] = await Promise.all([
+    const [r, p, a, o, v, pr, l, rs, vs] = await Promise.all([
       supabase.from('studio_meetings').select('*').eq('id', id).maybeSingle(),
       supabase.from('studio_meeting_points').select('id, position, title, minutes, status, outcome, started_at, ended_at, board_item_id').eq('meeting_id', id).order('position'),
       supabase.from('studio_meeting_actions').select('id, point_id, text, owner_member_id, due_on').eq('meeting_id', id).order('created_at'),
@@ -392,7 +394,9 @@ function useReunion(id: string) {
       supabase.from('studio_meeting_presence').select('member_id, place, last_seen').eq('meeting_id', id),
       supabase.from('studio_meeting_live').select('id, point_id, member_id, kind, body, resolved_at, created_at').eq('meeting_id', id).order('created_at', { ascending: false }).limit(80),
       supabase.from('studio_meeting_rsvps').select('member_id, answer').eq('meeting_id', id),
+      supabase.from('studio_seen').select('member_id, kind, times, last_at').eq('ref_id', id),
     ])
+    setVistos((vs.data ?? []) as Visto[])
     setAsistencia((rs.data ?? []) as Asistencia[])
     setReunion((r.data ?? null) as Reunion | null)
     setPuntos((p.data ?? []) as Punto[])
@@ -409,7 +413,7 @@ function useReunion(id: string) {
     const t = window.setInterval(() => { if (document.visibilityState === 'visible') void recargar() }, reunion.status === 'en_curso' ? 5000 : 20000)
     return () => window.clearInterval(t)
   }, [reunion?.status, recargar])
-  return { reunion, puntos, acuerdos, opciones, votos, presencias, vivo, asistencia, recargar }
+  return { reunion, puntos, acuerdos, opciones, votos, presencias, vivo, asistencia, vistos, recargar }
 }
 
 function Detalle({ id, member, base, onVolver }: { id: string; member: Member; base: Base; onVolver: () => void }) {
@@ -505,7 +509,7 @@ function Votacion({ member, base, datos, onVolver, error, setError }: DetallePro
           )
         })}
       </ul>
-      {r.faltan.length > 0 && <p className="muted small">Faltan por votar: {r.faltan.map(base.nombre).join(', ')}.</p>}
+      {r.faltan.length > 0 && <Faltan titulo="Faltan por votar" ids={r.faltan} kind="reunion_votar" vistos={datos.vistos} nombre={base.nombre} />}
       {gestiona && <p className="muted small">Cuando veas una fecha clara, fíjala y les llegará un aviso a todos. Después preparáis el orden del día.</p>}
       {error && <p role="alert" className="alert">{error}</p>}
       {gestiona && <button type="button" className="agente-borrar" onClick={() => void borrar()}>Borrar esta propuesta</button>}
@@ -695,6 +699,21 @@ function LineaCitados({ reunion, member, base, editable = false, onCambiado, set
   )
 }
 
+/** Quién falta y si lo ha visto (D074): así nadie puede decir que no se enteró. */
+function Faltan({ titulo, ids, kind, vistos, nombre }: { titulo: string; ids: string[]; kind: string; vistos: Visto[]; nombre: (id: string) => string }) {
+  return (
+    <div className="faltan-vistos">
+      <p className="small sin-margen"><strong>{titulo} ({ids.length})</strong></p>
+      <ul>
+        {ids.map((id) => {
+          const v = vistos.find((x) => x.member_id === id && x.kind === kind)
+          return <li key={id} className={v ? 'visto' : 'no-visto'}><span>{nombre(id)}</span><span className="small">{textoVisto(v)}</span></li>
+        })}
+      </ul>
+    </div>
+  )
+}
+
 const RESPUESTAS_ASISTENCIA: { id: Asistencia['answer']; label: string }[] = [
   { id: 'estudio', label: '🏢 Voy al estudio' },
   { id: 'casa', label: '🏠 Me conecto desde casa' },
@@ -724,7 +743,7 @@ function Confirmar({ member, base, datos, setError }: Pick<DetalleProps, 'member
         {reunion.mode !== 'online' && <p className="small"><strong>🏢 Estudio · {r.estudio.length}</strong> {r.estudio.map(base.nombre).join(', ')}</p>}
         <p className="small"><strong>🏠 Desde casa · {r.casa.length}</strong> {r.casa.map(base.nombre).join(', ')}</p>
         <p className="small"><strong>❌ No pueden · {r.no.length}</strong> {r.no.map(base.nombre).join(', ')}</p>
-        {r.faltan.length > 0 && <p className="small muted">Faltan por confirmar: {r.faltan.map(base.nombre).join(', ')}</p>}
+        {r.faltan.length > 0 && <Faltan titulo="Faltan por confirmar" ids={r.faltan} kind="reunion_confirmar" vistos={datos.vistos} nombre={base.nombre} />}
       </div>
     </div>
   )
