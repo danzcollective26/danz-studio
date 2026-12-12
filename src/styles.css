@@ -1125,3 +1125,4 @@ label.que-avisar-fila { display: flex; flex-direction: row; align-items: center;
 .faltan-vistos li { display: flex; justify-content: space-between; gap: 8px; padding: 6px 10px; border-radius: 8px; background: #141416; }
 .faltan-vistos li.no-visto { border: 1px solid #ff9f5a; }
 .faltan-vistos li .small { color: var(--muted); text-align: right; }
+.asistencia-auto { color: var(--acid); }

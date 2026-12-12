@@ -393,7 +393,7 @@ function useReunion(id: string) {
       supabase.from('studio_meeting_votes').select('option_id, member_id, answer').eq('meeting_id', id),
       supabase.from('studio_meeting_presence').select('member_id, place, last_seen').eq('meeting_id', id),
       supabase.from('studio_meeting_live').select('id, point_id, member_id, kind, body, resolved_at, created_at').eq('meeting_id', id).order('created_at', { ascending: false }).limit(80),
-      supabase.from('studio_meeting_rsvps').select('member_id, answer').eq('meeting_id', id),
+      supabase.from('studio_meeting_rsvps').select('member_id, answer, auto').eq('meeting_id', id),
       supabase.from('studio_seen').select('member_id, kind, times, last_at').eq('ref_id', id),
     ])
     setVistos((vs.data ?? []) as Visto[])
@@ -723,7 +723,8 @@ const RESPUESTAS_ASISTENCIA: { id: Asistencia['answer']; label: string }[] = [
 /** Confirmar asistencia (D070): cada uno dice si va, se conecta o no puede; todos ven quién falta. */
 function Confirmar({ member, base, datos, setError }: Pick<DetalleProps, 'member' | 'base' | 'datos' | 'setError'>) {
   const { reunion, asistencia } = datos
-  const mia = asistencia.find((a) => a.member_id === member.id)?.answer
+  const miFila = asistencia.find((a) => a.member_id === member.id)
+  const mia = miFila?.answer
   const r = recuentoAsistencia(asistencia, citados(reunion, base.miembros.map((m) => m.id)))
   const opciones = RESPUESTAS_ASISTENCIA.filter((o) => reunion.mode !== 'online' || o.id !== 'estudio')
   async function responder(answer: Asistencia['answer']) {
@@ -734,6 +735,7 @@ function Confirmar({ member, base, datos, setError }: Pick<DetalleProps, 'member
   return (
     <div className={`card asistencia${mia ? '' : ' pendiente'}`}>
       <p className="ficha-label">{mia ? 'Tu asistencia' : '✋ Confirma tu asistencia'}</p>
+      {miFila?.auto && <p className="small sin-margen asistencia-auto">✅ Te hemos apuntado porque votaste que esta fecha te venía bien. Si al final no puedes o te conectas desde casa, cámbialo aquí.</p>}
       <div className="asistencia-botones" role="group" aria-label="¿Vienes a la reunión?">
         {opciones.map((o) => (
           <button key={o.id} type="button" className={`chip asistencia-${o.id}${mia === o.id ? ' on' : ''}`} aria-pressed={mia === o.id} onClick={() => void responder(o.id)}>{o.label}</button>

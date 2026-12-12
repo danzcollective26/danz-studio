@@ -186,7 +186,7 @@ export function quienEsta(presencias: Presencia[], ahora = Date.now()) {
 }
 
 // ——— Confirmar asistencia (D070) ———
-export type Asistencia = { member_id: string; answer: 'estudio' | 'casa' | 'no' }
+export type Asistencia = { member_id: string; answer: 'estudio' | 'casa' | 'no'; auto?: boolean }
 
 /** Quién va al estudio, quién se conecta desde casa, quién no puede y quién falta por confirmar. */
 export function recuentoAsistencia(respuestas: Asistencia[], miembros: string[]) {

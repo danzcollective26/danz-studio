@@ -697,6 +697,8 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
 select public.studio_meeting_fix((select id from cita), (select id from public.studio_meeting_options where meeting_id = (select id from cita) order by starts_at desc limit 1));
 reset role;
 select pg_temp.check((select status = 'preparada' and fixed_at is not null and scheduled_at > now() + interval '3 days 12 hours' from public.studio_meetings where id = (select id from cita)), 'fijada en la fecha elegida');
+select pg_temp.check((select count(*) = 1 and bool_and(auto) and min(answer) = 'estudio' from public.studio_meeting_rsvps where meeting_id = (select id from cita) and member_id = '10000000-0000-0000-0000-00000000000c'), 'quien votó sí a la fecha fijada queda confirmado solo');
+select pg_temp.check((select count(*) = 0 from public.studio_meeting_rsvps where meeting_id = (select id from cita) and member_id = '10000000-0000-0000-0000-00000000000a'), 'quien dijo «si hace falta» no queda confirmado');
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
 do $$ begin
   perform public.studio_meeting_join((select id from cita), 'casa');
