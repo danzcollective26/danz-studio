@@ -3,6 +3,7 @@ import { supabase, type Member } from '../supabase'
 import { PLANTILLAS, estadoDe, haceCuanto, recuentoRespuestas, resumenLectura, textoPlazo, type EstadoLectura, type Lectura } from '../domain/comunicados'
 import { IconoCheck, IconoPluma } from '../brand/Iconos'
 import { useCapa } from '../atras'
+import { textoVisto } from '../domain/resumen'
 
 export type Comunicado = { id: string; author_id: string; title: string; body: string; important: boolean; created_at: string; options: string[] | null; deadline: string | null; penalty: boolean }
 type MiembroBreve = { id: string; display_name: string }
@@ -95,6 +96,12 @@ function Detalle({ comunicado, member, datos, onVolver }: { comunicado: Comunica
   const mio = comunicado.author_id === member.id
   const [estado, setEstado] = useState<EstadoLectura>(estadoDe(datos.lecturas, comunicado.id, member.id))
   const [ocupado, setOcupado] = useState(false)
+  // Quién lo ha visto ya al abrir la app (D074).
+  const [vistos, setVistos] = useState<{ member_id: string; times: number; last_at: string }[]>([])
+  useEffect(() => {
+    void supabase?.from('studio_seen').select('member_id, times, last_at').eq('kind', 'comunicado').eq('ref_id', comunicado.id)
+      .then(({ data }) => setVistos((data ?? []) as { member_id: string; times: number; last_at: string }[]))
+  }, [comunicado.id])
 
   useEffect(() => {
     if (mio || !supabase || estado !== 'enviado') return
@@ -131,6 +138,7 @@ function Detalle({ comunicado, member, datos, onVolver }: { comunicado: Comunica
   }
 
   const r = resumenLectura(datos.lecturas, comunicado.id, datos.miembros.map((m) => m.id), comunicado.author_id)
+  const vistoDe = (id: string) => textoVisto(vistos.find((v) => v.member_id === id))
   const destinatarios = datos.miembros.filter((m) => m.id !== comunicado.author_id)
 
   return (
@@ -176,7 +184,12 @@ function Detalle({ comunicado, member, datos, onVolver }: { comunicado: Comunica
                 </li>
               ))}
             </ul>
-            {rr.faltan.length > 0 && <p className="faltan">Faltan por responder: <strong>{rr.faltan.map(datos.nombre).join(', ')}</strong></p>}
+            {rr.faltan.length > 0 && (
+              <div className="faltan-vistos">
+                <p className="small sin-margen"><strong>Faltan por responder ({rr.faltan.length})</strong></p>
+                <ul>{rr.faltan.map((id) => <li key={id} className={vistos.some((v) => v.member_id === id) ? 'visto' : 'no-visto'}><span>{datos.nombre(id)}</span><span className="small">{vistoDe(id)}</span></li>)}</ul>
+              </div>
+            )}
           </div>
         )
       })()}

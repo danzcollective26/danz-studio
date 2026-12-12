@@ -770,6 +770,24 @@ select public.studio_meeting_set_invitees((select id from cita3), null);
 reset role;
 select pg_temp.check((select invitees is null from public.studio_meetings where id = (select id from cita3)), 'el admin cita a todos');
 
+-- Visto (D074): cada uno apunta solo lo suyo y solo cosas que existen.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select public.studio_mark_seen('reunion_votar', array[(select id from cita3), gen_random_uuid()]);
+select public.studio_mark_seen('reunion_votar', array[(select id from cita3)]);
+do $$ begin
+  perform public.studio_mark_seen('otra_cosa', array[gen_random_uuid()]);
+  raise exception 'FALLO: aceptó un tipo de visto desconocido';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  insert into public.studio_seen(member_id, kind, ref_id) values ('10000000-0000-0000-0000-00000000000c', 'comunicado', gen_random_uuid());
+  raise exception 'FALLO: apuntó un visto a mano en nombre de otro';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.check((select count(*) = 1 and min(times) = 1 from public.studio_seen where member_id = '10000000-0000-0000-0000-00000000000a'), 'un visto por cosa que existe, sin contar dos veces en el mismo minuto');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check((select count(*) from public.studio_seen) = 0, 'el VIP no ve quién ha visto qué');
+reset role;
+
 -- Preferencias de avisos: cada uno las suyas.
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
 insert into public.studio_notify_prefs(member_id, prefs) values ('10000000-0000-0000-0000-00000000000c', '{"material": true}');
