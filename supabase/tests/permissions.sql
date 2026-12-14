@@ -41,27 +41,24 @@ select pg_temp.act_as('00000000-0000-0000-0000-0000000000b2');
 select pg_temp.check(public.studio_claim_invitation('PRUEBA56CD78') is not null, 'segunda forma de entrar');
 reset role;
 
--- La tercera forma de entrar falla (D012).
+-- Un tercer móvil también puede entrar (D012, D077); no se borra ninguna sesión.
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000b3');
-do $$ begin
-  perform public.studio_claim_invitation('PRUEBA90EF12');
-  raise exception 'FALLO: se permitió una tercera forma de entrar';
-exception when others then
-  if sqlerrm like 'FALLO%' then raise; end if;
-end $$;
+select pg_temp.check(public.studio_claim_invitation('PRUEBA90EF12') is not null, 'un tercer móvil puede entrar');
 reset role;
+select pg_temp.check((select count(*) = 3 from public.studio_member_logins where member_id = '10000000-0000-0000-0000-00000000000b'), 'B tiene tres formas de entrar');
+delete from public.studio_member_logins where user_id = '00000000-0000-0000-0000-0000000000b3';
 
--- Una invitación usada no vale dos veces.
+-- Un código caducado no vale.
+update public.studio_invitations set expires_at = now() - interval '1 minute' where code_hash = public.studio_hash_code('PRUEBA12AB34');
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000b3');
 do $$ begin
   perform public.studio_claim_invitation('PRUEBA12AB34');
-  raise exception 'FALLO: invitación reutilizada';
+  raise exception 'FALLO: valió un código caducado';
 exception when others then
   if sqlerrm like 'FALLO%' then raise; end if;
 end $$;
 reset role;
 
--- B escribe notas de los tres tipos.
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
 insert into public.studio_notes(member_id, body, visibility) values
   ('10000000-0000-0000-0000-00000000000b', 'Idea pública', 'publica'),
@@ -620,30 +617,29 @@ select pg_temp.check(not exists (select 1 from jsonb_array_elements(public.studi
 select pg_temp.check((select count(*) from public.studio_backup_status()) = 1, 'el admin ve el estado de las copias');
 reset role;
 
--- Código con dos usos en 24 h para iPhone (D065).
+-- El código vale en Safari y días después en la app instalada (D065, D077).
 insert into auth.users(id) values ('00000000-0000-0000-0000-0000000000d1'), ('00000000-0000-0000-0000-0000000000d2'), ('00000000-0000-0000-0000-0000000000d3');
 insert into public.studio_members(id, display_name, role) values ('10000000-0000-0000-0000-0000000000d0', 'D', 'member');
 insert into public.studio_invitations(member_id, code_hash) values ('10000000-0000-0000-0000-0000000000d0', public.studio_hash_code('DOSUSOS12345'));
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000d1');
 select pg_temp.check(public.studio_claim_invitation('DOSUSOS12345') is not null, 'primer uso en Safari');
 reset role;
+update public.studio_invitations set used_at = now() - interval '5 days' where code_hash = public.studio_hash_code('DOSUSOS12345');
+update public.studio_member_logins set created_at = now() - interval '5 days' where user_id = '00000000-0000-0000-0000-0000000000d1';
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000d2');
-select pg_temp.check(public.studio_claim_invitation('DOSUSOS12345') is not null, 'segundo uso en la app');
+select pg_temp.check(public.studio_claim_invitation('DOSUSOS12345') is not null, 'cinco días después, en la app instalada');
 reset role;
-delete from public.studio_member_logins where user_id = '00000000-0000-0000-0000-0000000000d2';
 select pg_temp.act_as('00000000-0000-0000-0000-0000000000d3');
+select pg_temp.check(public.studio_claim_invitation('DOSUSOS12345') is not null, 'en un tercer móvil');
+reset role;
+insert into auth.users(id) values ('00000000-0000-0000-0000-0000000000d4');
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000d4');
 do $$ begin
   perform public.studio_claim_invitation('DOSUSOS12345');
-  raise exception 'FALLO: tercer uso del mismo código';
+  raise exception 'FALLO: entró en un cuarto móvil';
 exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
 reset role;
-update public.studio_invitations set uses = 1, used_at = now() - interval '25 hours' where code_hash = public.studio_hash_code('DOSUSOS12345');
-select pg_temp.act_as('00000000-0000-0000-0000-0000000000d3');
-do $$ begin
-  perform public.studio_claim_invitation('DOSUSOS12345');
-  raise exception 'FALLO: segundo uso pasadas 24 h';
-exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
-reset role;
+select pg_temp.check((select count(*) = 3 from public.studio_member_logins where member_id = '10000000-0000-0000-0000-0000000000d0'), 'tres móviles como mucho');
 
 -- Mesa viva (D066): proponer ideas e hilos.
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');

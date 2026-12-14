@@ -28,9 +28,9 @@ export async function loadCurrentMember(): Promise<Member | null> {
 /** Mensajes de error comprensibles a partir de códigos conocidos. */
 export function friendlyError(error: unknown): string {
   const message = (error as { message?: string } | null)?.message ?? ''
-  if (message.includes('invalid_invitation')) return 'Ese código no es válido, ya se usó en dos móviles o ha caducado. Pide uno nuevo a Cosa.'
+  if (message.includes('invalid_invitation')) return 'Ese código no es válido o ha caducado. Revisa que esté bien escrito o pide uno nuevo a Cosa.'
   if (message.includes('already_linked')) return 'Esta cuenta ya está vinculada a un miembro.'
-  if (message.includes('max_logins')) return 'Ya tienes dos formas de entrar. Pide al administrador que cambie una.'
+  if (message.includes('max_logins')) return 'Ya has entrado en tres móviles. Pide a Cosa que libere uno.'
   if (message.toLowerCase().includes('rate limit')) return 'Demasiados intentos seguidos. Espera un poco.'
   if (message.toLowerCase().includes('token')) return 'El código no es correcto o ha caducado.'
   return 'Algo ha fallado. Inténtalo de nuevo.'
