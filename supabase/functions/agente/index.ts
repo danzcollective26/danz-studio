@@ -82,7 +82,7 @@ Deno.serve(async (req) => {
     const idea = extraida.idea
     // Si solo propone una idea (sin texto), se responde igual; si no hay nada, se apunta el motivo.
     const respuesta = extraida.texto || (idea ? `Te propongo llevar esto a la Mesa: «${idea.title}».` : '')
-    if (!respuesta) throw new Error(`vacia ${data.stop_reason ?? ''}`)
+    if (!respuesta) throw new Error(`vacia ${data.stop_reason ?? ''} ${(data.content ?? []).map((p: { type: string }) => p.type).join(',')} in=${data.usage?.input_tokens ?? 0} out=${data.usage?.output_tokens ?? 0}`)
     const { data: fila } = await db.from('studio_agent_messages').insert({
       member_id: memberId, role: 'assistant', content: respuesta.slice(0, 8000),
       input_tokens: data.usage?.input_tokens ?? 0, output_tokens: data.usage?.output_tokens ?? 0,
