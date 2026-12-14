@@ -10,6 +10,7 @@ import { IconoCalendario, IconoCheck, IconoDebate, IconoPausa, IconoPizarra, Ico
 import { enlaceSala } from './Llamada'
 import { useCapa } from '../atras'
 import { normalizarHora, textoVisto } from '../domain/resumen'
+import { Escuchar } from './Escuchar'
 
 type MiembroBreve = { id: string; display_name: string }
 type Visto = { member_id: string; kind: string; times: number; last_at: string }
@@ -421,10 +422,15 @@ function Detalle({ id, member, base, onVolver }: { id: string; member: Member; b
   const [error, setError] = useState<string | null>(null)
   if (!datos.reunion) return <section className="stack"><button type="button" className="volver" onClick={onVolver}>‹ Reuniones</button><p className="muted">Cargando…</p></section>
   const props = { member, base, datos: { ...datos, reunion: datos.reunion }, onVolver, error, setError }
-  if (datos.reunion.status === 'propuesta') return <Votacion {...props} />
-  if (datos.reunion.status === 'preparada') return <Preparar {...props} />
-  if (datos.reunion.status === 'en_curso') return <Sala {...props} />
-  return <Acta {...props} />
+  const estado = datos.reunion.status
+  const pantalla = estado === 'propuesta' ? <Votacion {...props} /> : estado === 'preparada' ? <Preparar {...props} /> : estado === 'en_curso' ? <Sala {...props} /> : <Acta {...props} />
+  // «Escuchar» va fuera de cada pantalla para que no se corte al empezar o cerrar la reunión.
+  return (
+    <>
+      {member.role !== 'vip' && <div className="escuchar-sitio"><Escuchar reunion={datos.reunion} onActa={() => void datos.recargar()} /></div>}
+      {pantalla}
+    </>
+  )
 }
 
 type DetalleProps = {

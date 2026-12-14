@@ -25,6 +25,8 @@ export type Reunion = {
   ended_at: string | null
   created_by?: string | null
   description?: string | null
+  ai_minutes?: string | null
+  ai_minutes_at?: string | null
   mode?: 'mixta' | 'online' | 'estudio'
   room?: string | null
   fixed_at?: string | null
