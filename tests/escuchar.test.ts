@@ -29,3 +29,13 @@ test('escuchar: el prompt lleva título, nombres y transcripción; rehacer esper
   assert.equal(puedeRehacerActa('2026-12-14T18:59:00Z', ahora), false)
   assert.equal(puedeRehacerActa('2026-12-14T18:55:00Z', ahora), true)
 })
+
+test('escuchar: el acta va a la Mesa en notas que caben, con su marca', async () => {
+  const { notasActaMesa, marcaReunion } = await import('../supabase/functions/escuchar/logic.ts')
+  const corta = notasActaMesa('Lunes', '14 de diciembre', 'RESUMEN\n- Bolo el sábado', 'abcdef12-3456')
+  assert.equal(corta.length, 1)
+  assert.match(corta[0], /«Lunes»[\s\S]*\[reunión abcdef12\][\s\S]*Bolo el sábado/)
+  const larga = notasActaMesa('Lunes', 'hoy', Array.from({ length: 400 }, (_, i) => `- punto ${i} con algo de texto`).join('\n'), 'abcdef12-3456')
+  assert.ok(larga.length >= 2 && larga.length <= 3)
+  assert.ok(larga.every((n) => n.length <= 5000 && n.includes(marcaReunion('abcdef12-3456'))))
+})

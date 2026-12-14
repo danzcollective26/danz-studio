@@ -22,7 +22,28 @@ function errorTexto(codigo: string): string {
   if (codigo === 'reciente') return 'El acta se acaba de hacer. Espera un par de minutos para rehacerla.'
   if (codigo === 'limite') return 'Esta reunión ya ha llegado al máximo de audio.'
   if (codigo === 'cerrada') return 'La reunión se cerró hace horas: ya no se escucha.'
+  if (codigo === 'sin_acta') return 'Primero hay que sacar el acta.'
   return 'No se ha podido transcribir este trozo. Seguimos escuchando.'
+}
+
+/** Copia al portapapeles; si el móvil no deja, usa el método antiguo. */
+async function copiarTexto(texto: string): Promise<boolean> {
+  try { await navigator.clipboard.writeText(texto); return true } catch { /* sigue */ }
+  try {
+    const area = document.createElement('textarea')
+    area.value = texto
+    area.setAttribute('readonly', '')
+    area.style.position = 'fixed'; area.style.opacity = '0'
+    document.body.appendChild(area)
+    area.select(); area.setSelectionRange(0, texto.length)
+    const ok = document.execCommand('copy')
+    document.body.removeChild(area)
+    return ok
+  } catch { return false }
+}
+
+function fechaCorta(iso: string): string {
+  return new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(iso))
 }
 
 async function codigoDeError(error: unknown): Promise<string> {
@@ -39,6 +60,10 @@ export function Escuchar({ reunion, onActa }: { reunion: Reunion; onActa?: () =>
   const [aviso, setAviso] = useState<string | null>(null)
   const [haciendoActa, setHaciendoActa] = useState(false)
   const [verTodo, setVerTodo] = useState(false)
+  const [terminando, setTerminando] = useState<string | null>(null)
+  const [hecho, setHecho] = useState<string | null>(null)
+  const [enMesa, setEnMesa] = useState(false)
+  const pendientes = useRef(0)
   const stream = useRef<MediaStream | null>(null)
   const grabador = useRef<MediaRecorder | null>(null)
   const temporizador = useRef<number | null>(null)
@@ -66,6 +91,7 @@ export function Escuchar({ reunion, onActa }: { reunion: Reunion; onActa?: () =>
   async function enviar(blob: Blob, seq: number) {
     if (!supabase || blob.size < 1000) return
     setEnviando((n) => n + 1)
+    pendientes.current += 1
     const form = new FormData()
     form.append('meeting', reunion.id)
     form.append('seq', String(seq))
@@ -85,6 +111,7 @@ export function Escuchar({ reunion, onActa }: { reunion: Reunion; onActa?: () =>
       if (intento >= 2) setAviso(errorTexto(codigo))
     }
     setEnviando((n) => n - 1)
+    pendientes.current -= 1
   }
 
   function nuevoTrozo() {
@@ -146,14 +173,58 @@ export function Escuchar({ reunion, onActa }: { reunion: Reunion; onActa?: () =>
     return () => document.removeEventListener('visibilitychange', volver)
   }, [])
 
-  async function sacarActa() {
-    if (!supabase) return
+  async function sacarActa(): Promise<boolean> {
+    if (!supabase) return false
     setHaciendoActa(true)
     const { error } = await supabase.functions.invoke('escuchar', { body: { accion: 'acta', meeting: reunion.id } })
     setHaciendoActa(false)
-    if (error) { setAviso(errorTexto(await codigoDeError(error))); return }
+    if (error) {
+      const codigo = await codigoDeError(error)
+      if (codigo === 'reciente' && ai.ai_minutes) return true
+      setAviso(errorTexto(codigo)); return false
+    }
     setAviso(null)
     onActa?.()
+    return true
+  }
+
+  async function llevarAMesa(): Promise<boolean> {
+    if (!supabase) return false
+    const { error } = await supabase.functions.invoke('escuchar', { body: { accion: 'mesa', meeting: reunion.id } })
+    if (error) { setAviso(errorTexto(await codigoDeError(error))); return false }
+    setEnMesa(true)
+    return true
+  }
+
+  /** Fin de la reunión: deja de escuchar, espera al último trozo, saca el acta y la lleva a la Mesa. */
+  async function fin() {
+    if (!window.confirm('¿Fin de la reunión? Se deja de escuchar, se hace el acta y se lleva a la Mesa.')) return
+    setHecho(null)
+    if (sigue.current) { setTerminando('Pasando a texto lo último que se ha dicho…'); parar() }
+    await new Promise((r) => window.setTimeout(r, 1500))
+    for (let i = 0; i < 60 && pendientes.current > 0; i += 1) await new Promise((r) => window.setTimeout(r, 1000))
+    await cargar()
+    setTerminando('El agente está escribiendo el acta…')
+    const ok = await sacarActa()
+    if (!ok) { setTerminando(null); return }
+    setTerminando('Llevando el acta a la Mesa…')
+    const enviado = await llevarAMesa()
+    setTerminando(null)
+    if (enviado) setHecho('Listo: el acta está abajo y ya está en la Mesa. El agente la ordenará en ideas en unos minutos.')
+  }
+
+  const escuchadoMin = trozos.length > 1 ? Math.max(1, Math.round((Date.parse(trozos[trozos.length - 1].created_at) - Date.parse(trozos[0].created_at)) / 60_000)) : trozos.length ? 1 : 0
+  const cabecera = `Reunión: ${reunion.title}\nCuándo: ${fechaCorta(reunion.scheduled_at)}${reunion.place ? `\nDónde: ${reunion.place}` : ''}\nEscuchado por la app: unos ${escuchadoMin} min`
+  const textoActa = ai.ai_minutes ? `${cabecera}\n\n${ai.ai_minutes}` : ''
+  const textoEscuchado = `${cabecera}\n\nLo que se dijo (transcripción automática):\n${trozos.map((t) => t.body).join('\n')}`
+
+  async function copiar(texto: string, que: string) {
+    const ok = await copiarTexto(texto)
+    setHecho(ok ? `${que} copiado. Pégalo donde quieras, también en tu agente.` : 'Este móvil no deja copiar. Usa «Compartir».')
+  }
+  async function compartir(texto: string) {
+    if (navigator.share) { try { await navigator.share({ title: reunion.title, text: texto }) } catch { /* cancelado */ } }
+    else await copiar(texto, 'Texto')
   }
 
   const minutos = desde ? Math.floor((ahora - desde) / 60_000) : 0
@@ -179,18 +250,28 @@ export function Escuchar({ reunion, onActa }: { reunion: Reunion; onActa?: () =>
         </>
       )}
       {trozos.length > 0 && (
-        <div className="escuchar-texto">
+        <div className="escuchar-texto seleccionable">
           {trozos.length > 3 && <button type="button" className="enlace-suave" onClick={() => setVerTodo((v) => !v)}>{verTodo ? 'Ver solo lo último' : `Ver todo (${trozos.length} trozos)`}</button>}
           {ultimos.map((t) => <p key={t.id}>{t.body}</p>)}
         </div>
       )}
-      {trozos.length > 0 && !activo && (
-        <button type="button" className="button" disabled={haciendoActa} onClick={() => void sacarActa()}>{haciendoActa ? 'El agente está escribiendo el acta…' : ai.ai_minutes ? '📝 Rehacer el acta con todo lo escuchado' : '📝 Sacar el acta con lo escuchado'}</button>
+      {(activo || trozos.length > 0) && (
+        <button type="button" className="button fin-reunion" disabled={Boolean(terminando)} onClick={() => void fin()}>{terminando ?? '🏁 Fin de la reunión: acta y a la Mesa'}</button>
+      )}
+      {hecho && <p className="escuchar-hecho">{hecho}</p>}
+      {trozos.length > 0 && !activo && !terminando && (
+        <div className="fila-botones escuchar-acciones">
+          <button type="button" className="chip" disabled={haciendoActa} onClick={() => void sacarActa()}>{haciendoActa ? 'Escribiendo…' : ai.ai_minutes ? '📝 Rehacer acta' : '📝 Sacar acta'}</button>
+          {ai.ai_minutes && <button type="button" className="chip" onClick={() => void copiar(textoActa, 'Acta')}>📋 Copiar acta</button>}
+          <button type="button" className="chip" onClick={() => void copiar(textoEscuchado, 'Todo lo escuchado')}>📋 Copiar todo lo escuchado</button>
+          <button type="button" className="chip" onClick={() => void compartir(textoActa || textoEscuchado)}>↗ Compartir</button>
+          {ai.ai_minutes && <button type="button" className="chip" disabled={enMesa} onClick={() => void llevarAMesa().then((ok) => { if (ok) setHecho('El acta ya está en la Mesa. El agente la ordenará en ideas en unos minutos.') })}>{enMesa ? '✓ En la Mesa' : '🧠 Llevar a la Mesa'}</button>}
+        </div>
       )}
       {ai.ai_minutes && (
         <div className="escuchar-acta">
           <p className="eyebrow">Acta del agente</p>
-          <pre className="acta-texto">{ai.ai_minutes}</pre>
+          <pre className="acta-texto seleccionable">{textoActa}</pre>
         </div>
       )}
       {aviso && <p role="alert" className="alert">{aviso}</p>}

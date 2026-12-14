@@ -3,7 +3,7 @@
 // - accion «acta» (JSON): el agente lee todo lo escuchado y escribe el acta; las ideas van a la Mesa.
 // Claves en los secretos del proyecto (GROQ_API_KEY, ANTHROPIC_API_KEY), nunca en el navegador ni en Git.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
-import { ACTA_SYSTEM, actaPrompt, leerActa, limpiarTrozo, notaParaMesa, puedeRehacerActa } from './logic.ts'
+import { ACTA_SYSTEM, actaPrompt, leerActa, limpiarTrozo, marcaReunion, notaParaMesa, notasActaMesa, puedeRehacerActa } from './logic.ts'
 
 const MODEL = Deno.env.get('MESA_MODEL') ?? 'claude-haiku-5-5'
 const WHISPER = Deno.env.get('WHISPER_MODEL') ?? 'whisper-large-v3-turbo'
@@ -68,6 +68,7 @@ Deno.serve(async (req) => {
   }
 
   const body = await req.json().catch(() => ({}))
+  if (body?.accion === 'mesa' && typeof body?.meeting === 'string') return await llevarAMesa(db, url, memberId as string, body.meeting)
   if (body?.accion !== 'acta' || typeof body?.meeting !== 'string') return json({ error: 'datos' }, 400)
   const apiKey = Deno.env.get('ANTHROPIC_API_KEY')
   if (!apiKey) return json({ error: 'sin_clave' }, 503)
@@ -106,3 +107,29 @@ Deno.serve(async (req) => {
     return json({ error: 'agente' }, 502)
   }
 })
+
+// Lleva el acta a la Mesa como nota pública y pide al agente de mesa que la revise ya.
+// deno-lint-ignore no-explicit-any
+async function llevarAMesa(db: any, url: string, memberId: string, meetingId: string): Promise<Response> {
+  const { data: reunion } = await db.from('studio_meetings').select('id, title, scheduled_at, ai_minutes').eq('id', meetingId).maybeSingle()
+  if (!reunion) return json({ error: 'not_found' }, 404)
+  if (!reunion.ai_minutes) return json({ error: 'sin_acta' }, 400)
+  const { count } = await db.from('studio_notes').select('id', { count: 'exact', head: true }).like('body', `%${marcaReunion(reunion.id)}%`).gt('created_at', new Date(Date.now() - 10 * 60_000).toISOString())
+  if ((count ?? 0) > 0) return json({ ok: true, ya: true })
+  const cuando = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }).format(new Date(reunion.scheduled_at))
+  const notas = notasActaMesa(reunion.title, cuando, reunion.ai_minutes, reunion.id)
+  const { error } = await db.from('studio_notes').insert(notas.map((n) => ({ member_id: memberId, body: n, visibility: 'publica' })))
+  if (error) return json({ error: 'guardar' }, 500)
+  // Revisión de la Mesa ahora mismo, sin esperar a la de cada hora (con el secreto de la tarea horaria).
+  const revisar = (async () => {
+    try {
+      const { data } = await db.rpc('studio_avisos_config')
+      const cron = (data as { cron?: string } | null)?.cron
+      if (cron) await fetch(`${url}/functions/v1/mesa-review`, { method: 'POST', headers: { 'x-cron-secret': cron, 'content-type': 'application/json' }, body: '{}' })
+    } catch (e) { console.error('mesa', String(e).slice(0, 200)) }
+  })()
+  // deno-lint-ignore no-explicit-any
+  const rt = (globalThis as any).EdgeRuntime
+  if (rt?.waitUntil) rt.waitUntil(revisar)
+  return json({ ok: true, notas: notas.length })
+}
