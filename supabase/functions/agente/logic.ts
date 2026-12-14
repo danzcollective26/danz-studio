@@ -79,7 +79,7 @@ export function inicioDiaMadrid(ahora: Date): Date {
 /** Limpia el mensaje del usuario. */
 export function limpiarMensaje(valor: unknown): string | null {
   if (typeof valor !== 'string') return null
-  const limpio = valor.trim().slice(0, 4000)
+  const limpio = valor.trim().slice(0, 8000)
   return limpio.length ? limpio : null
 }
 

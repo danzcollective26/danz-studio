@@ -45,7 +45,7 @@ test('los mensajes vacíos no se envían', () => {
   assert.equal(limpiarMensaje('   '), null)
   assert.equal(limpiarMensaje(42), null)
   assert.equal(limpiarMensaje(' hola '), 'hola')
-  assert.equal(limpiarMensaje('a'.repeat(5000))?.length, 4000)
+  assert.equal(limpiarMensaje('a'.repeat(9000))?.length, 8000)
 })
 
 test('el contexto incluye lo que tiene prestado', () => {

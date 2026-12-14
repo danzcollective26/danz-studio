@@ -181,7 +181,7 @@ export function Agente({ member, onAjustes, onMesa }: { member: Member; onAjuste
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(pointer: fine)').matches) { e.preventDefault(); void enviar(texto) } }}
           placeholder={`Escríbele a ${settings.agentName}…`}
           rows={1}
-          maxLength={4000}
+          maxLength={8000}
           aria-label="Tu mensaje"
         />
         <button className="button agente-enviar" disabled={!texto.trim() || pensando || restantes === 0}>Enviar</button>

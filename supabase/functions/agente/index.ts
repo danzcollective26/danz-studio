@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
       headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 800,
+        max_tokens: mensaje.length > 2000 ? 1600 : 800,
         system: [
           { type: 'text', text: AGENTE_SYSTEM, cache_control: { type: 'ephemeral' } },
           { type: 'text', text: contexto },
@@ -78,8 +78,11 @@ Deno.serve(async (req) => {
     const data = await response.json()
     if (!response.ok) throw new Error(`api ${response.status}`)
     const bruta = (data.content ?? []).filter((p: { type: string }) => p.type === 'text').map((p: { text: string }) => p.text).join('').trim()
-    const { texto: respuesta, idea } = extraerIdea(bruta)
-    if (!respuesta) throw new Error('vacia')
+    const extraida = extraerIdea(bruta)
+    const idea = extraida.idea
+    // Si solo propone una idea (sin texto), se responde igual; si no hay nada, se apunta el motivo.
+    const respuesta = extraida.texto || (idea ? `Te propongo llevar esto a la Mesa: «${idea.title}».` : '')
+    if (!respuesta) throw new Error(`vacia ${data.stop_reason ?? ''}`)
     const { data: fila } = await db.from('studio_agent_messages').insert({
       member_id: memberId, role: 'assistant', content: respuesta.slice(0, 8000),
       input_tokens: data.usage?.input_tokens ?? 0, output_tokens: data.usage?.output_tokens ?? 0,
