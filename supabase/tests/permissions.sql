@@ -803,5 +803,22 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
 select pg_temp.check((select count(*) from public.studio_notify_prefs) = 0, 'nadie ve los avisos de otro');
 reset role;
 
+-- Escuchar la reunión (D076): solo la función escribe; el colectivo lee; el VIP no.
+insert into public.studio_meeting_transcripts(meeting_id, member_id, seq, body) values ((select id from cita), '10000000-0000-0000-0000-00000000000a', 1, 'Hablamos del bolo del sábado');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+select pg_temp.check((select count(*) = 1 from public.studio_meeting_transcripts), 'el colectivo lee lo escuchado');
+do $$ begin
+  insert into public.studio_meeting_transcripts(meeting_id, member_id, seq, body) values ((select id from cita), '10000000-0000-0000-0000-00000000000c', 2, 'Me lo invento');
+  raise exception 'FALLO: escribió una transcripción a mano';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  update public.studio_meetings set ai_minutes = 'Acta falsa' where id = (select id from cita);
+  raise exception 'FALLO: cambió el acta del agente a mano';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check((select count(*) = 0 from public.studio_meeting_transcripts), 'el VIP no lee lo escuchado');
+reset role;
+
 rollback;
 \echo 'Permisos OK'

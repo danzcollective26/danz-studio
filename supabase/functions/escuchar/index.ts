@@ -1,0 +1,108 @@
+// Edge Function: «Escuchar la reunión» (D076).
+// - accion «trozo» (multipart): un trozo de audio → Whisper en Groq → texto guardado en la reunión.
+// - accion «acta» (JSON): el agente lee todo lo escuchado y escribe el acta; las ideas van a la Mesa.
+// Claves en los secretos del proyecto (GROQ_API_KEY, ANTHROPIC_API_KEY), nunca en el navegador ni en Git.
+import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
+import { ACTA_SYSTEM, actaPrompt, leerActa, limpiarTrozo, notaParaMesa, puedeRehacerActa } from './logic.ts'
+
+const MODEL = Deno.env.get('MESA_MODEL') ?? 'claude-haiku-5-5'
+const WHISPER = Deno.env.get('WHISPER_MODEL') ?? 'whisper-large-v3-turbo'
+const MAX_AUDIO = 24 * 1024 * 1024
+const cors = {
+  'Access-Control-Allow-Origin': '*',
+  'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'Access-Control-Allow-Methods': 'POST, OPTIONS',
+}
+const json = (body: unknown, status = 200) =>
+  new Response(JSON.stringify(body), { status, headers: { ...cors, 'Content-Type': 'application/json' } })
+
+Deno.serve(async (req) => {
+  if (req.method === 'OPTIONS') return new Response('ok', { headers: cors })
+  if (req.method !== 'POST') return json({ error: 'method' }, 405)
+  const url = Deno.env.get('SUPABASE_URL')!
+  const asUser = createClient(url, Deno.env.get('SUPABASE_ANON_KEY')!, {
+    global: { headers: { Authorization: req.headers.get('Authorization') ?? '' } },
+    auth: { persistSession: false },
+  })
+  const [{ data: memberId }, { data: role }] = await Promise.all([asUser.rpc('studio_current_member'), asUser.rpc('studio_current_role')])
+  if (!memberId || (role !== 'admin' && role !== 'member')) return json({ error: 'forbidden' }, 403)
+  const db = createClient(url, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
+
+  const tipo = req.headers.get('content-type') ?? ''
+  if (tipo.includes('multipart/form-data')) {
+    const form = await req.formData().catch(() => null)
+    const meetingId = form?.get('meeting')
+    const seq = Number(form?.get('seq'))
+    const audio = form?.get('audio')
+    if (typeof meetingId !== 'string' || !Number.isFinite(seq) || !(audio instanceof File)) return json({ error: 'datos' }, 400)
+    if (audio.size < 1000) return json({ ok: true, texto: '' })
+    if (audio.size > MAX_AUDIO) return json({ error: 'grande' }, 413)
+    const { data: reunion } = await db.from('studio_meetings').select('id, status, ended_at').eq('id', meetingId).maybeSingle()
+    if (!reunion) return json({ error: 'not_found' }, 404)
+    if (reunion.status === 'cerrada' && reunion.ended_at && Date.now() - Date.parse(reunion.ended_at) > 3 * 3_600_000) return json({ error: 'cerrada' }, 409)
+    const { count } = await db.from('studio_meeting_transcripts').select('id', { count: 'exact', head: true }).eq('meeting_id', meetingId)
+    if ((count ?? 0) >= 600) return json({ error: 'limite' }, 429)
+
+    const groq = Deno.env.get('GROQ_API_KEY')
+    if (!groq) return json({ error: 'sin_clave_groq' }, 503)
+    const envio = new FormData()
+    const nombre = audio.type.includes('mp4') ? 'trozo.m4a' : audio.type.includes('ogg') ? 'trozo.ogg' : 'trozo.webm'
+    envio.append('file', audio, nombre)
+    envio.append('model', WHISPER)
+    envio.append('language', 'es')
+    envio.append('response_format', 'json')
+    envio.append('temperature', '0')
+    try {
+      const r = await fetch('https://api.groq.com/openai/v1/audio/transcriptions', { method: 'POST', headers: { Authorization: `Bearer ${groq}` }, body: envio })
+      const data = await r.json().catch(() => ({}))
+      if (!r.ok) { console.error('groq', r.status, JSON.stringify(data).slice(0, 300)); return json({ error: 'whisper' }, 502) }
+      const texto = limpiarTrozo(String((data as { text?: string }).text ?? ''))
+      if (texto) {
+        await db.from('studio_meeting_transcripts').upsert({ meeting_id: meetingId, member_id: memberId, seq: Math.trunc(seq), body: texto }, { onConflict: 'meeting_id,member_id,seq' })
+      }
+      return json({ ok: true, texto })
+    } catch (error) {
+      console.error('escuchar', String(error).slice(0, 300))
+      return json({ error: 'whisper' }, 502)
+    }
+  }
+
+  const body = await req.json().catch(() => ({}))
+  if (body?.accion !== 'acta' || typeof body?.meeting !== 'string') return json({ error: 'datos' }, 400)
+  const apiKey = Deno.env.get('ANTHROPIC_API_KEY')
+  if (!apiKey) return json({ error: 'sin_clave' }, 503)
+  const { data: reunion } = await db.from('studio_meetings').select('id, title, ai_minutes_at').eq('id', body.meeting).maybeSingle()
+  if (!reunion) return json({ error: 'not_found' }, 404)
+  if (!puedeRehacerActa(reunion.ai_minutes_at)) return json({ error: 'reciente' }, 429)
+  const { data: trozos } = await db.from('studio_meeting_transcripts').select('body').eq('meeting_id', reunion.id).order('created_at').order('seq').limit(2000)
+  const textos = ((trozos ?? []) as { body: string }[]).map((t) => t.body)
+  if (textos.join(' ').length < 60) return json({ error: 'poco' }, 400)
+  const { data: miembros } = await db.from('studio_members').select('display_name').eq('active', true).neq('role', 'vip')
+  const nombres = ((miembros ?? []) as { display_name: string }[]).map((m) => m.display_name)
+
+  try {
+    const response = await fetch('https://api.anthropic.com/v1/messages', {
+      method: 'POST',
+      headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
+      body: JSON.stringify({
+        model: MODEL,
+        max_tokens: 2500,
+        system: [{ type: 'text', text: ACTA_SYSTEM, cache_control: { type: 'ephemeral' } }],
+        messages: [{ role: 'user', content: actaPrompt(reunion.title, nombres, textos) }],
+      }),
+    })
+    const data = await response.json()
+    if (!response.ok) throw new Error(`api ${response.status}`)
+    const texto = (data.content ?? []).filter((p: { type: string }) => p.type === 'text').map((p: { text: string }) => p.text).join('').trim()
+    const { acta, ideas } = leerActa(texto)
+    if (!acta) throw new Error('vacia')
+    const primera = !reunion.ai_minutes_at
+    await db.from('studio_meetings').update({ ai_minutes: acta, ai_minutes_at: new Date().toISOString() }).eq('id', reunion.id)
+    const nota = primera ? notaParaMesa(reunion.title, ideas) : null
+    if (nota) await db.from('studio_notes').insert({ member_id: memberId, body: nota, visibility: 'publica' })
+    return json({ ok: true, acta, ideas: ideas.length })
+  } catch (error) {
+    console.error('acta', String(error).slice(0, 300))
+    return json({ error: 'agente' }, 502)
+  }
+})
