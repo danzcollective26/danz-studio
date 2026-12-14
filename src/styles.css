@@ -1138,3 +1138,7 @@ label.que-avisar-fila { display: flex; flex-direction: row; align-items: center;
 .escuchar-texto { display: flex; flex-direction: column; gap: 6px; max-height: 320px; overflow-y: auto; border-left: 3px solid var(--acid); padding-left: 10px; }
 .escuchar-texto p { margin: 0; font-size: 0.92rem; line-height: 1.45; }
 .escuchar-acta { border-top: 1px solid var(--line, #333); padding-top: 10px; }
+.seleccionable, .seleccionable * { -webkit-user-select: text; user-select: text; -webkit-touch-callout: default; }
+.escuchar .fin-reunion { background: var(--acid); color: var(--bg); }
+.escuchar-acciones { flex-wrap: wrap; gap: 8px; }
+.escuchar-hecho { margin: 0; color: var(--acid); font-weight: 700; }

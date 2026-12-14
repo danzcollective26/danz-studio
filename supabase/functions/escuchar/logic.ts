@@ -59,3 +59,21 @@ export function notaParaMesa(titulo: string, ideas: string[]): string | null {
 export function puedeRehacerActa(ultima: string | null, ahora = Date.now()): boolean {
   return !ultima || ahora - Date.parse(ultima) > 2 * 60_000
 }
+
+/** Marca para saber si un acta ya se llevó a la Mesa (va dentro de la nota). */
+export const marcaReunion = (id: string) => `[reunión ${id.slice(0, 8)}]`
+
+/** El acta como notas públicas para la Mesa (cada nota cabe en 5000 caracteres; como mucho 3). */
+export function notasActaMesa(titulo: string, cuando: string, acta: string, id: string): string[] {
+  const cabecera = `Acta de la reunión «${titulo}» (${cuando}) ${marcaReunion(id)}. Agente de mesa: saca de aquí las ideas y propuestas, relaciónalas con las que ya hay y no pierdas lo aparcado.\n\n`
+  const hueco = 4900 - cabecera.length
+  const partes: string[] = []
+  let resto = (acta ?? '').trim()
+  while (resto && partes.length < 3) {
+    let corte = resto.length <= hueco ? resto.length : resto.lastIndexOf('\n', hueco)
+    if (corte < hueco / 2) corte = hueco
+    partes.push(resto.slice(0, corte).trim())
+    resto = resto.slice(corte).trim()
+  }
+  return partes.map((p, i) => `${cabecera}${partes.length > 1 ? `(parte ${i + 1} de ${partes.length})\n` : ''}${p}`)
+}
