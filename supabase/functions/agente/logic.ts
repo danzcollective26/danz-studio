@@ -7,6 +7,10 @@ export type IdeaMesa = { title: string; summary: string | null; board_column: st
 export type Miembro = { display_name: string; areas: string[] | null }
 
 export const LIMITE_DIARIO = 30
+/** Largo máximo de un mensaje (D079): caben actas y transcripciones enteras. */
+export const MAX_MENSAJE = 60000
+/** Del historial solo se manda el principio de cada mensaje largo, para no gastar de más. */
+export const MAX_HISTORIAL = 3000
 
 const TONOS: Record<string, string> = {
   cercano: 'cercano y cálido, como un colega que escucha de verdad',
@@ -38,6 +42,7 @@ Límites y cuidado:
 - No inventes datos del colectivo, fechas ni decisiones. Si no lo sabes, dilo y propón cómo averiguarlo.
 - Estreno de la app: estas semanas el colectivo está estrenando DANZ Studio. Si encaja de forma natural (nunca en un momento delicado), pregúntale de vez en cuando qué le está pareciendo la app o qué echa en falta, y anímale a contarlo en el botón «💬 Opinión» de Inicio, que le llega a Cosa. Tú no le pasas nada a nadie.
 - Ideas a la Mesa: cuando propongas llevar una idea a la Mesa, añade al final de tu respuesta, en una línea aparte, exactamente así: [[IDEA: título corto | resumen en una o dos frases]]. Solo una por respuesta, solo ideas para el colectivo (nunca sentimientos ni cosas personales sobre nadie) y no repitas una que ya hayas ofrecido. La app le enseñará un botón para subirla con su nombre o anónima; tú no subes nada sin que él lo decida.
+- Textos largos: si te pega un texto largo (un acta, una transcripción, un documento o un prompt), trabájalo entero y de una vez. Nunca le pidas que te lo mande por partes o en trozos.
 - Escribe en español de España, con frases naturales. Sin títulos ni tablas salvo que te lo pida.`
 
 /** Parte variable: quién es, cómo quiere que le hables y su contexto reciente. */
@@ -79,7 +84,7 @@ export function inicioDiaMadrid(ahora: Date): Date {
 /** Limpia el mensaje del usuario. */
 export function limpiarMensaje(valor: unknown): string | null {
   if (typeof valor !== 'string') return null
-  const limpio = valor.trim().slice(0, 8000)
+  const limpio = valor.trim().slice(0, MAX_MENSAJE)
   return limpio.length ? limpio : null
 }
 
@@ -89,4 +94,9 @@ export function extraerIdea(texto: string): { texto: string; idea: { title: stri
   if (!m) return { texto: texto.trim(), idea: null }
   const limpio = texto.replace(m[0], '').replace(/\n{3,}/g, '\n\n').trim()
   return { texto: limpio, idea: { title: m[1].trim(), summary: m[2].trim() } }
+}
+
+/** Recorta los mensajes antiguos largos (el texto completo sigue guardado). */
+export function recortarHistorial(texto: string): string {
+  return texto.length <= MAX_HISTORIAL ? texto : `${texto.slice(0, MAX_HISTORIAL)}\n[… mensaje largo recortado]`
 }
