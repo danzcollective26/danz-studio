@@ -20,7 +20,7 @@ export function Opinion({ member, screen, onClose }: { member: Member; screen: s
     if (!supabase || !texto.trim()) return
     setEstado('enviando')
     const { error } = await supabase.from('studio_feedback').insert({
-      member_id: member.id, kind: 'opinion', body: texto.trim().slice(0, 1500), screen: screen.slice(0, 40), mood,
+      member_id: member.id, kind: 'opinion', body: texto.trim().slice(0, 10000), screen: screen.slice(0, 40), mood,
     })
     setEstado(error ? 'error' : 'hecho')
   }
@@ -51,7 +51,7 @@ export function Opinion({ member, screen, onClose }: { member: Member; screen: s
               value={texto}
               onChange={(e) => setTexto(e.target.value)}
               rows={4}
-              maxLength={1500}
+              maxLength={10000}
               placeholder="Algo que no entiendes, que falla, que echas en falta o que te flipa…"
               aria-label="Tu opinión"
               autoFocus

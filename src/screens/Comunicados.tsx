@@ -252,7 +252,7 @@ function Nuevo({ member, onListo }: { member: Member; onListo: (id: string | nul
         <h1 className="titulo-grande">Nuevo comunicado</h1>
       </header>
       <label>Título<input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120} placeholder="Ej.: Cambio de llaves del estudio" required autoFocus /></label>
-      <label>Mensaje<textarea value={cuerpo} onChange={(e) => setCuerpo(e.target.value)} maxLength={4000} rows={6} placeholder="Qué pasa, desde cuándo y qué tiene que hacer cada uno." required /></label>
+      <label>Mensaje<textarea value={cuerpo} onChange={(e) => setCuerpo(e.target.value)} maxLength={20000} rows={6} placeholder="Qué pasa, desde cuándo y qué tiene que hacer cada uno." required /></label>
       <button type="button" className={importante ? 'chip on' : 'chip'} onClick={() => setImportante(!importante)} aria-pressed={importante}>{importante ? '✓ ' : ''}Es importante</button>
       <div className="stack-sm">
         <span>¿Qué tienen que hacer?</span>

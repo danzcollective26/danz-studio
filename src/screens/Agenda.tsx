@@ -229,7 +229,7 @@ function Editar({ member, evento, onListo }: { member: Member; evento: (EventoAg
           : <input type="datetime-local" value={fin} onChange={(e) => setFin(e.target.value)} />}</label>
       </div>
       <label>Dónde<input value={lugar} onChange={(e) => setLugar(e.target.value)} maxLength={80} placeholder="Opcional" /></label>
-      <label>Detalles<textarea className="motivo" value={notas} onChange={(e) => setNotas(e.target.value)} maxLength={1000} placeholder="Opcional: horarios, qué llevar, entradas…" /></label>
+      <label>Detalles<textarea className="motivo" value={notas} onChange={(e) => setNotas(e.target.value)} maxLength={10000} placeholder="Opcional: horarios, qué llevar, entradas…" /></label>
       {error && <p role="alert" className="alert">{error}</p>}
       <button className="button" disabled={!titulo.trim()}>Guardar</button>
     </form>

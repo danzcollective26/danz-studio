@@ -10,7 +10,7 @@ export function sharedText(title?: string | null, text?: string | null, url?: st
     const clean = (piece ?? '').trim()
     if (clean && !parts.some((part) => part.includes(clean))) parts.push(clean)
   }
-  return parts.join('\n').slice(0, 5000)
+  return parts.join('\n').slice(0, 30000)
 }
 
 export type FileLike = { name: string; type: string; size: number }

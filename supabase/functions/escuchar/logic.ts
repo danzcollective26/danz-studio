@@ -43,10 +43,10 @@ export function leerActa(respuesta: string): ActaIA {
       const obj = JSON.parse(limpio.slice(inicio, fin + 1)) as { acta?: unknown; ideas?: unknown }
       const acta = typeof obj.acta === 'string' ? obj.acta.trim() : ''
       const ideas = Array.isArray(obj.ideas) ? obj.ideas.filter((i): i is string => typeof i === 'string' && i.trim().length > 3).map((i) => i.trim().slice(0, 300)).slice(0, 8) : []
-      if (acta) return { acta: acta.slice(0, 12000), ideas }
+      if (acta) return { acta: acta.slice(0, 30000), ideas }
     } catch { /* cae al texto entero */ }
   }
-  return { acta: limpio.slice(0, 12000), ideas: [] }
+  return { acta: limpio.slice(0, 30000), ideas: [] }
 }
 
 /** Nota pública para que la Mesa recoja las ideas en su revisión horaria. */
@@ -63,10 +63,10 @@ export function puedeRehacerActa(ultima: string | null, ahora = Date.now()): boo
 /** Marca para saber si un acta ya se llevó a la Mesa (va dentro de la nota). */
 export const marcaReunion = (id: string) => `[reunión ${id.slice(0, 8)}]`
 
-/** El acta como notas públicas para la Mesa (cada nota cabe en 5000 caracteres; como mucho 3). */
+/** El acta como notas públicas para la Mesa (cada nota cabe en 29 000 caracteres; como mucho 3). */
 export function notasActaMesa(titulo: string, cuando: string, acta: string, id: string): string[] {
   const cabecera = `Acta de la reunión «${titulo}» (${cuando}) ${marcaReunion(id)}. Agente de mesa: saca de aquí las ideas y propuestas, relaciónalas con las que ya hay y no pierdas lo aparcado.\n\n`
-  const hueco = 4900 - cabecera.length
+  const hueco = 29000 - cabecera.length
   const partes: string[] = []
   let resto = (acta ?? '').trim()
   while (resto && partes.length < 3) {

@@ -48,7 +48,7 @@ export function buildMesaPrompt(notes: NoteRow[], board: BoardRow[]): string {
   const lines = visible.map((note, index) => {
     const who = note.visibility === 'publica' && note.author ? `de ${note.author}` : 'PRIVADA'
     const area = note.area ? ` [${note.area}]` : ''
-    return `${index + 1}. (${who})${area} ${note.body.replace(/\s+/g, ' ').slice(0, 1500)}`
+    return `${index + 1}. (${who})${area} ${note.body.replace(/\s+/g, ' ').slice(0, 12000)}`
   })
   const cards = board.map((item) => `- id=${item.id} [${item.board_column}]${item.score ? '' : ' SIN VALORAR'} ${item.title}: ${item.summary}`)
   return [

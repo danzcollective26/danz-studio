@@ -17,12 +17,12 @@ const clip = (v: string, n: number) => v.replace(/\s+/g, ' ').trim().slice(0, n)
 export function ideaPrompt(i: IdeaCtx, hilo: Comentario[]): string {
   const lineas = [
     `IDEA: ${clip(i.title, 120)}${i.area ? ` [${clip(i.area, 40)}]` : ''}${i.author ? ` (propuesta por ${clip(i.author, 30)})` : ''}`,
-    `RESUMEN: ${clip(i.summary || '(sin resumen)', 1200)}`,
+    `RESUMEN: ${clip(i.summary || '(sin resumen)', 6000)}`,
   ]
   if (i.verdict) lineas.push(`VALORACIÓN PREVIA: ${clip(i.verdict, 400)}`)
   if (hilo.length) {
     lineas.push('HILO (lo que ya se ha dicho):')
-    for (const c of hilo.slice(-25)) lineas.push(`- ${clip(c.who, 30)}: ${clip(c.body, 600)}`)
+    for (const c of hilo.slice(-25)) lineas.push(`- ${clip(c.who, 30)}: ${clip(c.body, 2000)}`)
   }
   return lineas.join('\n')
 }
