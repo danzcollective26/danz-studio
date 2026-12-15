@@ -176,7 +176,7 @@ function Ficha({ contacto: c, member, datos, onVolver, onEditar }: { contacto: C
       <form className="card stack" onSubmit={valorar}>
         <h2 className="ficha-sub">{mia ? 'Tu valoración' : '¿Has trabajado con él o ella?'}</h2>
         <Estrellas valor={estrellas} onCambio={setEstrellas} />
-        <label>Qué tal fue<textarea className="motivo" value={comentario} onChange={(e) => setComentario(e.target.value)} maxLength={500} placeholder="Opcional: puntualidad, precio, trato, calidad…" /></label>
+        <label>Qué tal fue<textarea className="motivo" value={comentario} onChange={(e) => setComentario(e.target.value)} maxLength={5000} placeholder="Opcional: puntualidad, precio, trato, calidad…" /></label>
         <button className="button" disabled={!estrellas}>{mia ? 'Actualizar' : 'Guardar valoración'}</button>
         {estado && <p className="muted small" role="status">{estado}</p>}
       </form>
@@ -262,7 +262,7 @@ function Editar({ member, contacto, miembros, onListo }: { member: Member; conta
           {miembros.map((m) => <option key={m.id} value={m.id}>{m.display_name}</option>)}
         </select>
       </label>
-      <label>Notas<textarea className="motivo" value={f.notes} onChange={cambiar('notes')} maxLength={1000} placeholder="Precios, cómo trabaja, para qué lo llamamos…" /></label>
+      <label>Notas<textarea className="motivo" value={f.notes} onChange={cambiar('notes')} maxLength={10000} placeholder="Precios, cómo trabaja, para qué lo llamamos…" /></label>
       {error && <p role="alert" className="alert">{error}</p>}
       <button className="button" disabled={ocupado || !f.name.trim()}>{ocupado ? 'Guardando…' : 'Guardar'}</button>
     </form>

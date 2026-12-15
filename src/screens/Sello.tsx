@@ -249,7 +249,7 @@ function Editar({ member, lanzamiento, miembros, onListo }: { member: Member; la
       {PLATAFORMAS.map((p) => (
         <label key={p.id} className="enlace-campo">{p.label}<input value={enlaces[p.id] ?? ''} onChange={(e) => setEnlaces({ ...enlaces, [p.id]: e.target.value })} placeholder="https://…" inputMode="url" /></label>
       ))}
-      <label>Notas<textarea className="motivo" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} maxLength={2000} placeholder="Opcional: distribuidora, colaboraciones, ideas de promo…" /></label>
+      <label>Notas<textarea className="motivo" value={f.notes} onChange={(e) => setF({ ...f, notes: e.target.value })} maxLength={10000} placeholder="Opcional: distribuidora, colaboraciones, ideas de promo…" /></label>
       {!lanzamiento && <p className="muted small">Se crea con la lista de tareas habitual y sus fechas, contadas desde el día de salida.</p>}
       {error && <p role="alert" className="alert">{error}</p>}
       <button className="button" disabled={!f.title.trim() || !f.artist.trim()}>Guardar</button>

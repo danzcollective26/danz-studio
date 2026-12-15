@@ -816,5 +816,11 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
 select pg_temp.check((select count(*) = 0 from public.studio_meeting_transcripts), 'el VIP no lee lo escuchado');
 reset role;
 
+-- Textos largos (D080): una nota de 20 000 caracteres cabe.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+insert into public.studio_notes(member_id, body, visibility) values ('10000000-0000-0000-0000-00000000000c', repeat('a', 20000), 'publica');
+select pg_temp.check((select count(*) = 1 from public.studio_notes where char_length(body) = 20000), 'una nota larga se guarda entera');
+reset role;
+
 rollback;
 \echo 'Permisos OK'

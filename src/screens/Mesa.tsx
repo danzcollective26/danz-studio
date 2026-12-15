@@ -268,7 +268,7 @@ function Proponer({ onClose, onHecho }: { onClose: () => void; onHecho: (id: str
         <form className="stack" onSubmit={enviar}>
           <h2>Proponer una idea</h2>
           <input value={titulo} onChange={(e) => setTitulo(e.target.value)} maxLength={120} placeholder="La idea en una frase" aria-label="Título" autoFocus />
-          <textarea value={detalle} onChange={(e) => setDetalle(e.target.value)} rows={3} maxLength={1200} placeholder="Cuéntala un poco más (opcional)" aria-label="Detalle" />
+          <textarea value={detalle} onChange={(e) => setDetalle(e.target.value)} rows={3} maxLength={20000} placeholder="Cuéntala un poco más (opcional)" aria-label="Detalle" />
           <div className="fila-chips">
             {AREAS_ELEGIR.map((a) => <button key={a} type="button" className={area === a ? 'chip on' : 'chip'} onClick={() => setArea(area === a ? null : a)}>{a}</button>)}
           </div>
@@ -311,7 +311,7 @@ function IdeaDetalle({ item, member, apoyos, mio, relacionadas, onAbrir, onApoya
     if (!supabase || !body.trim() || ocupado) return
     setOcupado(true)
     const { data, error } = await supabase.from('studio_board_comments')
-      .insert({ item_id: item.id, member_id: member.id, body: body.trim().slice(0, 1500) }).select('id').single()
+      .insert({ item_id: item.id, member_id: member.id, body: body.trim().slice(0, 20000) }).select('id').single()
     setOcupado(false)
     if (error) { setAviso('No se ha podido enviar.'); return }
     setTexto('')
@@ -413,7 +413,7 @@ function IdeaDetalle({ item, member, apoyos, mio, relacionadas, onAbrir, onApoya
         {RESPUESTAS_RAPIDAS.map((r) => <button key={r} type="button" className="chip" disabled={ocupado} onClick={() => void comentar(r)}>{r}</button>)}
       </div>
       <form className="hilo-entrada" onSubmit={(e) => { e.preventDefault(); void comentar(texto) }}>
-        <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={2} maxLength={1500} placeholder="Contesta, añade algo o pregunta…" aria-label="Tu respuesta" />
+        <textarea value={texto} onChange={(e) => setTexto(e.target.value)} rows={2} maxLength={20000} placeholder="Contesta, añade algo o pregunta…" aria-label="Tu respuesta" />
         <button className="button" disabled={!texto.trim() || ocupado}>Enviar</button>
       </form>
       {aviso && <p role="status" className="muted small">{aviso}</p>}

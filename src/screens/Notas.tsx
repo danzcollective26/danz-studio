@@ -139,7 +139,7 @@ export function Notas({ member, startNew, startDictation = false }: { member: Me
           <textarea
             ref={field}
             rows={4}
-            maxLength={5000}
+            maxLength={30000}
             value={body}
             placeholder="Una idea, algo que ha pasado, algo que te preocupa…"
             onChange={(e) => {

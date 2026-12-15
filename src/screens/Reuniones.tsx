@@ -362,7 +362,7 @@ function Proponer({ member, base, onVolver, onCreada }: { member: Member; base: 
         <p className="muted small">Quien no pueda venir entra desde casa por videollamada y opina en directo.</p>
       </div>
       <label>¿De qué vais a hablar? <span className="muted small">(opcional)</span>
-        <textarea className="motivo" value={temas} onChange={(e) => setTemas(e.target.value)} maxLength={600} placeholder="Fiesta de enero, cuota, sello…" />
+        <textarea className="motivo" value={temas} onChange={(e) => setTemas(e.target.value)} maxLength={5000} placeholder="Fiesta de enero, cuota, sello…" />
       </label>
       {error && <p role="alert" className="alert">{error}</p>}
       <button className="button grande" disabled={enviando || !opciones.length || demasiadas || !titulo.trim()}>
@@ -892,7 +892,7 @@ function EnDirecto({ member, base, datos, actual, setError }: Pick<DetalleProps,
         ))}
       </div>
       <form className="fila-anadir" onSubmit={(e: FormEvent) => { e.preventDefault(); if (texto.trim()) { void enviar('comentario', texto.trim().slice(0, 500)); setTexto('') } }}>
-        <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribe tu opinión…" maxLength={500} aria-label="Tu opinión en directo" />
+        <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribe tu opinión…" maxLength={2000} aria-label="Tu opinión en directo" />
         <button className="button" disabled={!texto.trim()}>Enviar</button>
       </form>
       {feed.length > 0 && (
@@ -982,7 +982,7 @@ function Sala({ member, base, datos, error, setError }: DetalleProps) {
               {t.estado === 'pasado' && <p className="desvio pasado">Os estáis pasando. ¿Decidís, aplazáis o le dais 5 minutos más?</p>}
             </div>
           </div>
-          <label>Qué se decide<textarea className="motivo" value={acta} onChange={(e) => setActa(e.target.value)} onBlur={() => void guardarActa()} maxLength={1500} placeholder="El acuerdo en una o dos frases" /></label>
+          <label>Qué se decide<textarea className="motivo" value={acta} onChange={(e) => setActa(e.target.value)} onBlur={() => void guardarActa()} maxLength={10000} placeholder="El acuerdo en una o dos frases" /></label>
           {delPunto.length > 0 && (
             <ul className="acuerdos">
               {delPunto.map((a) => (
@@ -993,7 +993,7 @@ function Sala({ member, base, datos, error, setError }: DetalleProps) {
           )}
           <form className="acuerdo-nuevo" onSubmit={anadirAcuerdo}>
             <p className="ficha-label">¿Alguien se encarga de algo?</p>
-            <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ej.: reservar el equipo de sonido" maxLength={200} aria-label="Tarea acordada" />
+            <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Ej.: reservar el equipo de sonido" maxLength={1000} aria-label="Tarea acordada" />
             <div className="fila-campos">
               <select value={quien} onChange={(e) => setQuien(e.target.value)} aria-label="Responsable">
                 <option value="">¿Quién?</option>
@@ -1032,7 +1032,7 @@ function Sala({ member, base, datos, error, setError }: DetalleProps) {
       </div>
 
       <div className="card cerrar-reunion">
-        <label>Algo más para el acta <span className="muted small">(opcional)</span><textarea className="motivo" value={resumen} onChange={(e) => setResumen(e.target.value)} maxLength={4000} placeholder="Ambiente, próxima fecha, lo que quede pendiente…" /></label>
+        <label>Algo más para el acta <span className="muted small">(opcional)</span><textarea className="motivo" value={resumen} onChange={(e) => setResumen(e.target.value)} maxLength={20000} placeholder="Ambiente, próxima fecha, lo que quede pendiente…" /></label>
         <button type="button" className="button" disabled={ocupado} onClick={() => { if (window.confirm('¿Cerrar la reunión? El acta ya no se podrá cambiar.')) void cerrar() }}>Cerrar reunión y hacer el acta</button>
       </div>
       {error && <p role="alert" className="alert">{error}</p>}

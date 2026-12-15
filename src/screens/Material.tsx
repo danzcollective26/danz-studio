@@ -235,7 +235,7 @@ function Ficha({ item, member, datos, onVolver }: { item: Item; member: Member; 
           <p className="eyebrow">Queda</p>
           <p className="ficha-cantidad">{cantidad(item.quantity, item.unit)}</p>
           <label>Cantidad ({item.unit})<input inputMode="decimal" value={importe} onChange={(e) => setImporte(e.target.value)} placeholder="Ej.: 200" /></label>
-          <label>¿Para qué?<input value={para} onChange={(e) => setPara(e.target.value)} placeholder="Ej.: piezas para la expo" maxLength={300} /></label>
+          <label>¿Para qué?<input value={para} onChange={(e) => setPara(e.target.value)} placeholder="Ej.: piezas para la expo" maxLength={2000} /></label>
           <div className="fila-botones">
             <button type="button" className="button" disabled={ocupado} onClick={() => moverStock(-1)}>Gastar</button>
             <button type="button" className="button ghost" disabled={ocupado} onClick={() => moverStock(1)}>Reponer</button>
@@ -271,7 +271,7 @@ function Ficha({ item, member, datos, onVolver }: { item: Item; member: Member; 
         <form className="card ficha-bloque" onSubmit={llevar}>
           <p className="eyebrow">Está libre</p>
           <h2 className="ficha-sub">Me lo llevo</h2>
-          <label>¿Para qué lo necesitas?<textarea className="motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={300} placeholder="Ej.: bolo del sábado en la Sala X" required /></label>
+          <label>¿Para qué lo necesitas?<textarea className="motivo" value={motivo} onChange={(e) => setMotivo(e.target.value)} rows={2} maxLength={2000} placeholder="Ej.: bolo del sábado en la Sala X" required /></label>
           <p className="ficha-label">¿Hasta cuándo?</p>
           <div className="chips">
             {PLAZOS_RAPIDOS.map((r) => {
@@ -368,7 +368,7 @@ function Nuevo({ member, onVolver }: { member: Member; onVolver: (texto?: string
         })}
       </div>
       <label>¿Dónde se guarda?<input value={lugar} onChange={(e) => setLugar(e.target.value)} maxLength={80} placeholder="Opcional. Ej.: estudio, estantería de arriba" /></label>
-      <label>Detalles<textarea className="motivo" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} maxLength={600} rows={2} placeholder="Opcional. Talla, cables que lleva, cómo cuidarlo…" /></label>
+      <label>Detalles<textarea className="motivo" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} maxLength={5000} rows={2} placeholder="Opcional. Talla, cables que lleva, cómo cuidarlo…" /></label>
       <div className="interruptores">
         <button type="button" className={mio ? 'chip on' : 'chip'} onClick={() => setMio(!mio)} aria-pressed={mio}>{mio ? '✓ ' : ''}Es mío y lo presto</button>
         <button type="button" className={consumible ? 'chip on' : 'chip'} onClick={() => setConsumible(!consumible)} aria-pressed={consumible}>{consumible ? '✓ ' : ''}Se gasta (filamento, pilas…)</button>
