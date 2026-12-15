@@ -2,7 +2,7 @@
 // y contexto propio (sus notas, la pizarra común y sus misiones). La clave de Claude vive
 // en los secretos del proyecto (ANTHROPIC_API_KEY), nunca en el navegador ni en Git.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
-import { AGENTE_SYSTEM, LIMITE_DIARIO, contextoMiembro, extraerIdea, inicioDiaMadrid, limpiarMensaje } from './logic.ts'
+import { AGENTE_SYSTEM, LIMITE_DIARIO, contextoMiembro, extraerIdea, inicioDiaMadrid, limpiarMensaje, recortarHistorial } from './logic.ts'
 
 const MODEL = Deno.env.get('AGENTE_MODEL') ?? 'claude-haiku-5-5'
 const LIMITE = Number(Deno.env.get('AGENTE_LIMITE') ?? LIMITE_DIARIO)
@@ -54,7 +54,7 @@ Deno.serve(async (req) => {
   const nombre = miembro.data?.display_name ?? 'colega'
   const contexto = contextoMiembro(nombre, ajustes.data?.settings ?? {}, notas.data ?? [], mesa.data ?? [], colectivo.data ?? [], (misiones.data ?? []).map((m: { title: string }) => m.title),
     (prestamos.data ?? []).map((p: { due_on: string; studio_items: { name?: string } | null }) => `${p.studio_items?.name ?? 'Material'} (hasta el ${p.due_on})`))
-  const previos = (historial.data ?? []).reverse().map((m: { role: 'user' | 'assistant'; content: string }) => ({ role: m.role, content: m.content }))
+  const previos = (historial.data ?? []).reverse().map((m: { role: 'user' | 'assistant'; content: string }) => ({ role: m.role, content: recortarHistorial(m.content) }))
   while (previos.length && previos[0].role !== 'user') previos.shift()
 
   const { data: propio, error: guardarError } = await db.from('studio_agent_messages')
@@ -67,7 +67,7 @@ Deno.serve(async (req) => {
       headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: mensaje.length > 2000 ? 1600 : 800,
+        max_tokens: mensaje.length > 20000 ? 3000 : mensaje.length > 2000 ? 1800 : 800,
         system: [
           { type: 'text', text: AGENTE_SYSTEM, cache_control: { type: 'ephemeral' } },
           { type: 'text', text: contexto },
@@ -84,7 +84,7 @@ Deno.serve(async (req) => {
     const respuesta = extraida.texto || (idea ? `Te propongo llevar esto a la Mesa: «${idea.title}».` : '')
     if (!respuesta) throw new Error(`vacia ${data.stop_reason ?? ''} ${(data.content ?? []).map((p: { type: string }) => p.type).join(',')} in=${data.usage?.input_tokens ?? 0} out=${data.usage?.output_tokens ?? 0}`)
     const { data: fila } = await db.from('studio_agent_messages').insert({
-      member_id: memberId, role: 'assistant', content: respuesta.slice(0, 8000),
+      member_id: memberId, role: 'assistant', content: respuesta.slice(0, 20000),
       input_tokens: data.usage?.input_tokens ?? 0, output_tokens: data.usage?.output_tokens ?? 0,
     }).select('id, created_at').single()
     return json({ ok: true, respuesta, idea, id: fila?.id, restantes: LIMITE - usados - 1 })

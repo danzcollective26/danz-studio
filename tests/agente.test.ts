@@ -45,7 +45,8 @@ test('los mensajes vacíos no se envían', () => {
   assert.equal(limpiarMensaje('   '), null)
   assert.equal(limpiarMensaje(42), null)
   assert.equal(limpiarMensaje(' hola '), 'hola')
-  assert.equal(limpiarMensaje('a'.repeat(9000))?.length, 8000)
+  assert.equal(limpiarMensaje('a'.repeat(9000))?.length, 9000)
+  assert.equal(limpiarMensaje('a'.repeat(70000))?.length, 60000)
 })
 
 test('el contexto incluye lo que tiene prestado', () => {
@@ -58,4 +59,11 @@ test('agente: separa la propuesta de idea del texto', () => {
   assert.equal(r.texto, 'Me parece genial.')
   assert.deepEqual(r.idea, { title: 'Fiesta en barco', summary: 'Una DANZERS flotante en verano.' })
   assert.equal(extraerIdea('Hola').idea, null)
+})
+
+test('agente: el historial recorta mensajes largos y el agente no pide trozos', async () => {
+  const { recortarHistorial, AGENTE_SYSTEM } = await import('../supabase/functions/agente/logic.ts')
+  assert.equal(recortarHistorial('hola'), 'hola')
+  assert.match(recortarHistorial('x'.repeat(5000)), /recortado\]$/)
+  assert.match(AGENTE_SYSTEM, /Nunca le pidas que te lo mande por partes/)
 })

@@ -67,6 +67,7 @@ export function Agente({ member, onAjustes, onMesa }: { member: Member; onAjuste
   async function enviar(contenido: string) {
     const limpio = contenido.trim()
     if (!supabase || !limpio || pensando) return
+    if (limpio.length > 60000) { setAviso(`Es muy largo (${limpio.length.toLocaleString('es-ES')} caracteres). El máximo son 60.000: quita una parte y vuelve a enviarlo.`); return }
     if (dictado.listening) dictado.toggle()
     const temporal: Mensaje = { id: `tmp-${Date.now()}`, role: 'user', content: limpio }
     setMensajes((prev) => [...prev, temporal])
@@ -181,7 +182,7 @@ export function Agente({ member, onAjustes, onMesa }: { member: Member; onAjuste
           onKeyDown={(e) => { if (e.key === 'Enter' && !e.shiftKey && window.matchMedia('(pointer: fine)').matches) { e.preventDefault(); void enviar(texto) } }}
           placeholder={`Escríbele a ${settings.agentName}…`}
           rows={1}
-          maxLength={8000}
+          maxLength={60000}
           aria-label="Tu mensaje"
         />
         <button className="button agente-enviar" disabled={!texto.trim() || pensando || restantes === 0}>Enviar</button>
