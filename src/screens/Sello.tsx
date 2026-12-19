@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase, type Member } from '../supabase'
 import {
-  FASES, PLATAFORMAS, TIPOS_LANZAMIENTO, atrasadas, cuentaAtras, faseLabel, fechaTarea, limpiarEnlace, limpiarLista, listaBase, type Tarea,
+  FASES, PLATAFORMAS, RECORDATORIOS, RECORDATORIOS_DE_SERIE, TIPOS_LANZAMIENTO, atrasadas, cuentaAtras, faseLabel, fechaTarea, limpiarEnlace, limpiarLista, listaBase, secciones, textoPublico, type Publico, type Tarea,
 } from '../domain/sello'
 import { fechaCorta, hoyMadrid } from '../domain/material'
 import { Anillo, Portada } from '../brand/Portada'
@@ -10,8 +10,9 @@ import { useCapa } from '../atras'
 type Lanzamiento = {
   id: string; title: string; artist: string; kind: string; catalog_no: string | null; stage: string; release_date: string | null
   owner_id: string | null; checklist: unknown; links: Record<string, string>; notes: string | null; created_by: string | null
+  audience: Publico; audience_areas: string[]; audience_members: string[]; reminders: string[]
 }
-type MiembroBreve = { id: string; display_name: string }
+type MiembroBreve = { id: string; display_name: string; areas: string[] | null }
 
 function useSello() {
   const [lista, setLista] = useState<Lanzamiento[]>([])
@@ -20,8 +21,8 @@ function useSello() {
   const recargar = useCallback(async () => {
     if (!supabase) return
     const [l, m] = await Promise.all([
-      supabase.from('studio_releases').select('id, title, artist, kind, catalog_no, stage, release_date, owner_id, checklist, links, notes, created_by').order('release_date', { ascending: true, nullsFirst: false }),
-      supabase.from('studio_members').select('id, display_name').eq('active', true).neq('role', 'vip').order('display_name'),
+      supabase.from('studio_releases').select('id, title, artist, kind, catalog_no, stage, release_date, owner_id, checklist, links, notes, created_by, audience, audience_areas, audience_members, reminders').order('release_date', { ascending: true, nullsFirst: false }),
+      supabase.from('studio_members').select('id, display_name, areas').eq('active', true).neq('role', 'vip').order('display_name'),
     ])
     setLista((l.data ?? []) as Lanzamiento[])
     setMiembros((m.data ?? []) as MiembroBreve[])
@@ -191,6 +192,11 @@ function Ficha({ l, member, datos, onVolver, onEditar }: { l: Lanzamiento; membe
           {enlaces.map((p) => <a key={p.id} className="accion" href={l.links[p.id]} target="_blank" rel="noopener noreferrer">{p.label}</a>)}
         </div>
       )}
+      <div className="card lanzamiento-avisos">
+        <p className="ficha-label">A quién le salta</p>
+        <p>{textoPublico(l.audience ?? 'todos', l.audience_areas ?? [], l.audience_members ?? [], datos.nombre)}</p>
+        <p className="muted small">{(l.reminders ?? []).length ? `Recordatorios: ${RECORDATORIOS.filter((r) => l.reminders.includes(r.id)).map((r) => r.label.toLowerCase()).join(', ')}.` : 'Sin recordatorios.'}{l.release_date ? ' Sale en el Google Calendar «DANZ Sello».' : ' Ponle fecha para que salga en Google Calendar.'}</p>
+      </div>
       {l.notes && <div className="card"><p className="ficha-descripcion">{l.notes}</p></div>}
       <div className="ficha-gestion">
         <button type="button" className="chip" onClick={onEditar}>Editar</button>
@@ -206,6 +212,12 @@ function Editar({ member, lanzamiento, miembros, onListo }: { member: Member; la
     release_date: lanzamiento?.release_date ?? '', owner_id: lanzamiento?.owner_id ?? member.id, notes: lanzamiento?.notes ?? '',
   })
   const [enlaces, setEnlaces] = useState<Record<string, string>>(lanzamiento?.links ?? {})
+  const [publico, setPublico] = useState<Publico>(lanzamiento?.audience ?? 'todos')
+  const [areas, setAreas] = useState<string[]>(lanzamiento?.audience_areas ?? [])
+  const [personas, setPersonas] = useState<string[]>(lanzamiento?.audience_members ?? [])
+  const [avisos, setAvisos] = useState<string[]>(lanzamiento?.reminders ?? RECORDATORIOS_DE_SERIE)
+  const listaSecciones = secciones(miembros)
+  const alternar = (lista: string[], valor: string) => (lista.includes(valor) ? lista.filter((x) => x !== valor) : [...lista, valor])
   const [error, setError] = useState<string | null>(null)
 
   async function guardar(event: FormEvent) {
@@ -221,7 +233,12 @@ function Editar({ member, lanzamiento, miembros, onListo }: { member: Member; la
       if (!limpio) return setError(`Revisa el enlace de ${p.label} (tiene que empezar por https:// y ser de su web).`)
       links[p.id] = limpio
     }
-    const fila = { title: f.title.trim(), artist: f.artist.trim(), kind: f.kind, catalog_no: catalogo || null, release_date: f.release_date || null, owner_id: f.owner_id || null, notes: f.notes.trim() || null, links }
+    if (publico === 'areas' && !areas.length) return setError('Elige al menos una sección, o «Todo el colectivo».')
+    if (publico === 'personas' && !personas.length) return setError('Elige al menos una persona, o «Todo el colectivo».')
+    const fila = {
+      title: f.title.trim(), artist: f.artist.trim(), kind: f.kind, catalog_no: catalogo || null, release_date: f.release_date || null, owner_id: f.owner_id || null, notes: f.notes.trim() || null, links,
+      audience: publico, audience_areas: publico === 'areas' ? areas : [], audience_members: publico === 'personas' ? personas : [], reminders: avisos,
+    }
     const res = lanzamiento
       ? await supabase.from('studio_releases').update({ ...fila, updated_at: new Date().toISOString() }).eq('id', lanzamiento.id).select('id').single()
       : await supabase.from('studio_releases').insert({ ...fila, checklist: listaBase(), created_by: member.id }).select('id').single()
@@ -246,6 +263,28 @@ function Editar({ member, lanzamiento, miembros, onListo }: { member: Member; la
           {miembros.map((m) => <option key={m.id} value={m.id}>{m.display_name}</option>)}
         </select>
       </label>
+      <fieldset className="lanzamiento-publico">
+        <legend className="ficha-label">¿A quién le salta?</legend>
+        <div className="chips">
+          {([['todos', 'Todo el colectivo'], ['areas', 'Secciones'], ['personas', 'Personas']] as const).map(([id, texto]) => (
+            <button key={id} type="button" className={publico === id ? 'chip on' : 'chip'} aria-pressed={publico === id} onClick={() => setPublico(id)}>{texto}</button>
+          ))}
+        </div>
+        {publico === 'areas' && (listaSecciones.length
+          ? <div className="chips">{listaSecciones.map((a) => <button key={a} type="button" className={areas.includes(a) ? 'chip on' : 'chip'} aria-pressed={areas.includes(a)} onClick={() => setAreas(alternar(areas, a))}>{a}</button>)}</div>
+          : <p className="muted small">Aún nadie tiene secciones puestas. Elige personas o todo el colectivo.</p>)}
+        {publico === 'personas' && (
+          <div className="chips">{miembros.map((m) => <button key={m.id} type="button" className={personas.includes(m.id) ? 'chip on' : 'chip'} aria-pressed={personas.includes(m.id)} onClick={() => setPersonas(alternar(personas, m.id))}>{m.display_name}</button>)}</div>
+        )}
+        <p className="muted small">{publico === 'todos' ? 'Lo ven todos en el Google Calendar «DANZ Sello».' : 'Además, les llega como invitación a su propio Google Calendar.'}</p>
+      </fieldset>
+      <fieldset className="lanzamiento-publico">
+        <legend className="ficha-label">Recordatorios</legend>
+        <div className="chips">
+          {RECORDATORIOS.map((r) => <button key={r.id} type="button" className={avisos.includes(r.id) ? 'chip on' : 'chip'} aria-pressed={avisos.includes(r.id)} onClick={() => setAvisos(alternar(avisos, r.id))}>{r.label}</button>)}
+        </div>
+        <p className="muted small">Llegan como aviso de la app al móvil a quienes les salta.</p>
+      </fieldset>
       <p className="ficha-label">Enlaces <span className="muted small">(cuando existan)</span></p>
       {PLATAFORMAS.map((p) => (
         <label key={p.id} className="enlace-campo">{p.label}<input value={enlaces[p.id] ?? ''} onChange={(e) => setEnlaces({ ...enlaces, [p.id]: e.target.value })} placeholder="https://…" inputMode="url" /></label>

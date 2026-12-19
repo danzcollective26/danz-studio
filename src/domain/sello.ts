@@ -86,3 +86,27 @@ export function limpiarEnlace(plataforma: string, valor: string): string | null 
     return null
   }
 }
+
+// ——— A quién le salta y recordatorios (D082) ———
+export type Publico = 'todos' | 'areas' | 'personas'
+export const RECORDATORIOS = [
+  { id: 'semana', label: 'Una semana antes' },
+  { id: 'dia', label: 'Un día antes' },
+  { id: 'mismo', label: 'El mismo día' },
+  { id: 'tareas', label: 'En cada fecha de tarea' },
+] as const
+export const RECORDATORIOS_DE_SERIE = ['semana', 'dia', 'mismo']
+
+/** Secciones del colectivo: las áreas que tienen los miembros, sin repetir. */
+export function secciones(miembros: { areas?: string[] | null }[]): string[] {
+  const vistas = new Map<string, string>()
+  for (const m of miembros) for (const a of m.areas ?? []) if (a.trim() && !vistas.has(a.toLowerCase())) vistas.set(a.toLowerCase(), a.trim())
+  return [...vistas.values()].sort((a, b) => a.localeCompare(b, 'es'))
+}
+
+/** A quién le salta, en una frase. */
+export function textoPublico(audience: Publico, areas: string[], personas: string[], nombre: (id: string) => string): string {
+  if (audience === 'areas') return areas.length ? `Secciones: ${areas.join(', ')}` : 'Ninguna sección elegida'
+  if (audience === 'personas') return personas.length ? personas.map(nombre).join(', ') : 'Nadie elegido'
+  return 'Todo el colectivo'
+}

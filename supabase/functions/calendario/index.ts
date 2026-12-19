@@ -1,13 +1,13 @@
 // Edge Function: sincroniza los lanzamientos del sello con el Google Calendar del colectivo (D081).
-// La llama un Apps Script de la cuenta danzcollectiveapp@gmail.com cada 10 minutos, con la clave
+// La llama un Apps Script de la cuenta del sello (danzinrecords@gmail.com) cada 10 minutos, con la clave
 // CALENDARIO_TOKEN (secreto del proyecto; la crea el propio script y nunca pasa por Git ni por el chat).
 // Acciones: «estado» (lanzamientos para Google), «vincular» (apunta el evento creado o actualizado),
 // «desde_google» (cambios hechos en Google: fecha, título, evento nuevo o borrado).
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
-import { descripcionEvento, fechaValida, leerTitulo, mismoSecreto, tituloEvento, type Lanzamiento } from './logic.ts'
+import { descripcionEvento, fechaValida, invitados, leerTitulo, mismoSecreto, tituloEvento, type Cuenta, type Lanzamiento } from './logic.ts'
 
 const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
-const CAMPOS = 'id, title, artist, kind, stage, catalog_no, release_date, notes, updated_at, gcal_event_id, gcal_synced_at, gcal_off'
+const CAMPOS = 'id, title, artist, kind, stage, catalog_no, release_date, notes, updated_at, gcal_event_id, gcal_synced_at, gcal_off, audience, audience_areas, audience_members'
 
 Deno.serve(async (req) => {
   if (req.method !== 'POST') return json({ error: 'method' }, 405)
@@ -22,10 +22,18 @@ Deno.serve(async (req) => {
     const { data, error } = await db.from('studio_releases').select(CAMPOS)
       .or(`release_date.gte.${desde},gcal_event_id.not.is.null`).order('release_date').limit(500)
     if (error) return json({ error: 'leer' }, 500)
+    // Cuentas de Google del colectivo (D082): se les comparte el calendario y se invitan si el lanzamiento es para ellas.
+    const [{ data: correos }, { data: miembros }] = await Promise.all([
+      db.from('studio_google_accounts').select('member_id, email'),
+      db.from('studio_members').select('id, areas').eq('active', true).in('role', ['admin', 'member']),
+    ])
+    const areasDe = new Map(((miembros ?? []) as { id: string; areas: string[] | null }[]).map((m) => [m.id, m.areas]))
+    const cuentas: Cuenta[] = ((correos ?? []) as { member_id: string; email: string }[])
+      .filter((c) => areasDe.has(c.member_id)).map((c) => ({ ...c, areas: areasDe.get(c.member_id) ?? [] }))
     const lanzamientos = ((data ?? []) as Lanzamiento[]).map((l) => ({
-      ...l, titulo_evento: tituloEvento(l.artist, l.title), descripcion_evento: descripcionEvento(l),
+      ...l, titulo_evento: tituloEvento(l.artist, l.title), descripcion_evento: descripcionEvento(l), invitados: invitados(l, cuentas),
     }))
-    return json({ ok: true, ahora: new Date().toISOString(), lanzamientos })
+    return json({ ok: true, ahora: new Date().toISOString(), lanzamientos, cuentas: cuentas.map((c) => c.email) })
   }
 
   if (body?.accion === 'vincular') {

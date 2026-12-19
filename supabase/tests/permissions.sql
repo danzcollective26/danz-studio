@@ -830,5 +830,22 @@ do $$ begin
 exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
 reset role;
 
+-- Correo de Google (D082): cada uno pone el suyo; nadie ve el de otro salvo el administrador.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+select public.studio_set_google_email('C.Prueba@Gmail.com');
+select pg_temp.check((select email = 'c.prueba@gmail.com' from public.studio_google_accounts), 'guarda su correo en minúsculas');
+do $$ begin
+  perform public.studio_set_google_email('no es un correo');
+  raise exception 'FALLO: aceptó un correo mal escrito';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  insert into public.studio_google_accounts(member_id, email) values ('10000000-0000-0000-0000-00000000000b', 'otro@gmail.com');
+  raise exception 'FALLO: escribió el correo de otro';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+select pg_temp.check((select count(*) = 0 from public.studio_google_accounts), 'no ve el correo de otro miembro');
+reset role;
+
 rollback;
 \echo 'Permisos OK'

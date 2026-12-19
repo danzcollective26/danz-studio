@@ -28,6 +28,7 @@ export type Lanzamiento = {
   id: string; title: string; artist: string; kind: string; stage: string; catalog_no: string | null
   release_date: string | null; notes: string | null; updated_at: string
   gcal_event_id: string | null; gcal_synced_at: string | null; gcal_off: boolean
+  audience?: 'todos' | 'areas' | 'personas'; audience_areas?: string[]; audience_members?: string[]
 }
 
 /** Descripción del evento: lo que hay en la app (se reescribe desde la app). */
@@ -46,4 +47,16 @@ export function mismoSecreto(a: string, b: string): boolean {
   let diff = 0
   for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
   return diff === 0
+}
+
+export type Cuenta = { member_id: string; email: string; areas: string[] | null }
+
+/** Correos invitados a un evento: solo cuando el lanzamiento es para secciones o personas concretas (D082). */
+export function invitados(l: Pick<Lanzamiento, 'audience' | 'audience_areas' | 'audience_members'>, cuentas: Cuenta[]): string[] {
+  if (l.audience === 'personas') return cuentas.filter((c) => (l.audience_members ?? []).includes(c.member_id)).map((c) => c.email)
+  if (l.audience === 'areas') {
+    const areas = new Set((l.audience_areas ?? []).map((a) => a.toLowerCase()))
+    return cuentas.filter((c) => (c.areas ?? []).some((a) => areas.has(a.toLowerCase()))).map((c) => c.email)
+  }
+  return []
 }

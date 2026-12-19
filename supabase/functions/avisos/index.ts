@@ -6,7 +6,7 @@
 // solo la clave de servicio puede leerlos, con la función studio_avisos_config().
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
 import * as webpush from 'jsr:@negrel/webpush@0.5.0'
-import { avisoPrestamo, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, avisosConfirmar, avisosReunionCita, avisosVotar, comunicadoAvisa, hoyMadrid, mismoSecreto, quiere, type Aviso, type Preferencias } from './logic.ts'
+import { avisoPrestamo, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, avisosConfirmar, avisosReunionCita, avisosVotar, avisosLanzamiento, destinatariosLanzamiento, comunicadoAvisa, hoyMadrid, mismoSecreto, quiere, type Aviso, type Preferencias, type LanzamientoAviso, type MiembroAreas } from './logic.ts'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -107,6 +107,16 @@ Deno.serve(async (req) => {
       avisos.push(...avisosEvento(e, ids, noVan))
     }
     avisos.push(...avisosMisiones((misiones.data ?? []) as { member_id: string; title: string }[]))
+    // Lanzamientos del sello (D082): recordatorios elegidos en cada uno, a quien le salta.
+    const [{ data: lanzamientos }, { data: conAreas }] = await Promise.all([
+      db.from('studio_releases').select('id, title, artist, release_date, audience, audience_areas, audience_members, reminders, checklist')
+        .not('release_date', 'is', null).gte('release_date', hoy).lte('release_date', new Date(Date.now() + 400 * 86_400_000).toISOString().slice(0, 10)),
+      db.from('studio_members').select('id, areas').eq('active', true).in('role', ['admin', 'member']),
+    ])
+    for (const l of (lanzamientos ?? []) as LanzamientoAviso[]) {
+      if (!l.reminders?.length) continue
+      avisos.push(...avisosLanzamiento(l, hoy, destinatariosLanzamiento(l, (conAreas ?? []) as MiembroAreas[])))
+    }
     // Comunicados con plazo en las próximas 30 h: recordatorio a quien no ha respondido (D064).
     const { data: conPlazo } = await db.from('studio_announcements').select('id, author_id, title, deadline, penalty, options')
       .is('penalized_at', null).gte('deadline', new Date().toISOString()).lte('deadline', new Date(Date.now() + 30 * 3_600_000).toISOString())
