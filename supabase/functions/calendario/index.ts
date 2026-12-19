@@ -1,0 +1,67 @@
+// Edge Function: sincroniza los lanzamientos del sello con el Google Calendar del colectivo (D081).
+// La llama un Apps Script de la cuenta danzcollectiveapp@gmail.com cada 10 minutos, con la clave
+// CALENDARIO_TOKEN (secreto del proyecto; la crea el propio script y nunca pasa por Git ni por el chat).
+// Acciones: «estado» (lanzamientos para Google), «vincular» (apunta el evento creado o actualizado),
+// «desde_google» (cambios hechos en Google: fecha, título, evento nuevo o borrado).
+import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
+import { descripcionEvento, fechaValida, leerTitulo, mismoSecreto, tituloEvento, type Lanzamiento } from './logic.ts'
+
+const json = (body: unknown, status = 200) => new Response(JSON.stringify(body), { status, headers: { 'Content-Type': 'application/json' } })
+const CAMPOS = 'id, title, artist, kind, stage, catalog_no, release_date, notes, updated_at, gcal_event_id, gcal_synced_at, gcal_off'
+
+Deno.serve(async (req) => {
+  if (req.method !== 'POST') return json({ error: 'method' }, 405)
+  const clave = Deno.env.get('CALENDARIO_TOKEN') ?? ''
+  if (!clave) return json({ error: 'sin_clave' }, 503)
+  if (!mismoSecreto(req.headers.get('x-calendario-token') ?? '', clave)) return json({ error: 'forbidden' }, 403)
+  const db = createClient(Deno.env.get('SUPABASE_URL')!, Deno.env.get('SUPABASE_SERVICE_ROLE_KEY')!, { auth: { persistSession: false } })
+  const body = await req.json().catch(() => ({}))
+
+  if (body?.accion === 'estado') {
+    const desde = new Date(Date.now() - 180 * 86_400_000).toISOString().slice(0, 10)
+    const { data, error } = await db.from('studio_releases').select(CAMPOS)
+      .or(`release_date.gte.${desde},gcal_event_id.not.is.null`).order('release_date').limit(500)
+    if (error) return json({ error: 'leer' }, 500)
+    const lanzamientos = ((data ?? []) as Lanzamiento[]).map((l) => ({
+      ...l, titulo_evento: tituloEvento(l.artist, l.title), descripcion_evento: descripcionEvento(l),
+    }))
+    return json({ ok: true, ahora: new Date().toISOString(), lanzamientos })
+  }
+
+  if (body?.accion === 'vincular') {
+    if (typeof body.id !== 'string') return json({ error: 'datos' }, 400)
+    const cambios: Record<string, unknown> = { gcal_synced_at: new Date().toISOString() }
+    if (typeof body.gcal_event_id === 'string') cambios.gcal_event_id = body.gcal_event_id.slice(0, 300)
+    const { error } = await db.from('studio_releases').update(cambios).eq('id', body.id)
+    return error ? json({ error: 'guardar' }, 500) : json({ ok: true })
+  }
+
+  if (body?.accion === 'desde_google') {
+    const eventId = typeof body.gcal_event_id === 'string' ? body.gcal_event_id.slice(0, 300) : null
+    if (!eventId) return json({ error: 'datos' }, 400)
+    const ahora = new Date().toISOString()
+    const { data: actual } = typeof body.id === 'string'
+      ? await db.from('studio_releases').select('id, artist').eq('id', body.id).maybeSingle()
+      : await db.from('studio_releases').select('id, artist').eq('gcal_event_id', eventId).maybeSingle()
+    if (body.borrado === true) {
+      // Borrado en Google: el lanzamiento sigue en la app, solo deja de salir en el calendario.
+      if (actual) await db.from('studio_releases').update({ gcal_event_id: null, gcal_off: true, gcal_synced_at: ahora }).eq('id', actual.id)
+      return json({ ok: true })
+    }
+    const fecha = fechaValida(body.fecha)
+    const { artist, title } = leerTitulo(String(body.titulo ?? ''), actual?.artist ?? 'DANZ')
+    if (actual) {
+      const cambios: Record<string, unknown> = { title, artist, gcal_event_id: eventId, gcal_synced_at: ahora, updated_at: ahora }
+      if (fecha) cambios.release_date = fecha
+      const { error } = await db.from('studio_releases').update(cambios).eq('id', actual.id)
+      return error ? json({ error: 'guardar' }, 500) : json({ ok: true, id: actual.id })
+    }
+    const { data: nuevo, error } = await db.from('studio_releases').insert({
+      title, artist, release_date: fecha, stage: 'idea', gcal_event_id: eventId, gcal_synced_at: ahora, updated_at: ahora,
+      notes: 'Creado desde el Google Calendar del colectivo.',
+    }).select('id').single()
+    return error ? json({ error: 'guardar' }, 500) : json({ ok: true, id: nuevo?.id, nuevo: true })
+  }
+
+  return json({ error: 'accion' }, 400)
+})

@@ -63,6 +63,7 @@ function Lista({ datos, onVolver, onAbrir, onNuevo }: { datos: Datos; onVolver: 
       <header className="hero">
         <p className="eyebrow">DANZ Records</p>
         <h1 className="titulo-grande">Sello</h1>
+        <p className="muted small">📅 Los lanzamientos con fecha salen también en el Google Calendar «DANZ Sello» del colectivo. Si allí cambias la fecha o el título, cambia aquí (tarda hasta 10 minutos).</p>
       </header>
       <button type="button" className="button" onClick={onNuevo}>+ Nuevo lanzamiento</button>
       {activos.length > 0 && (

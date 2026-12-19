@@ -822,5 +822,13 @@ insert into public.studio_notes(member_id, body, visibility) values ('10000000-0
 select pg_temp.check((select count(*) = 1 from public.studio_notes where char_length(body) = 20000), 'una nota larga se guarda entera');
 reset role;
 
+-- Calendario (D081): el colectivo no puede tocar los datos de la sincronización.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+do $$ begin
+  update public.studio_releases set gcal_event_id = 'falso' where true;
+  if found then raise exception 'FALLO: cambió el evento de Google a mano'; end if;
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+
 rollback;
 \echo 'Permisos OK'
