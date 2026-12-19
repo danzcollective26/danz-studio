@@ -16,6 +16,7 @@ const OPCIONES: { id: string; label: string; detalle: string; serie: boolean }[]
   { id: 'empieza', label: 'Empieza una reunión', detalle: 'Para entrar desde casa', serie: true },
   { id: 'recordatorios', label: 'Recordatorios de reuniones', detalle: 'Votar fecha, confirmar asistencia y el mismo día', serie: true },
   { id: 'eventos', label: 'Eventos del día', detalle: 'Fiestas, bolos, sesiones…', serie: true },
+  { id: 'lanzamientos', label: 'Lanzamientos del sello', detalle: 'Los recordatorios de los que te tocan', serie: true },
   { id: 'comunicados', label: 'Comunicados importantes', detalle: 'Los marcados importantes o que piden respuesta', serie: true },
   { id: 'comunicados_todos', label: 'Todos los comunicados', detalle: 'También los normales', serie: false },
   { id: 'material', label: 'Material prestado', detalle: 'El día antes de devolver y si te retrasas', serie: false },

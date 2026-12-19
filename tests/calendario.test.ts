@@ -25,3 +25,11 @@ test('calendario: la descripción lleva fase, notas y cómo editar', () => {
   assert.match(d, /Subir a Spotify/)
   assert.match(d, /cambiar aquí la fecha y el título/)
 })
+
+test('calendario: invitados solo si es para secciones o personas', async () => {
+  const { invitados } = await import('../supabase/functions/calendario/logic.ts')
+  const cuentas = [{ member_id: 'a', email: 'a@gmail.com', areas: ['DJs'] }, { member_id: 'b', email: 'b@gmail.com', areas: ['moda'] }]
+  assert.deepEqual(invitados({ audience: 'todos' }, cuentas), [])
+  assert.deepEqual(invitados({ audience: 'areas', audience_areas: ['djs'] }, cuentas), ['a@gmail.com'])
+  assert.deepEqual(invitados({ audience: 'personas', audience_members: ['b'] }, cuentas), ['b@gmail.com'])
+})

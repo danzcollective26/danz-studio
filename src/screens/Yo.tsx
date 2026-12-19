@@ -8,6 +8,7 @@ import { PuntosAdmin } from './PuntosAdmin'
 import { Estreno } from './Estreno'
 import { Copias } from './Copias'
 import { AvisosCard } from './AvisosCard'
+import { CorreoGoogle } from './CorreoGoogle'
 
 const HUMOR = ['Serio', 'Un toque', 'Con gracia', 'Sin filtro']
 
@@ -111,6 +112,7 @@ export function Yo({ member, onVolver, onOpinion }: { member: Member; onVolver: 
 
       {member.role !== 'vip' && <AtajoIphone />}
       <AvisosCard memberId={member.id} />
+      {member.role !== 'vip' && <CorreoGoogle memberId={member.id} />}
       {member.role === 'admin' && <FotosCartas />}
       {member.role === 'admin' && <PuntosAdmin member={member} />}
       {member.role === 'admin' && <Copias />}

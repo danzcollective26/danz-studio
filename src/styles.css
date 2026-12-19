@@ -1142,3 +1142,6 @@ label.que-avisar-fila { display: flex; flex-direction: row; align-items: center;
 .escuchar .fin-reunion { background: var(--acid); color: var(--bg); }
 .escuchar-acciones { flex-wrap: wrap; gap: 8px; }
 .escuchar-hecho { margin: 0; color: var(--acid); font-weight: 700; }
+/* Sello: a quién le salta (D082) */
+.lanzamiento-publico { border: none; padding: 0; margin: 0; display: flex; flex-direction: column; gap: 8px; }
+.lanzamiento-avisos p { margin: 0 0 4px; }

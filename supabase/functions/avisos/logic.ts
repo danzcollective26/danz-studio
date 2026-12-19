@@ -157,10 +157,10 @@ export function avisosVotar(r: { id: string; title: string }, faltan: string[]):
 // ——— Qué avisa a quién (D070) ———
 // La votación de fecha y la fecha fijada de una reunión llegan siempre a todos. El resto, cada uno decide
 // en Yo; de serie solo lo importante (empieza la reunión, recordatorios, eventos y comunicados importantes).
-export type Categoria = 'siempre' | 'empieza' | 'recordatorios' | 'eventos' | 'comunicados' | 'comunicados_todos' | 'material' | 'misiones' | 'hilos' | 'llamadas'
+export type Categoria = 'siempre' | 'empieza' | 'recordatorios' | 'eventos' | 'lanzamientos' | 'comunicados' | 'comunicados_todos' | 'material' | 'misiones' | 'hilos' | 'llamadas'
 export type Preferencias = Partial<Record<Exclude<Categoria, 'siempre'>, boolean>>
 export const PREFERENCIAS_DE_SERIE: Required<Preferencias> = {
-  empieza: true, recordatorios: true, eventos: true, comunicados: true,
+  empieza: true, recordatorios: true, eventos: true, lanzamientos: true, comunicados: true,
   comunicados_todos: false, material: false, misiones: false, hilos: false, llamadas: false,
 }
 
@@ -173,6 +173,7 @@ export function categoria(tag: string): Categoria {
   if (tag.startsWith('reunion-empieza-')) return 'empieza'
   if (tag.startsWith('votar-') || tag.startsWith('confirmar-') || tag.startsWith('reunion-')) return 'recordatorios'
   if (tag.startsWith('evento-')) return 'eventos'
+  if (tag.startsWith('lanzamiento-')) return 'lanzamientos'
   if (tag.startsWith('comunicado-normal-')) return 'comunicados_todos'
   if (tag.startsWith('comunicado-') || tag.startsWith('pendiente-')) return 'comunicados'
   if (tag.startsWith('prestamo-')) return 'material'
@@ -196,4 +197,39 @@ export function avisosConfirmar(r: { id: string; title: string; scheduled_at: st
     member_id, title: `✋ Confirma tu asistencia: ${r.title}`.slice(0, 120), body: `Es el ${cuando} a las ${horaMadrid(r.scheduled_at)}. ¿Vienes, te conectas desde casa o no puedes?`,
     url: `/?pestana=reuniones&id=${r.id}`, tag: `confirmar-${r.id}`,
   }))
+}
+
+// ——— Lanzamientos del sello (D082) ———
+export type LanzamientoAviso = {
+  id: string; title: string; artist: string; release_date: string
+  audience: 'todos' | 'areas' | 'personas'; audience_areas: string[]; audience_members: string[]
+  reminders: string[]; checklist: { texto: string; dias: number; hecho: boolean }[]
+}
+export type MiembroAreas = { id: string; areas: string[] | null }
+
+/** A quién le salta un lanzamiento: todo el colectivo, las secciones elegidas o las personas elegidas. */
+export function destinatariosLanzamiento(l: Pick<LanzamientoAviso, 'audience' | 'audience_areas' | 'audience_members'>, miembros: MiembroAreas[]): string[] {
+  if (l.audience === 'personas') return miembros.filter((m) => l.audience_members.includes(m.id)).map((m) => m.id)
+  if (l.audience === 'areas') {
+    const areas = new Set(l.audience_areas.map((a) => a.toLowerCase()))
+    return miembros.filter((m) => (m.areas ?? []).some((a) => areas.has(a.toLowerCase()))).map((m) => m.id)
+  }
+  return miembros.map((m) => m.id)
+}
+
+/** Recordatorios de hoy para un lanzamiento: semana antes, día antes, el mismo día y fechas de tareas. */
+export function avisosLanzamiento(l: LanzamientoAviso, hoy: string, destinatarios: string[]): Aviso[] {
+  const falta = diasEntre(hoy, l.release_date)
+  const nombre = `${l.artist} — ${l.title}`
+  const mensajes: { tipo: string; title: string; body: string }[] = []
+  if (l.reminders.includes('semana') && falta === 7) mensajes.push({ tipo: 'semana', title: `🎵 Falta una semana: ${nombre}`, body: 'Sale dentro de 7 días. Mira qué tareas quedan en el Sello.' })
+  if (l.reminders.includes('dia') && falta === 1) mensajes.push({ tipo: 'dia', title: `🎵 Mañana sale ${nombre}`, body: 'Último repaso: enlaces, redes y presave listos.' })
+  if (l.reminders.includes('mismo') && falta === 0) mensajes.push({ tipo: 'mismo', title: `🎉 Hoy sale ${nombre}`, body: 'Publica, comparte y escúchalo. ¡Enhorabuena!' })
+  if (l.reminders.includes('tareas')) {
+    const hoyTareas = (l.checklist ?? []).filter((t) => !t.hecho && diasEntre(hoy, l.release_date) + t.dias === 0)
+    for (const t of hoyTareas.slice(0, 3)) mensajes.push({ tipo: `tarea-${t.dias}`, title: `📝 ${nombre}: ${t.texto}`.slice(0, 120), body: 'Esta tarea del lanzamiento es para hoy.' })
+  }
+  return mensajes.flatMap((m) => destinatarios.map((member_id) => ({
+    member_id, title: m.title.slice(0, 120), body: m.body, url: `/?pestana=sello&id=${l.id}`, tag: `lanzamiento-${l.id}-${m.tipo}`,
+  })))
 }
