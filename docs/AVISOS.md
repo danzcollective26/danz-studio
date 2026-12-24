@@ -7,6 +7,9 @@ en la pantalla de inicio (iOS 16.4 o posterior).
 - Préstamos: el día antes, el mismo día y a los 1, 3 y 7 días de retraso.
 - Reuniones: el mismo día, a todo el colectivo.
 - Misiones nuevas de las últimas 24 horas (un aviso por persona).
+- Horas sin avisos (D083): cada uno las pone en Yo; de serie, de 23:00 a 09:00 (hora de Madrid). En ese
+  rato no le llega nada, salvo la prueba que pide él. Lo importante de la noche (comunicados que piden algo
+  y votaciones de fecha) se recuerda en la tanda de la mañana.
 - Como mucho una tanda al día, a las 10:00 (hora de Madrid en invierno; 11:00 en verano).
 
 ## Piezas

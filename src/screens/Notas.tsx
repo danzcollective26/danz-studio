@@ -5,6 +5,8 @@ import { useDictation } from '../useDictation'
 import { acceptFile, attachmentPath, guessType, safeFileName, sharedText } from '../domain/share'
 import { takeSharedPayload } from '../pwa/shared'
 import { Adjuntos } from './Adjuntos'
+import { useBorrador } from '../borrador'
+import { SinConexion } from '../SinConexion'
 
 type Note = {
   id: string
@@ -21,13 +23,14 @@ const VISIBILITIES: Visibility[] = ['publica', 'privada', 'solo_yo']
 
 /** Bloc de notas: escribir o dictar, elegir quién lo ve y repasar lo del colectivo. */
 export function Notas({ member, startNew, startDictation = false }: { member: Member; startNew: boolean; startDictation?: boolean }) {
-  const [body, setBody] = useState('')
+  const [body, setBody] = useBorrador(`nota-${member.id}`)
   const [visibility, setVisibility] = useState<Visibility>('publica')
   const [area, setArea] = useState('')
   const [notes, setNotes] = useState<Note[]>([])
   const [view, setView] = useState<'mias' | 'colectivo'>('mias')
   const [status, setStatus] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [fallo, setFallo] = useState(false)
   const [files, setFiles] = useState<File[]>([])
   const field = useRef<HTMLTextAreaElement>(null)
   const dictation = useDictation((text) => setBody((current) => (current ? `${current} ${text}` : text)))
@@ -39,8 +42,8 @@ export function Notas({ member, startNew, startDictation = false }: { member: Me
       .select('id, member_id, body, visibility, area, created_at, attachments, studio_members(display_name)')
       .order('created_at', { ascending: false })
       .limit(150)
-    if (error) setStatus('No se han podido cargar las notas.')
-    else setNotes((data ?? []) as unknown as Note[])
+    setFallo(Boolean(error))
+    if (!error) setNotes((data ?? []) as unknown as Note[])
   }, [])
 
   useEffect(() => {
@@ -114,7 +117,7 @@ export function Notas({ member, startNew, startDictation = false }: { member: Me
   }
 
   async function remove(id: string) {
-    if (!supabase) return
+    if (!supabase || !window.confirm('¿Borrar esta nota? No se puede deshacer.')) return
     const note = notes.find((item) => item.id === id)
     if (note?.attachments?.length) await supabase.storage.from('studio-adjuntos').remove(note.attachments)
     const { error } = await supabase.from('studio_notes').delete().eq('id', id)
@@ -207,7 +210,8 @@ export function Notas({ member, startNew, startDictation = false }: { member: Me
         </button>
       </div>
 
-      {shown.length === 0 && (
+      {fallo && <SinConexion onReintentar={() => void load()} />}
+      {!fallo && shown.length === 0 && (
         <p className="muted">{view === 'mias' ? 'Aún no has escrito nada.' : 'Nadie ha compartido notas todavía.'}</p>
       )}
       <ul className="notes">

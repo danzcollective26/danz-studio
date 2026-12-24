@@ -39,3 +39,14 @@ test('escuchar: el acta va a la Mesa en notas que caben, con su marca', async ()
   assert.ok(larga.length >= 2 && larga.length <= 3)
   assert.ok(larga.every((n) => n.length <= 29500 && n.includes(marcaReunion('abcdef12-3456'))))
 })
+
+test('escuchar: si el JSON llega cortado, rescata el acta y nunca guarda código roto', () => {
+  const cortado = leerActa('{"acta": "RESUMEN\\n- Fiesta en enero\\n- El \\"sello\\" sigue')
+  assert.equal(cortado.acta, 'RESUMEN\n- Fiesta en enero\n- El "sello" sigue')
+  assert.deepEqual(cortado.ideas, [])
+  // Cortado en las ideas: el acta está entera.
+  assert.equal(leerActa('{"acta": "RESUMEN\\n- Todo", "ideas": ["Una ide').acta, 'RESUMEN\n- Todo')
+  // Cortado justo en una barra o con saltos de línea sin escapar.
+  assert.equal(leerActa('{"acta": "Hola\\').acta, 'Hola')
+  assert.equal(leerActa('{"acta": "Uno\nDos", "ideas": []}').acta, 'Uno\nDos')
+})

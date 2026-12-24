@@ -1,4 +1,4 @@
-import { useEffect, useState, type ComponentType } from 'react'
+import { useCallback, useEffect, useState, type ComponentType } from 'react'
 import { useAgentSettings } from '../useAgentSettings'
 import { greetingFor } from '../domain/rules'
 import { supabase, type Member } from '../supabase'
@@ -47,19 +47,19 @@ type MiPrestamo = { id: string; due_on: string; studio_items: { name: string } |
 /** Lo que tengo prestado ahora, para recordarlo en Inicio. */
 function useMisPrestamos(memberId: string) {
   const [lista, setLista] = useState<MiPrestamo[]>([])
-  useEffect(() => {
+  const [error, setError] = useState(false)
+  const recargar = useCallback(() => {
     if (!supabase) return
-    let alive = true
     void supabase
       .from('studio_loans')
       .select('id, due_on, studio_items(name)')
       .eq('member_id', memberId)
       .is('returned_at', null)
       .order('due_on')
-      .then(({ data }) => { if (alive) setLista((data ?? []) as unknown as MiPrestamo[]) })
-    return () => { alive = false }
+      .then(({ data, error: e }) => { setError(Boolean(e)); if (!e) setLista((data ?? []) as unknown as MiPrestamo[]) })
   }, [memberId])
-  return lista
+  useEffect(recargar, [recargar])
+  return { lista, error, recargar }
 }
 
 type ProximaReunion = { id: string; title: string; scheduled_at: string; status: string }
@@ -84,7 +84,7 @@ function useProximaReunion() {
 }
 
 function useIdeas() {
-  const [ideas, setIdeas] = useState<Idea[]>([])
+  const [ideas, setIdeas] = useState<Idea[] | null>([])
   useEffect(() => {
     if (!supabase) return
     let alive = true
@@ -93,7 +93,7 @@ function useIdeas() {
       .select('id, title, area, board_column, origin, studio_members!studio_board_items_author_id_fkey(display_name)')
       .order('updated_at', { ascending: false })
       .limit(10)
-      .then(({ data }) => { if (alive) setIdeas((data ?? []) as unknown as Idea[]) })
+      .then(({ data, error }) => { if (alive) setIdeas(error ? null : (data ?? []) as unknown as Idea[]) })
     return () => { alive = false }
   }, [])
   return ideas
@@ -107,7 +107,7 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpin
   const { settings } = useAgentSettings(member.id)
   const [taskId, setTaskId] = useState<string | null>(null)
   const ideas = useIdeas()
-  const prestamos = useMisPrestamos(member.id)
+  const { lista: prestamos, error: sinPrestamos, recargar: recargarPrestamos } = useMisPrestamos(member.id)
   const reunion = useProximaReunion()
   const viva = useReunionViva(member.id)
   const comunicados = useComunicados()
@@ -142,6 +142,8 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpin
 
       <Resumen
         memberId={member.id}
+        fallo={comunicados.error || sinPrestamos || welcome.error}
+        onReintentar={() => { void comunicados.recargar(); recargarPrestamos(); welcome.recargar() }}
         comunicados={{ total: sinLeer.length, importantes: sinLeer.filter((c) => c.important || c.options || c.deadline).length, primero: sinLeer[0]?.title }}
         prestamos={{ total: prestamos.length, vencidos: prestamos.filter((p) => plazo(p.due_on).estado === 'tarde').length, primero: primero?.studio_items?.name }}
         misiones={{ pendientes: pending.length, primera: destacada ? { id: destacada.id, title: destacada.title } : undefined }}
@@ -221,7 +223,9 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpin
           En la mesa
           <button type="button" className="ver-todo" onClick={() => onGo('mesa')}>Ver todo</button>
         </h2>
-        {ideas.length === 0 ? (
+        {ideas === null ? (
+          <p className="muted small">No se han podido cargar las ideas ahora.</p>
+        ) : ideas.length === 0 ? (
           <p className="muted small">Aún no hay ideas. Propón una en la Mesa, escribe una nota «Para todos» o cuéntasela a tu agente.</p>
         ) : (
           <div className="carrusel">

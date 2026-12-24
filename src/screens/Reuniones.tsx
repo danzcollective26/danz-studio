@@ -9,6 +9,7 @@ import { hoyMadrid } from '../domain/material'
 import { IconoCalendario, IconoCheck, IconoDebate, IconoPausa, IconoPizarra, IconoVideo } from '../brand/Iconos'
 import { enlaceSala } from './Llamada'
 import { useCapa } from '../atras'
+import { SinConexion } from '../SinConexion'
 import { normalizarHora, textoVisto } from '../domain/resumen'
 import { Escuchar } from './Escuchar'
 
@@ -68,18 +69,23 @@ function Lista({ member, onAbrir, onProponer, onVolver }: { member: Member; onAb
   const [reuniones, setReuniones] = useState<Reunion[]>([])
   const [votadas, setVotadas] = useState<Set<string>>(new Set())
   const [cargando, setCargando] = useState(true)
+  const [fallo, setFallo] = useState(false)
 
-  useEffect(() => {
+  const cargar = useCallback(() => {
     if (!supabase) return
     void Promise.all([
       supabase.from('studio_meetings').select('*').order('scheduled_at', { ascending: false }).limit(40),
       supabase.from('studio_meeting_votes').select('meeting_id').eq('member_id', member.id),
     ]).then(([r, v]) => {
+      const mal = Boolean(r.error || v.error)
+      setFallo(mal)
+      if (mal) { setCargando(false); return }
       setReuniones((r.data ?? []) as Reunion[])
       setVotadas(new Set(((v.data ?? []) as { meeting_id: string }[]).map((x) => x.meeting_id)))
       setCargando(false)
     })
   }, [member.id])
+  useEffect(cargar, [cargar])
 
   const enCurso = reuniones.filter((r) => r.status === 'en_curso')
   const votando = reuniones.filter((r) => r.status === 'propuesta').reverse()
@@ -95,6 +101,7 @@ function Lista({ member, onAbrir, onProponer, onVolver }: { member: Member; onAb
       </header>
       <button type="button" className="button grande" onClick={onProponer}>📅 Proponer una reunión</button>
       {cargando && <p className="muted">Cargando…</p>}
+      {fallo && <SinConexion onReintentar={cargar} />}
       {enCurso.map((r) => (
         <button key={r.id} type="button" className="reunion-fila en-curso" onClick={() => onAbrir(r.id)}>
           <span className="reunion-luz" aria-hidden="true" />
@@ -127,7 +134,7 @@ function Lista({ member, onAbrir, onProponer, onVolver }: { member: Member; onAb
           <span className="pista-flecha" aria-hidden="true">›</span>
         </button>
       ))}
-      {!cargando && reuniones.length === 0 && (
+      {!cargando && !fallo && reuniones.length === 0 && (
         <div className="card">
           <h3 className="ficha-sub">Cómo va</h3>
           <ol className="pasos-reunion">

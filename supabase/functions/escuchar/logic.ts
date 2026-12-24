@@ -44,7 +44,15 @@ export function leerActa(respuesta: string): ActaIA {
       const acta = typeof obj.acta === 'string' ? obj.acta.trim() : ''
       const ideas = Array.isArray(obj.ideas) ? obj.ideas.filter((i): i is string => typeof i === 'string' && i.trim().length > 3).map((i) => i.trim().slice(0, 300)).slice(0, 8) : []
       if (acta) return { acta: acta.slice(0, 30000), ideas }
-    } catch { /* cae al texto entero */ }
+    } catch { /* cae a rescatar el acta */ }
+  }
+  // JSON cortado o mal cerrado: se rescata el texto del acta para no guardar código roto (D083).
+  const trozo = limpio.match(/"acta"\s*:\s*"((?:[^"\\]|\\.)*)/s)
+  if (trozo) {
+    try {
+      const acta = String(JSON.parse(`"${trozo[1].replace(/\n/g, '\\n').replace(/\t/g, '\\t').replace(/\r/g, '')}"`)).trim()
+      return { acta: acta.slice(0, 30000), ideas: [] }
+    } catch { return { acta: '', ideas: [] } }
   }
   return { acta: limpio.slice(0, 30000), ideas: [] }
 }

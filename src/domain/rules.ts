@@ -35,7 +35,7 @@ export function canReadNote(
 export const VISIBILITY_HELP: Record<Visibility, string> = {
   publica: 'La ve todo el colectivo, con tu nombre.',
   privada: 'Nadie ve que es tuya. El agente de mesa la lee y puede subir la idea a la Mesa, sin tu nombre.',
-  solo_yo: 'Solo tú. Ni el colectivo ni la Mesa la leen.',
+  solo_yo: 'Solo tú. Ni el colectivo ni la Mesa la leen; tu agente personal sí, para ayudarte.',
 }
 
 export const VISIBILITY_LABEL: Record<Visibility, string> = {

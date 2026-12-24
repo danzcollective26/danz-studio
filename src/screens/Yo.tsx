@@ -106,6 +106,8 @@ export function Yo({ member, onVolver, onOpinion }: { member: Member; onVolver: 
           </label>
         </div>
 
+        <p className="muted small">En ese rato no te llega ningún aviso al móvil, tampoco los de reuniones. Lo importante te sale al abrir la app. Los recordatorios del día salen entre las 10:00 y las 11:00: si tu silencio pisa esa hora, tampoco te llegan.</p>
+
         <button className="button" disabled={!ready}>Guardar</button>
         {status && <p role="status" className="muted">{status}</p>}
       </form>

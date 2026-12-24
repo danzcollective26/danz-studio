@@ -4,6 +4,7 @@ import { useAgentSettings } from '../useAgentSettings'
 import { useDictation } from '../useDictation'
 import { YeppoFlor } from '../brand/YeppoFlor'
 import { IconoMicro } from '../brand/Iconos'
+import { useBorrador } from '../borrador'
 
 type Mensaje = { id: string; role: 'user' | 'assistant'; content: string }
 
@@ -38,7 +39,7 @@ export function Agente({ member, onAjustes, onMesa }: { member: Member; onAjuste
   const [propuesta, setPropuesta] = useState<Propuesta | null>(null)
   const { settings } = useAgentSettings(member.id)
   const [mensajes, setMensajes] = useState<Mensaje[]>([])
-  const [texto, setTexto] = useState('')
+  const [texto, setTexto] = useBorrador(`agente-${member.id}`)
   const [pensando, setPensando] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
   const [restantes, setRestantes] = useState<number | null>(null)
@@ -108,7 +109,7 @@ export function Agente({ member, onAjustes, onMesa }: { member: Member; onAjuste
   }
 
   async function borrarTodo() {
-    if (!supabase || !window.confirm('¿Borrar toda tu conversación? No se puede deshacer.')) return
+    if (!supabase || !window.confirm('¿Borrar toda tu conversación? No se puede deshacer. Desaparece ya de la app y, en unos 14 días, también de las copias de seguridad.')) return
     await supabase.from('studio_agent_messages').delete().eq('member_id', member.id)
     setMensajes([])
   }
@@ -131,7 +132,7 @@ export function Agente({ member, onAjustes, onMesa }: { member: Member; onAjuste
         <div className="agente-vacio">
           <YeppoFlor gesto="guino" className="agente-yeppo-grande" />
           <h2 className="agente-saludo">¿Qué tal, {nombre}?</h2>
-          <p className="muted">Aquí puedes pensar en voz alta, desahogarte o pedirme ayuda con cosas del colectivo. Lo que hablemos es tuyo: nadie más lo lee, ni los administradores.</p>
+          <p className="muted">Aquí puedes pensar en voz alta, desahogarte o pedirme ayuda con cosas del colectivo. En la app solo lo ves tú, ni los administradores.</p>
         </div>
       )}
 
@@ -189,6 +190,7 @@ export function Agente({ member, onAjustes, onMesa }: { member: Member; onAjuste
       </form>
 
       {mensajes.length > 0 && <button type="button" className="agente-borrar" onClick={() => void borrarTodo()}>Borrar mi conversación</button>}
+      <p className="muted small agente-nota">Tu conversación solo la ves tú en la app. Para contestarte, tu mensaje, tus últimas notas (también las «Solo yo») y lo de la Mesa se envían a Claude, la IA de Anthropic. Si borras, tarda unos 14 días en salir de las copias de seguridad.</p>
       <p className="muted small agente-nota">No soy un psicólogo. Si algo pesa mucho, háblalo con alguien de confianza o con un profesional. Si estás en peligro: 112. Atención a la conducta suicida: 024.</p>
     </section>
   )

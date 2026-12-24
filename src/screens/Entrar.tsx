@@ -75,7 +75,7 @@ export function Entrar({ onLinked, checking }: { onLinked: () => Promise<void>; 
                   {copied ? 'Código copiado ✓' : `Copiar mi código`}
                 </button>
               )}
-              <p className="muted small">Así te quedas dentro de la app. Si ya entraste en Safari, tranquilo: el mismo código te vale una vez más en la app durante 24 horas.</p>
+              <p className="muted small">Así te quedas dentro de la app. Si ya entraste en Safari, tranquilo: el mismo código te vale también en la app, hasta que caduque (en tres móviles o navegadores como mucho).</p>
             </div>
           ) : (
             <p className="muted">{raw ? 'Tu código ya está puesto. Pulsa «Entrar».' : 'Escribe tu código DANZ. Solo hace falta una vez en este móvil.'}</p>

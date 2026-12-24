@@ -3,6 +3,7 @@ import { supabase, type Member } from '../supabase'
 import { PLANTILLAS, estadoDe, haceCuanto, recuentoRespuestas, resumenLectura, textoPlazo, type EstadoLectura, type Lectura } from '../domain/comunicados'
 import { IconoCheck, IconoPluma } from '../brand/Iconos'
 import { useCapa } from '../atras'
+import { SinConexion } from '../SinConexion'
 import { textoVisto } from '../domain/resumen'
 
 export type Comunicado = { id: string; author_id: string; title: string; body: string; important: boolean; created_at: string; options: string[] | null; deadline: string | null; penalty: boolean }
@@ -14,6 +15,7 @@ export function useComunicados(activo = true) {
   const [lecturas, setLecturas] = useState<Lectura[]>([])
   const [miembros, setMiembros] = useState<MiembroBreve[]>([])
   const [cargando, setCargando] = useState(Boolean(supabase))
+  const [error, setError] = useState(false)
   const recargar = useCallback(async () => {
     if (!supabase || !activo) return
     const [c, l, m] = await Promise.all([
@@ -21,6 +23,9 @@ export function useComunicados(activo = true) {
       supabase.from('studio_announcement_reads').select('announcement_id, member_id, opened_at, read_at, answer').limit(1000),
       supabase.from('studio_members').select('id, display_name').eq('active', true).neq('role', 'vip').order('display_name'),
     ])
+    const fallo = Boolean(c.error || l.error || m.error)
+    setError(fallo)
+    if (fallo) { setCargando(false); return }
     setLista((c.data ?? []) as Comunicado[])
     setLecturas((l.data ?? []) as Lectura[])
     setMiembros((m.data ?? []) as MiembroBreve[])
@@ -28,7 +33,7 @@ export function useComunicados(activo = true) {
   }, [activo])
   useEffect(() => { void recargar() }, [recargar])
   const nombre = useCallback((id: string) => miembros.find((m) => m.id === id)?.display_name ?? 'Alguien', [miembros])
-  return { lista, lecturas, miembros, cargando, recargar, nombre }
+  return { lista, lecturas, miembros, cargando, error, recargar, nombre }
 }
 
 const CHECKS: Record<EstadoLectura, { marca: string; texto: string }> = {
@@ -57,7 +62,8 @@ export function Comunicados({ member, inicial, onVolver }: { member: Member; ini
       </header>
       <button type="button" className="button" onClick={() => setEscribiendo(true)}>+ Enviar un comunicado</button>
       {datos.cargando && <p className="muted">Cargando…</p>}
-      {!datos.cargando && datos.lista.length === 0 && (
+      {datos.error && <SinConexion onReintentar={() => void datos.recargar()} />}
+      {!datos.cargando && !datos.error && datos.lista.length === 0 && (
         <div className="card">
           <p className="muted">Aquí llegan los avisos importantes para todos: cambios de llaves, fechas, normas del estudio… Cada uno ve si lo has abierto y lo ha leído, y le llega un aviso al móvil.</p>
         </div>

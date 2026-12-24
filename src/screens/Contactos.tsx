@@ -5,6 +5,7 @@ import {
 } from '../domain/contactos'
 import { haceCuanto } from '../domain/comunicados'
 import { useCapa } from '../atras'
+import { SinConexion } from '../SinConexion'
 
 type Contacto = {
   id: string; name: string; kind: string; company: string | null; city: string | null; phone: string | null; email: string | null
@@ -18,6 +19,7 @@ function useContactos() {
   const [valoraciones, setValoraciones] = useState<Valoracion[]>([])
   const [miembros, setMiembros] = useState<MiembroBreve[]>([])
   const [cargando, setCargando] = useState(Boolean(supabase))
+  const [error, setError] = useState(false)
   const recargar = useCallback(async () => {
     if (!supabase) return
     const [c, v, m] = await Promise.all([
@@ -25,6 +27,9 @@ function useContactos() {
       supabase.from('studio_contact_reviews').select('contact_id, member_id, stars, comment, updated_at').order('updated_at', { ascending: false }),
       supabase.from('studio_members').select('id, display_name').eq('active', true).neq('role', 'vip').order('display_name'),
     ])
+    const fallo = Boolean(c.error || v.error || m.error)
+    setError(fallo)
+    if (fallo) { setCargando(false); return }
     setContactos((c.data ?? []) as Contacto[])
     setValoraciones((v.data ?? []) as Valoracion[])
     setMiembros((m.data ?? []) as MiembroBreve[])
@@ -33,7 +38,7 @@ function useContactos() {
   useEffect(() => { void recargar() }, [recargar])
   const nombre = useCallback((id: string | null) => miembros.find((m) => m.id === id)?.display_name ?? 'Alguien', [miembros])
   const mediaDe = useCallback((id: string) => media(valoraciones.filter((v) => v.contact_id === id).map((v) => v.stars)), [valoraciones])
-  return { contactos, valoraciones, miembros, cargando, recargar, nombre, mediaDe }
+  return { contactos, valoraciones, miembros, cargando, error, recargar, nombre, mediaDe }
 }
 type Datos = ReturnType<typeof useContactos>
 type Vista = { tipo: 'lista' } | { tipo: 'ficha'; id: string } | { tipo: 'editar'; id: string | null }
@@ -81,7 +86,8 @@ function Lista({ datos, onVolver, onAbrir, onNuevo }: { datos: Datos; onVolver: 
         </div>
       )}
       {datos.cargando && <p className="muted">Cargando…</p>}
-      {!datos.cargando && datos.contactos.length === 0 && (
+      {datos.error && <SinConexion onReintentar={() => void datos.recargar()} />}
+      {!datos.cargando && !datos.error && datos.contactos.length === 0 && (
         <div className="card">
           <p className="muted">Fotógrafos, salas, promotores, talleres, proveedores… Apunta con quién habéis trabajado, quién lo conoce y qué tal fue. Así cualquiera sabe a quién llamar.</p>
         </div>
