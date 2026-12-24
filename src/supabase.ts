@@ -30,7 +30,7 @@ export function friendlyError(error: unknown): string {
   const message = (error as { message?: string } | null)?.message ?? ''
   if (message.includes('invalid_invitation')) return 'Ese código no es válido o ha caducado. Revisa que esté bien escrito o pide uno nuevo a Cosa.'
   if (message.includes('already_linked')) return 'Esta cuenta ya está vinculada a un miembro.'
-  if (message.includes('max_logins')) return 'Ya has entrado en tres móviles. Pide a Cosa que libere uno.'
+  if (message.includes('max_logins')) return 'Ya has entrado en tres móviles. Pide a Cosa que los libere y te dé un código nuevo.'
   if (message.toLowerCase().includes('rate limit')) return 'Demasiados intentos seguidos. Espera un poco.'
   if (message.toLowerCase().includes('token')) return 'El código no es correcto o ha caducado.'
   return 'Algo ha fallado. Inténtalo de nuevo.'

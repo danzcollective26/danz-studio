@@ -641,6 +641,27 @@ exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
 reset role;
 select pg_temp.check((select count(*) = 3 from public.studio_member_logins where member_id = '10000000-0000-0000-0000-0000000000d0'), 'tres móviles como mucho');
 
+-- Liberar móviles (D084): solo el administrador, nunca a sí mismo, y sin borrar nada de la persona.
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000d1');
+do $$ begin
+  perform public.studio_free_logins('10000000-0000-0000-0000-0000000000d0');
+  raise exception 'FALLO: un miembro liberó móviles';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+insert into public.studio_notes(member_id, body, visibility) values ('10000000-0000-0000-0000-0000000000d0', 'sigue aquí', 'solo_yo');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  perform public.studio_free_logins('10000000-0000-0000-0000-00000000000a');
+  raise exception 'FALLO: el admin se liberó a sí mismo';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+select pg_temp.check(public.studio_free_logins('10000000-0000-0000-0000-0000000000d0') = 3, 'el admin libera los tres móviles de D');
+reset role;
+select pg_temp.check((select count(*) = 1 from public.studio_notes where member_id = '10000000-0000-0000-0000-0000000000d0'), 'liberar móviles no borra las notas');
+select pg_temp.check((select count(*) > 0 from public.studio_member_logins where member_id = '10000000-0000-0000-0000-00000000000b'), 'los móviles de otros siguen igual');
+select pg_temp.act_as('00000000-0000-0000-0000-0000000000d4');
+select pg_temp.check(public.studio_claim_invitation('DOSUSOS12345') is not null, 'D vuelve a entrar con su código');
+reset role;
+
 -- Mesa viva (D066): proponer ideas e hilos.
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
 select pg_temp.check(public.studio_propose_idea('Fiesta en barco', 'Una DANZERS flotante', 'DANZERS', false) is not null, 'B propone idea con su nombre');
