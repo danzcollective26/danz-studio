@@ -23,6 +23,7 @@ import { AvisosImportantes } from './screens/AvisosCard'
 import { Pendientes } from './screens/Pendientes'
 import { contarPantalla, escucharFallos, estrenoMiembro, estrenoPantalla } from './estreno'
 import { useWelcome } from './useWelcome'
+import { borrarBorradores } from './borrador'
 import { IconoCaja, IconoDebate, IconoNota, IconoPizarra, IconoBandera } from './brand/Iconos'
 
 const TABS = [
@@ -130,7 +131,10 @@ export function App() {
       setSession(data.session)
       setLoading(false)
     })
-    const { data } = supabase.auth.onAuthStateChange((_event, next) => setSession(next))
+    const { data } = supabase.auth.onAuthStateChange((event, next) => {
+      if (event === 'SIGNED_OUT') borrarBorradores()
+      setSession(next)
+    })
     return () => {
       alive = false
       data.subscription.unsubscribe()

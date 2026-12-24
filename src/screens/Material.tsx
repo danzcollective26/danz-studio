@@ -6,6 +6,7 @@ import {
 } from '../domain/material'
 import { Anillo } from '../brand/Portada'
 import { useCapa } from '../atras'
+import { SinConexion } from '../SinConexion'
 import {
   IconoAltavoz, IconoBobina, IconoCaja, IconoCamara, IconoCamiseta, IconoCheck, IconoEstrella, IconoImpresora, IconoLlave, IconoVinilo,
 } from '../brand/Iconos'
@@ -93,6 +94,7 @@ function Lista({ member, datos, aviso, onCerrarAviso, onAbrir, onNuevo, onPuntos
           Inventario
           <button type="button" className="ver-todo" onClick={onNuevo}>+ Añadir</button>
         </h2>
+        {datos.error && <SinConexion onReintentar={() => void datos.recargar()} />}
         <input className="material-buscar" type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar: altavoz, chaqueta, PLA…" aria-label="Buscar material" />
         <div className="chips material-filtros">
           <button type="button" className={categoria === 'todo' ? 'chip on' : 'chip'} onClick={() => setCategoria('todo')}>Todo</button>
@@ -102,7 +104,7 @@ function Lista({ member, datos, aviso, onCerrarAviso, onAbrir, onNuevo, onPuntos
           <button type="button" className={soloLibre ? 'chip on' : 'chip'} onClick={() => setSoloLibre(!soloLibre)}>Solo libre</button>
         </div>
 
-        {datos.cargando ? <p className="muted">Cargando…</p> : datos.items.length === 0 ? (
+        {datos.cargando ? <p className="muted">Cargando…</p> : datos.error && datos.items.length === 0 ? null : datos.items.length === 0 ? (
           <div className="card material-vacio">
             <IconoCaja className="material-vacio-icono" />
             <h3>Aún no hay nada</h3>

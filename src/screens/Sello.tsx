@@ -6,6 +6,7 @@ import {
 import { fechaCorta, hoyMadrid } from '../domain/material'
 import { Anillo, Portada } from '../brand/Portada'
 import { useCapa } from '../atras'
+import { SinConexion } from '../SinConexion'
 
 type Lanzamiento = {
   id: string; title: string; artist: string; kind: string; catalog_no: string | null; stage: string; release_date: string | null
@@ -18,19 +19,23 @@ function useSello() {
   const [lista, setLista] = useState<Lanzamiento[]>([])
   const [miembros, setMiembros] = useState<MiembroBreve[]>([])
   const [cargando, setCargando] = useState(Boolean(supabase))
+  const [error, setError] = useState(false)
   const recargar = useCallback(async () => {
     if (!supabase) return
     const [l, m] = await Promise.all([
       supabase.from('studio_releases').select('id, title, artist, kind, catalog_no, stage, release_date, owner_id, checklist, links, notes, created_by, audience, audience_areas, audience_members, reminders').order('release_date', { ascending: true, nullsFirst: false }),
       supabase.from('studio_members').select('id, display_name, areas').eq('active', true).neq('role', 'vip').order('display_name'),
     ])
+    const fallo = Boolean(l.error || m.error)
+    setError(fallo)
+    if (fallo) { setCargando(false); return }
     setLista((l.data ?? []) as Lanzamiento[])
     setMiembros((m.data ?? []) as MiembroBreve[])
     setCargando(false)
   }, [])
   useEffect(() => { void recargar() }, [recargar])
   const nombre = useCallback((id: string | null) => miembros.find((x) => x.id === id)?.display_name ?? 'Nadie', [miembros])
-  return { lista, miembros, cargando, recargar, nombre }
+  return { lista, miembros, cargando, error, recargar, nombre }
 }
 type Datos = ReturnType<typeof useSello>
 type Vista = { tipo: 'lista' } | { tipo: 'ficha'; id: string } | { tipo: 'editar'; id: string | null }
@@ -68,7 +73,7 @@ function Lista({ datos, onVolver, onAbrir, onNuevo }: { datos: Datos; onVolver: 
       </header>
       <button type="button" className="button" onClick={onNuevo}>+ Nuevo lanzamiento</button>
       {activos.length > 0 && (
-        <div className="fases" role="tablist" aria-label="Fases">
+        <div className="fases" role="group" aria-label="Fases">
           <button type="button" className={fase === 'todas' ? 'chip on' : 'chip'} onClick={() => setFase('todas')}>En marcha ({activos.length})</button>
           {FASES.filter((f) => f.id !== 'publicado').map((f) => {
             const n = activos.filter((l) => l.stage === f.id).length
@@ -77,7 +82,8 @@ function Lista({ datos, onVolver, onAbrir, onNuevo }: { datos: Datos; onVolver: 
         </div>
       )}
       {datos.cargando && <p className="muted">Cargando…</p>}
-      {!datos.cargando && datos.lista.length === 0 && (
+      {datos.error && <SinConexion onReintentar={() => void datos.recargar()} />}
+      {!datos.cargando && !datos.error && datos.lista.length === 0 && (
         <div className="card"><p className="muted">Apunta cada lanzamiento con su fecha y la app reparte las tareas: máster, arte, distribuidora (con 4 semanas para optar a playlists), presave, redes y prensa.</p></div>
       )}
       <div className="discos-sello">

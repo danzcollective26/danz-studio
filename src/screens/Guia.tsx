@@ -54,7 +54,7 @@ function pasos(nombre: string): Paso[] {
     {
       gesto: 'calma', Icon: IconoCara,
       titulo: 'Y para ti, un oído',
-      texto: 'Tu agente personal está para pensar en voz alta, desahogarte, preparar una conversación difícil o aclararte antes de una reunión. Lo tienes en la pestaña «Agente» y lo que hables ahí es tuyo: nadie más lo lee, ni los administradores. Tocando tu inicial, arriba a la derecha en Inicio, le cambias el nombre y el tono. Y si algún día pesa mucho, te animaré a hablarlo con alguien de confianza o con un profesional.',
+      texto: 'Tu agente personal está para pensar en voz alta, desahogarte, preparar una conversación difícil o aclararte antes de una reunión. Lo tienes en la pestaña «Agente» y en la app solo lo ves tú, ni los administradores (para contestarte, se envía a la IA de Claude). Tocando tu inicial, arriba a la derecha en Inicio, le cambias el nombre y el tono. Y si algún día pesa mucho, te animaré a hablarlo con alguien de confianza o con un profesional.',
     },
     {
       gesto: 'sorpresa', Icon: IconoMegafono,

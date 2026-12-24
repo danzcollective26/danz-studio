@@ -10,6 +10,8 @@ export function useWelcome(memberId: string | null) {
   const [letter, setLetter] = useState<Letter | null>(null)
   const [tasks, setTasks] = useState<Task[]>([])
   const [loadedFor, setLoadedFor] = useState<string | null>(null)
+  const [error, setError] = useState(false)
+  const [intento, setIntento] = useState(0)
 
   useEffect(() => {
     if (!supabase || !memberId) return
@@ -20,6 +22,9 @@ export function useWelcome(memberId: string | null) {
     ]).then(([letterResult, taskResult]) => {
       if (!alive) return
       setLoadedFor(memberId)
+      const fallo = Boolean(letterResult.error || taskResult.error)
+      setError(fallo)
+      if (fallo) return
       setLetter((letterResult.data as Letter | null) ?? null)
       const rows = (taskResult.data ?? []) as { id: string; title: string; intro: string; steps: unknown; done_steps: unknown }[]
       setTasks(rows.map((row) => {
@@ -31,7 +36,8 @@ export function useWelcome(memberId: string | null) {
     return () => {
       alive = false
     }
-  }, [memberId])
+  }, [memberId, intento])
+  const recargar = useCallback(() => setIntento((n) => n + 1), [])
 
   const markSeen = useCallback(async () => {
     if (!supabase || !memberId) return
@@ -57,5 +63,5 @@ export function useWelcome(memberId: string | null) {
   }, [tasks])
 
   const loading = Boolean(supabase && memberId && loadedFor !== memberId)
-  return { letter, tasks, loading, markSeen, saveProgress }
+  return { letter, tasks, loading, error, recargar, markSeen, saveProgress }
 }

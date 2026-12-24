@@ -75,7 +75,7 @@ Deno.serve(async (req) => {
   const { data: reunion } = await db.from('studio_meetings').select('id, title, ai_minutes_at').eq('id', body.meeting).maybeSingle()
   if (!reunion) return json({ error: 'not_found' }, 404)
   if (!puedeRehacerActa(reunion.ai_minutes_at)) return json({ error: 'reciente' }, 429)
-  const { data: trozos } = await db.from('studio_meeting_transcripts').select('body').eq('meeting_id', reunion.id).order('created_at').order('seq').limit(2000)
+  const { data: trozos } = await db.from('studio_meeting_transcripts').select('body').eq('meeting_id', reunion.id).order('seq').limit(2000)
   const textos = ((trozos ?? []) as { body: string }[]).map((t) => t.body)
   if (textos.join(' ').length < 60) return json({ error: 'poco' }, 400)
   const { data: miembros } = await db.from('studio_members').select('display_name').eq('active', true).neq('role', 'vip')
@@ -87,7 +87,8 @@ Deno.serve(async (req) => {
       headers: { 'x-api-key': apiKey, 'anthropic-version': '2023-06-01', 'content-type': 'application/json' },
       body: JSON.stringify({
         model: MODEL,
-        max_tokens: 2500,
+        // Una reunión larga necesita sitio; solo se paga lo que de verdad escribe.
+        max_tokens: 8000,
         system: [{ type: 'text', text: ACTA_SYSTEM, cache_control: { type: 'ephemeral' } }],
         messages: [{ role: 'user', content: actaPrompt(reunion.title, nombres, textos) }],
       }),
@@ -95,8 +96,9 @@ Deno.serve(async (req) => {
     const data = await response.json()
     if (!response.ok) throw new Error(`api ${response.status}`)
     const texto = (data.content ?? []).filter((p: { type: string }) => p.type === 'text').map((p: { text: string }) => p.text).join('').trim()
-    const { acta, ideas } = leerActa(texto)
-    if (!acta) throw new Error('vacia')
+    const { acta: leida, ideas } = leerActa(texto)
+    if (!leida) throw new Error(`vacia ${data.stop_reason ?? ''}`)
+    const acta = data.stop_reason === 'max_tokens' ? `${leida}\n\n(El acta se ha quedado cortada por ser muy larga. El texto completo de la reunión sigue guardado.)` : leida
     const primera = !reunion.ai_minutes_at
     await db.from('studio_meetings').update({ ai_minutes: acta, ai_minutes_at: new Date().toISOString() }).eq('id', reunion.id)
     const nota = primera ? notaParaMesa(reunion.title, ideas) : null

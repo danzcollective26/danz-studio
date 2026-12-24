@@ -190,6 +190,19 @@ export function quiere(prefs: Preferencias | null | undefined, tag: string): boo
   return prefs?.[c] ?? PREFERENCIAS_DE_SERIE[c]
 }
 
+// ——— Horas sin avisos (D083) ———
+export const SILENCIO_DE_SERIE = { quietFrom: '23:00', quietTo: '09:00' }
+const HORA = /^([01]\d|2[0-3]):[0-5]\d$/
+
+/** ¿Está esta persona en sus horas sin avisos? Horas de Madrid; puede cruzar la medianoche. Iguales = nunca. */
+export function enSilencio(ajustes: { quietFrom?: unknown; quietTo?: unknown } | null | undefined, ahora = new Date()): boolean {
+  const desde = typeof ajustes?.quietFrom === 'string' && HORA.test(ajustes.quietFrom) ? ajustes.quietFrom : SILENCIO_DE_SERIE.quietFrom
+  const hasta = typeof ajustes?.quietTo === 'string' && HORA.test(ajustes.quietTo) ? ajustes.quietTo : SILENCIO_DE_SERIE.quietTo
+  if (desde === hasta) return false
+  const hora = new Intl.DateTimeFormat('en-GB', { timeZone: 'Europe/Madrid', hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }).format(ahora)
+  return desde < hasta ? hora >= desde && hora < hasta : hora >= desde || hora < hasta
+}
+
 /** Recordatorio diario: reuniones con fecha en los próximos días en las que aún no has confirmado asistencia. */
 export function avisosConfirmar(r: { id: string; title: string; scheduled_at: string }, faltan: string[]): Aviso[] {
   const cuando = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', weekday: 'long', day: 'numeric' }).format(new Date(r.scheduled_at))

@@ -3,6 +3,7 @@ import { supabase, type Member } from '../supabase'
 import { YeppoFlor } from '../brand/YeppoFlor'
 import { IconoPizarra, IconoTelefono, IconoCorazon } from '../brand/Iconos'
 import { useCapa } from '../atras'
+import { SinConexion } from '../SinConexion'
 import { FichaReunion, useReunionViva } from './Reuniones'
 
 type Column = 'nuevas' | 'debate' | 'aceptadas' | 'aparcadas'
@@ -79,6 +80,7 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
   const viva = useReunionViva(member.id)
   const [status, setStatus] = useState<string | null>(null)
   const [busy, setBusy] = useState(false)
+  const [fallo, setFallo] = useState(false)
 
   const load = useCallback(async () => {
     if (!supabase) return
@@ -90,9 +92,11 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
       supabase.from('studio_board_comments').select('item_id'),
       supabase.from('studio_board_links').select('a_id, b_id, kind, reason'),
     ])
+    const mal = Boolean(error || v.error || c.error || l.error)
+    setFallo(mal)
+    if (mal) return
     setEnlaces((l.data ?? []) as Enlace[])
-    if (error) setStatus('No se ha podido cargar la pizarra.')
-    else setItems((data ?? []) as unknown as Item[])
+    setItems((data ?? []) as unknown as Item[])
     setVotos((v.data ?? []) as Voto[])
     const n: Record<string, number> = {}
     for (const r of (c.data ?? []) as { item_id: string }[]) n[r.item_id] = (n[r.item_id] ?? 0) + 1
@@ -197,7 +201,8 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
       </div>
       <p className="muted small">{current.help} El agente revisa las notas nuevas solo, cada hora.</p>
 
-      {shown.length === 0 && (
+      {fallo && <SinConexion onReintentar={() => void load()} />}
+      {!fallo && shown.length === 0 && (
         <div className="mesa-vacia">
           <YeppoFlor gesto={items.length === 0 ? 'curioso' : 'calma'} className="mesa-vacia-yeppo" />
           <p>{items.length === 0 ? 'La Mesa está vacía. Propón una idea, escribe una nota «Para todos» o cuéntasela a tu agente.' : 'Nada por aquí todavía.'}</p>
@@ -333,7 +338,7 @@ function IdeaDetalle({ item, member, apoyos, mio, relacionadas, onAbrir, onApoya
   }
 
   async function borrar(id: string) {
-    if (!supabase) return
+    if (!supabase || !window.confirm('¿Borrar tu respuesta? No se puede deshacer.')) return
     await supabase.from('studio_board_comments').delete().eq('id', id)
     void cargar()
   }

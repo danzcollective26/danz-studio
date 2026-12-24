@@ -49,7 +49,9 @@ export function useMaterial(memberId: string | null) {
       supabase.from('studio_trust_events').select('id, member_id, points, kind, reason, created_at').order('created_at', { ascending: false }).limit(500),
       supabase.from('studio_members').select('id, display_name').eq('active', true).order('display_name'),
     ])
-    setError(Boolean(i.error || p.error))
+    const fallo = Boolean(i.error || p.error || m.error || e.error || g.error)
+    setError(fallo)
+    if (fallo) { setCargando(false); return }
     setItems((i.data ?? []) as Item[])
     setPrestamos((p.data ?? []) as Prestamo[])
     setMovimientos((m.data ?? []) as Movimiento[])

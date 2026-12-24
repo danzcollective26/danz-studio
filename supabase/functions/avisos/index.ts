@@ -6,7 +6,7 @@
 // solo la clave de servicio puede leerlos, con la función studio_avisos_config().
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
 import * as webpush from 'jsr:@negrel/webpush@0.5.0'
-import { avisoPrestamo, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, avisosConfirmar, avisosReunionCita, avisosVotar, avisosLanzamiento, destinatariosLanzamiento, comunicadoAvisa, hoyMadrid, mismoSecreto, quiere, type Aviso, type Preferencias, type LanzamientoAviso, type MiembroAreas } from './logic.ts'
+import { avisoPrestamo, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, avisosConfirmar, avisosReunionCita, avisosVotar, avisosLanzamiento, destinatariosLanzamiento, comunicadoAvisa, enSilencio, hoyMadrid, mismoSecreto, quiere, type Aviso, type Preferencias, type LanzamientoAviso, type MiembroAreas } from './logic.ts'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -35,17 +35,25 @@ function appServer(vapid: string) {
 
 type Fila = { id: string; member_id: string; endpoint: string; p256dh: string; auth: string }
 
+type Ajustes = { quietFrom?: unknown; quietTo?: unknown }
+async function leerAjustes(db: ReturnType<typeof createClient>, miembros: string[]) {
+  const { data } = await db.from('studio_agent_settings').select('member_id, settings').in('member_id', miembros)
+  return new Map(((data ?? []) as { member_id: string; settings: Ajustes }[]).map((f) => [f.member_id, f.settings]))
+}
+
 async function enviar(db: ReturnType<typeof createClient>, vapid: string, avisos: Aviso[]) {
   if (!avisos.length) return { enviados: 0, fallidos: 0 }
   const miembros = [...new Set(avisos.map((a) => a.member_id))]
-  const [{ data }, { data: prefsFilas }] = await Promise.all([
+  const [{ data }, { data: prefsFilas }, ajustes] = await Promise.all([
     db.from('studio_push_subscriptions').select('id, member_id, endpoint, p256dh, auth').in('member_id', miembros),
     db.from('studio_notify_prefs').select('member_id, prefs').in('member_id', miembros),
+    leerAjustes(db, miembros),
   ])
   const subs = (data ?? []) as Fila[]
   const prefs = new Map(((prefsFilas ?? []) as { member_id: string; prefs: Preferencias }[]).map((p) => [p.member_id, p.prefs]))
   // Cada uno recibe solo lo que ha elegido (lo importante viene de serie).
-  avisos = avisos.filter((a) => quiere(prefs.get(a.member_id), a.tag))
+  // En sus horas sin avisos no le llega nada (D083), salvo la prueba que pide él mismo.
+  avisos = avisos.filter((a) => quiere(prefs.get(a.member_id), a.tag) && (a.tag === 'prueba' || !enSilencio(ajustes.get(a.member_id))))
   const server = await appServer(vapid)
   let enviados = 0
   let fallidos = 0
@@ -126,17 +134,29 @@ Deno.serve(async (req) => {
         .filter((l) => (c.options ? l.answer != null : l.read_at != null)).map((l) => l.member_id))
       avisos.push(...avisosPendientes(c, ids.filter((m) => m !== c.author_id && !hechos.has(m))))
     }
+    // Lo importante que llegó de noche, a quien estaba en sus horas sin avisos y aún no lo ha leído (D083).
+    const ajustes = await leerAjustes(db, ids)
+    const { data: deNoche } = await db.from('studio_announcements').select('id, author_id, title, body, important, options, deadline, created_at, studio_members!studio_announcements_author_id_fkey(display_name)')
+      .gte('created_at', new Date(Date.now() - 24 * 3_600_000).toISOString())
+    for (const c of (deNoche ?? []) as unknown as { id: string; author_id: string; title: string; body: string; important: boolean; options: string[] | null; deadline: string | null; created_at: string; studio_members: { display_name?: string } | null }[]) {
+      if (!comunicadoAvisa(c)) continue
+      const { data: leidos } = await db.from('studio_announcement_reads').select('member_id').eq('announcement_id', c.id)
+      const ya = new Set(((leidos ?? []) as { member_id: string }[]).map((x) => x.member_id))
+      const callados = ids.filter((m) => !ya.has(m) && enSilencio(ajustes.get(m), new Date(c.created_at)))
+      avisos.push(...avisosComunicado({ id: c.id, title: c.title, body: c.body, important: c.important, autor: c.studio_members?.display_name ?? 'DANZ' }, callados, c.author_id))
+    }
     // Reuniones votándose con fechas aún por llegar: recordatorio a quien no ha votado (D067).
     const { data: votando } = await db.from('studio_meetings').select('id, title, created_at, invitees').eq('status', 'propuesta')
-      .lte('created_at', new Date(Date.now() - 12 * 3_600_000).toISOString())
-    for (const r of (votando ?? []) as { id: string; title: string; invitees: string[] | null }[]) {
+    for (const r of (votando ?? []) as { id: string; title: string; created_at: string; invitees: string[] | null }[]) {
+      // Recién propuesta: solo a quien no le llegó por estar en sus horas sin avisos.
+      const reciente = Date.now() - Date.parse(r.created_at) < 12 * 3_600_000
       const [{ data: futuras }, { data: votos }] = await Promise.all([
         db.from('studio_meeting_options').select('id').eq('meeting_id', r.id).gte('starts_at', new Date().toISOString()).limit(1),
         db.from('studio_meeting_votes').select('member_id').eq('meeting_id', r.id),
       ])
       if (!futuras?.length) continue
       const votaron = new Set(((votos ?? []) as { member_id: string }[]).map((v) => v.member_id))
-      avisos.push(...avisosVotar(r, deCitados(r.invitees).filter((m) => !votaron.has(m))))
+      avisos.push(...avisosVotar(r, deCitados(r.invitees).filter((m) => !votaron.has(m) && (!reciente || enSilencio(ajustes.get(m), new Date(r.created_at))))))
     }
     // Reuniones con fecha en los próximos 7 días: recordatorio a quien no ha confirmado asistencia (D070).
     const { data: conFecha } = await db.from('studio_meetings').select('id, title, scheduled_at, invitees').eq('status', 'preparada')

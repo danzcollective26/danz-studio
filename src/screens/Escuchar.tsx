@@ -6,7 +6,15 @@ import type { Reunion } from '../domain/reuniones'
 // y, al acabar, el agente escribe el acta y lleva las ideas a la Mesa.
 
 const TROZO_MS = 45_000
-type Trozo = { id: string; body: string; created_at: string }
+type Trozo = { id: string; seq: number; body: string; created_at: string }
+type Audio = { blob: Blob; seq: number }
+/** Audio que no ha podido subirse, por reunión: sigue aquí aunque cambies de pantalla (D083). */
+const colas = new Map<string, Audio[]>()
+function colaDe(id: string): Audio[] {
+  const cola = colas.get(id) ?? []
+  colas.set(id, cola)
+  return cola
+}
 type WakeLock = { release: () => Promise<void> }
 
 function tipoAudio(): string {
@@ -57,6 +65,9 @@ export function Escuchar({ reunion, onActa }: { reunion: Reunion; onActa?: () =>
   const [desde, setDesde] = useState<number | null>(null)
   const [ahora, setAhora] = useState(Date.now())
   const [enviando, setEnviando] = useState(0)
+  const cola = colaDe(reunion.id)
+  const [enCola, setEnCola] = useState(cola.length)
+  const vaciando = useRef(false)
   const [aviso, setAviso] = useState<string | null>(null)
   const [haciendoActa, setHaciendoActa] = useState(false)
   const [verTodo, setVerTodo] = useState(false)
@@ -74,8 +85,8 @@ export function Escuchar({ reunion, onActa }: { reunion: Reunion; onActa?: () =>
 
   const cargar = useCallback(async () => {
     if (!supabase) return
-    const { data } = await supabase.from('studio_meeting_transcripts').select('id, body, created_at').eq('meeting_id', reunion.id).order('created_at').limit(2000)
-    setTrozos((data ?? []) as Trozo[])
+    const { data } = await supabase.from('studio_meeting_transcripts').select('id, seq, body, created_at').eq('meeting_id', reunion.id).order('seq').limit(2000)
+    if (data) setTrozos(data as Trozo[])
   }, [reunion.id])
   useEffect(() => { void cargar() }, [cargar])
   useEffect(() => {
@@ -88,31 +99,63 @@ export function Escuchar({ reunion, onActa }: { reunion: Reunion; onActa?: () =>
     return () => window.clearInterval(t)
   }, [activo])
 
-  async function enviar(blob: Blob, seq: number) {
-    if (!supabase || blob.size < 1000) return
-    setEnviando((n) => n + 1)
-    pendientes.current += 1
+  /** Manda un trozo a transcribir. «guardado» = ya no hay que volver a mandarlo. */
+  async function mandar({ blob, seq }: Audio): Promise<'guardado' | 'reintentar'> {
+    if (!supabase) return 'reintentar'
     const form = new FormData()
     form.append('meeting', reunion.id)
     form.append('seq', String(seq))
     form.append('audio', blob, blob.type.includes('mp4') ? 'trozo.m4a' : 'trozo.webm')
-    let intento = 0
-    while (intento < 2) {
-      const { data, error } = await supabase.functions.invoke('escuchar', { body: form })
-      if (!error) {
-        const texto = String((data as { texto?: string } | null)?.texto ?? '')
-        if (texto) setTrozos((t) => [...t, { id: `local-${seq}`, body: texto, created_at: new Date().toISOString() }])
-        setAviso(null)
-        break
-      }
-      const codigo = await codigoDeError(error)
-      if (codigo === 'sin_clave_groq' || codigo === 'limite' || codigo === 'cerrada') { setAviso(errorTexto(codigo)); parar(); break }
-      intento += 1
-      if (intento >= 2) setAviso(errorTexto(codigo))
+    const { data, error } = await supabase.functions.invoke('escuchar', { body: form })
+    if (!error) {
+      const texto = String((data as { texto?: string } | null)?.texto ?? '')
+      if (texto) setTrozos((t) => [...t.filter((x) => x.seq !== seq), { id: `local-${seq}`, seq, body: texto, created_at: new Date(seq).toISOString() }].sort((x, y) => x.seq - y.seq))
+      return 'guardado'
     }
+    const codigo = await codigoDeError(error)
+    if (codigo === 'sin_clave_groq' || codigo === 'limite' || codigo === 'cerrada') { setAviso(errorTexto(codigo)); parar(); return codigo === 'sin_clave_groq' ? 'reintentar' : 'guardado' }
+    if (codigo === 'grande' || codigo === 'datos') { setAviso('Un trozo de audio no se ha podido usar. Seguimos escuchando.'); return 'guardado' }
+    return 'reintentar'
+  }
+
+  async function enviar(blob: Blob, seq: number) {
+    if (!supabase || blob.size < 1000) return
+    setEnviando((n) => n + 1)
+    pendientes.current += 1
+    const audio = { blob, seq }
+    let r = await mandar(audio)
+    if (r === 'reintentar') r = await mandar(audio)
+    if (r === 'reintentar') { cola.push(audio); setEnCola(cola.length) }
     setEnviando((n) => n - 1)
     pendientes.current -= 1
+    if (r === 'guardado') void vaciarCola()
   }
+
+  /** Vuelve a mandar lo que se quedó sin subir; para en cuanto uno falla. */
+  async function vaciarCola() {
+    if (vaciando.current || !cola.length) return
+    vaciando.current = true
+    try {
+      while (cola.length && (await mandar(cola[0])) === 'guardado') { cola.shift(); setEnCola(cola.length) }
+    } finally { vaciando.current = false }
+  }
+  const vaciarRef = useRef(vaciarCola)
+  vaciarRef.current = vaciarCola
+  // Al volver la conexión (y cada 20 s mientras quede algo) se reintenta solo.
+  useEffect(() => {
+    if (!enCola) return
+    const probar = () => void vaciarRef.current()
+    window.addEventListener('online', probar)
+    const t = window.setInterval(probar, 20_000)
+    return () => { window.removeEventListener('online', probar); window.clearInterval(t) }
+  }, [enCola])
+  // Cerrar la app con audio sin subir lo perdería: el navegador pregunta antes.
+  useEffect(() => {
+    if (!enCola) return
+    const avisar = (e: BeforeUnloadEvent) => { e.preventDefault() }
+    window.addEventListener('beforeunload', avisar)
+    return () => window.removeEventListener('beforeunload', avisar)
+  }, [enCola])
 
   function nuevoTrozo() {
     if (!stream.current || !sigue.current) return
@@ -135,7 +178,7 @@ export function Escuchar({ reunion, onActa }: { reunion: Reunion; onActa?: () =>
       setAviso('Este navegador no deja grabar. Prueba con Chrome o con Safari actualizado.')
       return
     }
-    if (!window.confirm('Vais a grabar la reunión para pasarla a texto. ¿Lo saben y están de acuerdo todos?')) return
+    if (!window.confirm('Vais a grabar la reunión para pasarla a texto. El audio se envía a Groq para transcribirlo y el texto a Claude para el acta. ¿Lo saben y están de acuerdo todos?')) return
     try {
       stream.current = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true, autoGainControl: true } })
     } catch {
@@ -203,6 +246,11 @@ export function Escuchar({ reunion, onActa }: { reunion: Reunion; onActa?: () =>
     if (sigue.current) { setTerminando('Pasando a texto lo último que se ha dicho…'); parar() }
     await new Promise((r) => window.setTimeout(r, 1500))
     for (let i = 0; i < 60 && pendientes.current > 0; i += 1) await new Promise((r) => window.setTimeout(r, 1000))
+    await vaciarCola()
+    if (cola.length && !window.confirm(`Faltan ${cola.length} ${cola.length === 1 ? 'trozo' : 'trozos'} de audio por subir. ¿Hacer el acta sin eso?`)) {
+      setTerminando(null)
+      return
+    }
     await cargar()
     setTerminando('El agente está escribiendo el acta…')
     const ok = await sacarActa()
@@ -257,6 +305,12 @@ export function Escuchar({ reunion, onActa }: { reunion: Reunion; onActa?: () =>
       )}
       {(activo || trozos.length > 0) && (
         <button type="button" className="button fin-reunion" disabled={Boolean(terminando)} onClick={() => void fin()}>{terminando ?? '🏁 Fin de la reunión: acta y a la Mesa'}</button>
+      )}
+      {enCola > 0 && (
+        <p role="status" className="muted small">
+          📶 {enCola === 1 ? 'Hay 1 trozo' : `Hay ${enCola} trozos`} de audio sin subir. Está guardado en este móvil y se reintenta solo; no cierres la app.{' '}
+          <button type="button" className="enlace-suave" onClick={() => void vaciarCola()}>Probar ahora</button>
+        </p>
       )}
       {hecho && <p className="escuchar-hecho">{hecho}</p>}
       {trozos.length > 0 && !activo && !terminando && (

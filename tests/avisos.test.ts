@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { avisoPrestamo, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, hoyMadrid, mismoSecreto, avisosReunionCita, avisosVotar, avisosConfirmar, comunicadoAvisa, categoria, quiere } from '../supabase/functions/avisos/logic.ts'
+import { avisoPrestamo, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, hoyMadrid, mismoSecreto, avisosReunionCita, avisosVotar, avisosConfirmar, comunicadoAvisa, categoria, enSilencio, quiere } from '../supabase/functions/avisos/logic.ts'
 
 const p = (due_on: string) => ({ member_id: 'm', due_on, item: 'Altavoz' })
 
@@ -113,4 +113,17 @@ test('cada uno elige sus avisos; votación y fecha fijada llegan siempre', () =>
   assert.equal(quiere({ material: true }, 'prestamo-JBL'), true)
   assert.equal(quiere({ eventos: false }, 'evento-e1'), false)
   assert.equal(avisosComunicado({ id: 'c', title: 't', body: 'b', important: false, autor: 'Cosa', normal: true }, ['a'], 'x')[0].tag, 'comunicado-normal-c')
+})
+
+test('horas sin avisos: hora de Madrid, cruzan la medianoche y de serie de 23:00 a 09:00', () => {
+  const a = (iso: string) => new Date(iso)
+  assert.equal(enSilencio(null, a('2026-12-24T22:30:00Z')), true) // 23:30 en Madrid
+  assert.equal(enSilencio(undefined, a('2026-12-24T07:59:00Z')), true) // 08:59
+  assert.equal(enSilencio({}, a('2026-12-24T08:00:00Z')), false) // 09:00 justas
+  assert.equal(enSilencio({}, a('2026-07-01T21:00:00Z')), true) // 23:00 en verano
+  const siesta = { quietFrom: '15:00', quietTo: '17:00' }
+  assert.equal(enSilencio(siesta, a('2026-12-24T15:00:00Z')), true)
+  assert.equal(enSilencio(siesta, a('2026-12-24T22:30:00Z')), false)
+  assert.equal(enSilencio({ quietFrom: '09:00', quietTo: '09:00' }, a('2026-12-24T03:00:00Z')), false)
+  assert.equal(enSilencio({ quietFrom: 'mal', quietTo: 7 }, a('2026-12-24T22:30:00Z')), true)
 })

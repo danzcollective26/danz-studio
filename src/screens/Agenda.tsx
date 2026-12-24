@@ -4,6 +4,7 @@ import { TIPOS_EVENTO, cabeceraDia, hora, ics, porDias, tipoEvento, type EventoA
 import { hoyMadrid, sumarDias } from '../domain/material'
 import { aLocal, desdeLocal } from '../domain/reuniones'
 import { useCapa } from '../atras'
+import { SinConexion } from '../SinConexion'
 
 type Respuesta = { event_id: string; member_id: string; answer: 'voy' | 'quizas' | 'no' }
 type MiembroBreve = { id: string; display_name: string }
@@ -14,6 +15,7 @@ function useAgenda(pasados: boolean) {
   const [respuestas, setRespuestas] = useState<Respuesta[]>([])
   const [miembros, setMiembros] = useState<MiembroBreve[]>([])
   const [cargando, setCargando] = useState(Boolean(supabase))
+  const [error, setError] = useState(false)
   const recargar = useCallback(async () => {
     if (!supabase) return
     const hoy = hoyMadrid()
@@ -25,6 +27,9 @@ function useAgenda(pasados: boolean) {
       supabase.from('studio_meetings').select('id, title, scheduled_at, place, status').neq('status', 'propuesta').gte('scheduled_at', desde).order('scheduled_at').limit(50),
       supabase.from('studio_releases').select('id, title, artist, release_date').gte('release_date', desde.slice(0, 10)).limit(50),
     ])
+    const fallo = [e, r, m, reu, lan].some((x) => x.error)
+    setError(fallo)
+    if (fallo) { setCargando(false); return }
     const propios = ((e.data ?? []) as Fila[]).map((x) => ({ ...x, origen: 'evento' as const }))
     const reuniones = ((reu.data ?? []) as { id: string; title: string; scheduled_at: string; place: string | null }[]).map((x) => ({
       id: x.id, title: x.title, kind: 'reunion', starts_at: x.scheduled_at, ends_at: null, all_day: false, place: x.place, notes: null, origen: 'reunion' as const, created_by: null,
@@ -40,7 +45,7 @@ function useAgenda(pasados: boolean) {
   }, [pasados])
   useEffect(() => { void recargar() }, [recargar])
   const nombre = useCallback((id: string | null) => miembros.find((x) => x.id === id)?.display_name ?? 'Alguien', [miembros])
-  return { eventos, respuestas, miembros, cargando, recargar, nombre }
+  return { eventos, respuestas, miembros, cargando, error, recargar, nombre }
 }
 type Datos = ReturnType<typeof useAgenda>
 
@@ -90,7 +95,8 @@ export function Agenda({ member, onVolver, onReuniones, onSello }: { member: Mem
         <button type="button" className={pasados ? 'chip on' : 'chip'} onClick={() => setPasados(true)}>Con lo pasado</button>
       </div>
       {datos.cargando && <p className="muted">Cargando…</p>}
-      {!datos.cargando && grupos.length === 0 && (
+      {datos.error && <SinConexion onReintentar={() => void datos.recargar()} />}
+      {!datos.cargando && !datos.error && grupos.length === 0 && (
         <div className="card"><p className="muted">Nada a la vista. Apunta bolos, fiestas, sesiones, entregas o lanzamientos y cada uno dirá si va.</p></div>
       )}
       <div className="agenda">
