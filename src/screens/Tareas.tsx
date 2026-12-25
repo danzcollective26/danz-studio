@@ -6,33 +6,10 @@ import { Ic } from '../brand/Ic'
 import { hoyMadrid } from '../domain/material'
 import { abiertas, hechasHacePoco, plazoTarea, textoPlazoTarea, type FiltroTareas, type TareaC } from '../domain/tareas'
 import { useTareas } from '../useTareas'
+import { Campos, usePersonas, type Persona } from './CamposTarea'
 
-type Persona = { id: string; display_name: string }
 const NO_GUARDADO = 'No se ha podido guardar. Prueba otra vez.'
-const ORIGEN: Record<TareaC['source'], string> = { persona: '', acuerdo: 'Acordada en reunión', acta: 'Del acta' }
-
-function usePersonas() {
-  const [personas, setPersonas] = useState<Persona[]>([])
-  useEffect(() => {
-    void supabase?.from('studio_members').select('id, display_name').eq('active', true).neq('role', 'vip').order('display_name')
-      .then(({ data }) => setPersonas((data ?? []) as Persona[]))
-  }, [])
-  return personas
-}
-
-function Campos({ personas, quien, para, onQuien, onPara }: { personas: Persona[]; quien: string; para: string; onQuien: (v: string) => void; onPara: (v: string) => void }) {
-  return (
-    <div className="fila-campos">
-      <label>Quién
-        <select value={quien} onChange={(e) => onQuien(e.target.value)}>
-          <option value="">Sin dueño</option>
-          {personas.map((p) => <option key={p.id} value={p.id}>{p.display_name}</option>)}
-        </select>
-      </label>
-      <label>Para cuándo<input type="date" value={para} onChange={(e) => onPara(e.target.value)} /></label>
-    </div>
-  )
-}
+const ORIGEN: Record<TareaC['source'], string> = { persona: '', acuerdo: 'Acordada en reunión', acta: 'Del acta', idea: 'De la Mesa' }
 
 function Fila({ t, member, personas, datos }: { t: TareaC; member: Member; personas: Persona[]; datos: ReturnType<typeof useTareas> }) {
   const [editando, setEditando] = useState(false)

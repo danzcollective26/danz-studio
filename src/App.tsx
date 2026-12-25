@@ -1,24 +1,14 @@
-import { useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
+import { Suspense, useCallback, useEffect, useRef, useState, type ReactNode } from 'react'
 import { atrasCapa, soltarCapas, useCapa } from './atras'
 import type { Session } from '@supabase/supabase-js'
 import { DANZ_APP_URL } from './config'
 import { supabase, loadCurrentMember, type Member } from './supabase'
 import { Entrar } from './screens/Entrar'
 import { Inicio } from './screens/Inicio'
-import { Yo } from './screens/Yo'
-import { Notas } from './screens/Notas'
-import { Mesa } from './screens/Mesa'
-import { Agente } from './screens/Agente'
-import { Material } from './screens/Material'
-import { Reuniones } from './screens/Reuniones'
-import { Comunicados } from './screens/Comunicados'
-import { Contactos } from './screens/Contactos'
-import { Agenda } from './screens/Agenda'
-import { Tareas } from './screens/Tareas'
-import { Sello } from './screens/Sello'
+import { Yo, Notas, Mesa, Agente, Material, Reuniones, Comunicados, Contactos, Agenda, Tareas, Sello, Llamada, adelantarPantallas } from './pantallas'
+import { FalloPantalla } from './FalloPantalla'
 import { Carta } from './screens/Carta'
 import { Guia, contarGuia, guiaVista } from './screens/Guia'
-import { Llamada } from './screens/Llamada'
 import { Opinion } from './screens/Opinion'
 import { AvisosImportantes } from './screens/AvisosCard'
 import { Pendientes } from './screens/Pendientes'
@@ -107,6 +97,8 @@ export function App() {
   useCapa(letterOpen, () => setLetterOpen(false))
 
   useEffect(() => { escucharFallos() }, [])
+  // Con la app ya en marcha se bajan las demás pantallas, para que abran al momento y sin conexión.
+  useEffect(() => { if (memberId) return adelantarPantallas() }, [memberId])
   useEffect(() => { estrenoMiembro(memberId) }, [memberId])
   useEffect(() => {
     if (!memberId) return
@@ -216,19 +208,23 @@ export function App() {
   return (
     <div className="app">
       <main className="content">
-        {tab === 'inicio' && <Inicio member={member} welcome={welcome} onGo={go} onOpenLetter={() => setLetterOpen(true)} onOpenGuia={() => setGuiaOpen(true)} onOpinion={() => setOpinion(true)} onIdea={(id) => { setIdeaId(id); go('mesa') }} onReunion={(id) => { setReunionId(id); go('reuniones') }} />}
-        {tab === 'llamada' && <Llamada member={member} onVolver={() => go('inicio')} />}
-        {tab === 'notas' && <Notas key={notaModo ?? 'lista'} member={member} startNew={notaModo !== null} startDictation={notaModo === 'dictar'} />}
-        {tab === 'mesa' && <Mesa member={member} onReuniones={(id) => { setReunionId(id ?? null); go('reuniones') }} onLlamada={() => go('llamada')} inicial={ideaId} />}
-        {tab === 'tareas' && <Tareas member={member} onVolver={() => go('inicio')} />}
-        {tab === 'sello' && <Sello member={member} onVolver={() => go('inicio')} />}
-        {tab === 'agenda' && <Agenda member={member} onVolver={() => go('inicio')} onReuniones={() => { setReunionId(null); go('reuniones') }} onSello={() => go('sello')} />}
-        {tab === 'contactos' && <Contactos member={member} onVolver={() => go('inicio')} />}
-        {tab === 'comunicados' && <Comunicados key={comunicadoId ?? 'lista'} member={member} inicial={comunicadoId} onVolver={() => go('inicio')} />}
-        {tab === 'reuniones' && <Reuniones member={member} inicial={reunionId} onVolver={() => go('mesa')} />}
-        {tab === 'material' && <Material member={member} />}
-        {tab === 'agente' && <Agente member={member} onAjustes={() => go('yo')} onMesa={() => go('mesa')} />}
-        {tab === 'yo' && <Yo member={member} onVolver={() => go('inicio')} onOpinion={() => setOpinion(true)} />}
+        <FalloPantalla key={tab}>
+          <Suspense fallback={<p className="muted center" role="status">Cargando…</p>}>
+            {tab === 'inicio' && <Inicio member={member} welcome={welcome} onGo={go} onOpenLetter={() => setLetterOpen(true)} onOpenGuia={() => setGuiaOpen(true)} onOpinion={() => setOpinion(true)} onIdea={(id) => { setIdeaId(id); go('mesa') }} onReunion={(id) => { setReunionId(id); go('reuniones') }} />}
+            {tab === 'llamada' && <Llamada member={member} onVolver={() => go('inicio')} />}
+            {tab === 'notas' && <Notas key={notaModo ?? 'lista'} member={member} startNew={notaModo !== null} startDictation={notaModo === 'dictar'} />}
+            {tab === 'mesa' && <Mesa member={member} onReuniones={(id) => { setReunionId(id ?? null); go('reuniones') }} onLlamada={() => go('llamada')} inicial={ideaId} />}
+            {tab === 'tareas' && <Tareas member={member} onVolver={() => go('inicio')} />}
+            {tab === 'sello' && <Sello member={member} onVolver={() => go('inicio')} />}
+            {tab === 'agenda' && <Agenda member={member} onVolver={() => go('inicio')} onReuniones={() => { setReunionId(null); go('reuniones') }} onSello={() => go('sello')} />}
+            {tab === 'contactos' && <Contactos member={member} onVolver={() => go('inicio')} />}
+            {tab === 'comunicados' && <Comunicados key={comunicadoId ?? 'lista'} member={member} inicial={comunicadoId} onVolver={() => go('inicio')} />}
+            {tab === 'reuniones' && <Reuniones member={member} inicial={reunionId} onVolver={() => go('mesa')} />}
+            {tab === 'material' && <Material member={member} />}
+            {tab === 'agente' && <Agente member={member} onAjustes={() => go('yo')} onMesa={() => go('mesa')} />}
+            {tab === 'yo' && <Yo member={member} onVolver={() => go('inicio')} onOpinion={() => setOpinion(true)} />}
+          </Suspense>
+        </FalloPantalla>
       </main>
       <nav className="tabbar" aria-label="Secciones">
         {TABS.map((item) => (

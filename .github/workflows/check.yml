@@ -40,6 +40,25 @@ jobs:
       - run: npm test
       - run: npm run build
 
+  # Las pantallas principales, con el motor de Android (Chromium) y el de iPhone (WebKit).
+  pantallas:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        navegador: [chromium, webkit]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+      - run: npm ci --no-audit --no-fund
+      - run: npx playwright install --with-deps ${{ matrix.navegador }}
+      - run: npm run test:pantallas
+        env:
+          NAVEGADOR: ${{ matrix.navegador }}
+
   database:
     runs-on: ubuntu-latest
     timeout-minutes: 5
