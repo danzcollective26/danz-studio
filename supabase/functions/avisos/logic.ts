@@ -83,6 +83,24 @@ export function avisosEvento(e: { id: string; title: string; starts_at: string; 
   }))
 }
 
+/** Bolo nuevo: a los administradores, que deciden si sale en la app pública (D090). */
+export function avisosBolo(e: { id: string; title: string; starts_at: string; place: string | null }, admins: string[], autorId: string | null): Aviso[] {
+  const dia = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(e.starts_at))
+  return admins.filter((m) => m !== autorId).map((member_id) => ({
+    member_id, title: `Bolo nuevo: ${e.title}`.slice(0, 120), body: `${dia}${e.place ? ` · ${e.place}` : ''}. ¿Lo publicamos en la app?`,
+    url: '/?pestana=agenda', tag: `bolo-${e.id}`,
+  }))
+}
+
+/** Recordatorio diario a los administradores: bolos por venir que nadie ha publicado ni descartado. */
+export function avisosBolosPendientes(titulos: string[], admins: string[]): Aviso[] {
+  if (!titulos.length) return []
+  return admins.map((member_id) => ({
+    member_id, title: titulos.length === 1 ? 'Un bolo espera tu visto bueno' : `${titulos.length} bolos esperan tu visto bueno`,
+    body: titulos.slice(0, 3).join(' · '), url: '/?pestana=agenda', tag: 'bolos-pendientes',
+  }))
+}
+
 /** Llamada abierta: a todo el colectivo menos a quien la abre. */
 export function avisosLlamada(c: { id: string; kind: 'voz' | 'video'; topic: string | null; autor: string }, miembros: string[], autorId: string): Aviso[] {
   const tipo = c.kind === 'voz' ? 'una llamada' : 'una videollamada'

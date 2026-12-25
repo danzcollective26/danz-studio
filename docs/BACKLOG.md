@@ -56,6 +56,12 @@
 ## P4
 - [ ] Asistente con permisos y confirmación, OCR y voz, integración con la app pública por contrato.
 
+## Bolos en Noches (D090)
+- [x] Implementado y probado con datos de prueba.
+- [x] Migraciones, clave, funciones y tarea de cada 10 minutos en Supabase (25/12/2026).
+- [ ] Instalar el Apps Script en la cuenta del sello: `CALENDARIO_TOKEN` aún no existe, así que Google no sincroniza nada.
+- [ ] Probar en móvil con un bolo real.
+
 ## Ideas por evaluar
 Muestrario digital, recetas, certificados de ediciones limitadas, reposición,
 simulador de tiradas.

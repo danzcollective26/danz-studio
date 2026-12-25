@@ -6,7 +6,7 @@
 // solo la clave de servicio puede leerlos, con la función studio_avisos_config().
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
 import * as webpush from 'jsr:@negrel/webpush@0.5.0'
-import { avisoPrestamo, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, avisosSemana, esLunes, avisosConfirmar, avisosReunionCita, avisosVotar, avisosLanzamiento, destinatariosLanzamiento, comunicadoAvisa, enSilencio, hoyMadrid, mismoSecreto, quiere, type Aviso, type Preferencias, type LanzamientoAviso, type MiembroAreas } from './logic.ts'
+import { avisoPrestamo, avisosBolo, avisosBolosPendientes, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, avisosSemana, esLunes, avisosConfirmar, avisosReunionCita, avisosVotar, avisosLanzamiento, destinatariosLanzamiento, comunicadoAvisa, enSilencio, hoyMadrid, mismoSecreto, quiere, type Aviso, type Preferencias, type LanzamientoAviso, type MiembroAreas } from './logic.ts'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -198,7 +198,24 @@ Deno.serve(async (req) => {
       fallos: fb.filter((f) => f.kind === 'error').length,
       activos: new Set(((activos.data ?? []) as { member_id: string }[]).map((a) => a.member_id)).size,
     }))
+    // Bolos por venir sin decidir si salen en la app pública (D090).
+    const { data: bolos } = await db.from('studio_events').select('title').eq('kind', 'bolo').is('public_reviewed_at', null)
+      .gte('starts_at', new Date().toISOString()).order('starts_at').limit(50)
+    avisos.push(...avisosBolosPendientes(((bolos ?? []) as { title: string }[]).map((b) => b.title), ((admins.data ?? []) as { id: string }[]).map((m) => m.id)))
     return json({ ok: true, avisos: avisos.length, ...(await enviar(db, vapid, avisos)) })
+  }
+
+  // Bolo nuevo llegado de Google: lo pide la función «calendario» con el secreto de la tarea.
+  const avisarBolo = async (e: { id: string; title: string; starts_at: string; place: string | null; created_by: string | null }) => {
+    const { data: admins } = await db.from('studio_members').select('id').eq('active', true).eq('role', 'admin')
+    return await enviar(db, vapid, avisosBolo(e, ((admins ?? []) as { id: string }[]).map((m) => m.id), e.created_by))
+  }
+  const leerBolo = async (id: string) =>
+    (await db.from('studio_events').select('id, title, starts_at, place, created_by, created_at, public_reviewed_at').eq('id', id).eq('kind', 'bolo').maybeSingle()).data
+  if (body?.accion === 'bolo' && typeof body.id === 'string' && req.headers.get('x-cron-secret')) {
+    if (!mismoSecreto(req.headers.get('x-cron-secret') ?? '', cron ?? '')) return json({ error: 'forbidden' }, 403)
+    const e = await leerBolo(body.id)
+    return e && !e.public_reviewed_at ? json({ ok: true, ...(await avisarBolo(e)) }) : json({ error: 'forbidden' }, 403)
   }
 
   // Aviso de prueba para el propio móvil.
@@ -218,6 +235,13 @@ Deno.serve(async (req) => {
     // Los importantes (o con respuesta o plazo) llegan de serie; los normales, solo a quien los pide.
     const avisos = avisosComunicado({ id: c.id, title: c.title, body: c.body, important: c.important, autor, normal: !comunicadoAvisa(c) }, ((equipo ?? []) as { id: string }[]).map((m) => m.id), memberId)
     return json({ ok: true, ...(await enviar(db, vapid, avisos)) })
+  }
+
+  // Bolo recién apuntado en la app: solo quien lo apunta y en los 3 primeros minutos.
+  if (body?.accion === 'bolo' && typeof body.id === 'string') {
+    const e = await leerBolo(body.id)
+    if (!e || e.created_by !== memberId || e.public_reviewed_at || Date.now() - Date.parse(e.created_at) > 3 * 60_000) return json({ error: 'forbidden' }, 403)
+    return json({ ok: true, ...(await avisarBolo(e)) })
   }
 
   // Llamada recién abierta: solo quien la abre y en los 3 primeros minutos.

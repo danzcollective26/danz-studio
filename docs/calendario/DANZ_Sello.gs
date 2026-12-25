@@ -16,9 +16,12 @@
  *     Un evento nuevo en «DANZ Sello» crea un lanzamiento en fase «Idea».
  *     Si borras un evento, el lanzamiento sigue en la app pero deja de salir en Google.
  *   - Si se cambia lo mismo en los dos sitios a la vez, gana la app.
+ *   - Bolos (D090): lo mismo con el calendario «DANZ Bolos» y los bolos de la Agenda (título, fecha, horas y
+ *     lugar). Un bolo creado en Google entra en la Agenda y espera el visto bueno de un administrador.
  */
 const URL_FUNCION = 'https://ltybcnnwinmegbvdseag.supabase.co/functions/v1/calendario';
 const NOMBRE_CALENDARIO = 'DANZ Sello';
+const CALENDARIO_BOLOS = 'DANZ Bolos';
 const ZONA = 'Europe/Madrid';
 
 /** Paso 1: crea la clave compartida con la app. Cópiala del registro de ejecución. */
@@ -39,7 +42,7 @@ function activar() {
   ScriptApp.newTrigger('sincronizar').timeBased().everyMinutes(10).create();
   calendario_();
   sincronizar();
-  Logger.log('Listo: el calendario «' + NOMBRE_CALENDARIO + '» se sincroniza con DANZ Studio cada 10 minutos.');
+  Logger.log('Listo: los calendarios «' + NOMBRE_CALENDARIO + '» y «' + CALENDARIO_BOLOS + '» se sincronizan con DANZ Studio cada 10 minutos.');
 }
 
 /** Para pararlo. */
@@ -54,7 +57,9 @@ function sincronizar() {
   try {
     const cal = calendario_();
     const estado = llamar_({ accion: 'estado' });
-    compartir_(cal, estado.cuentas || []);
+    // Si fallan los bolos, el sello se sincroniza igual (y al revés queda en el registro).
+    try { sincronizarBolos_(estado.cuentas || []); } catch (e) { Logger.log('Bolos: ' + e); }
+    compartir_(cal, estado.cuentas || [], 'COMPARTIDOS');
     const delColectivo = {};
     (estado.cuentas || []).forEach((e) => { delColectivo[e.toLowerCase()] = true; });
     const porId = {};
@@ -113,12 +118,83 @@ function sincronizar() {
   }
 }
 
+/** Bolos de la Agenda ↔ calendario «DANZ Bolos» (D090). */
+function sincronizarBolos_(correos) {
+  const existentes = CalendarApp.getCalendarsByName(CALENDARIO_BOLOS);
+  const recienCreado = !existentes.length;
+  const cal = recienCreado
+    ? CalendarApp.createCalendar(CALENDARIO_BOLOS, { color: CalendarApp.Color.RED, timeZone: ZONA, summary: 'Bolos de DANZ, sincronizados con DANZ Studio.' })
+    : existentes[0];
+  compartir_(cal, correos, 'COMPARTIDOS_BOLOS');
+  const bolos = llamar_({ accion: 'bolos' }).bolos;
+  const porId = {};
+  bolos.forEach((b) => { porId[b.id] = b; });
+  const vistos = {};
+  const desde = Date.now() - 60 * 864e5;
+  const hasta = Date.now() + 3 * 365 * 864e5;
+
+  cal.getEvents(new Date(desde), new Date(hasta)).forEach((ev) => {
+    if (ev.isRecurringEvent()) return; // Un bolo es una sola fecha; las series no se copian.
+    const id = ev.getTag('danzId');
+    if (!id) {
+      const r = llamar_(Object.assign({ accion: 'bolo_desde_google', creador: ev.getCreators()[0] || '' }, datosBolo_(ev)));
+      ev.setTag('danzId', r.id);
+      llamar_({ accion: 'vincular_bolo', id: r.id, gcal_event_id: ev.getId() });
+      vistos[r.id] = true;
+      return;
+    }
+    const b = porId[id];
+    if (!b || b.gcal_off) { ev.deleteEvent(); return; } // Se borró en la app o dejó de ser un bolo.
+    if (vistos[id]) { ev.deleteEvent(); return; } // Copia duplicada en Google.
+    vistos[id] = true;
+    const sincronizado = b.gcal_synced_at ? Date.parse(b.gcal_synced_at) : 0;
+    if (Date.parse(b.updated_at) > sincronizado || !b.gcal_event_id) {
+      ev.setTitle(b.title);
+      ev.setLocation(b.place || '');
+      if (b.all_day) ev.setAllDayDates(new Date(b.starts_at), finDia_(b)); else ev.setTime(new Date(b.starts_at), finHora_(b));
+      llamar_({ accion: 'vincular_bolo', id: id, gcal_event_id: ev.getId() });
+    } else if (ev.getLastUpdated().getTime() > sincronizado + 2000) {
+      llamar_(Object.assign({ accion: 'bolo_desde_google', id: id }, datosBolo_(ev)));
+    }
+  });
+
+  bolos.forEach((b) => {
+    if (vistos[b.id] || b.gcal_off) return;
+    const cuando = Date.parse(b.starts_at);
+    if (cuando < desde + 2 * 864e5 || cuando > hasta - 2 * 864e5) return; // Fuera de lo que se mira en Google.
+    if (b.gcal_event_id && !recienCreado) {
+      // Tenía evento y ya no está: se borró en Google.
+      llamar_({ accion: 'bolo_desde_google', id: b.id, gcal_event_id: b.gcal_event_id, borrado: true });
+      return;
+    }
+    const opciones = { location: b.place || '', description: 'Gestionado con DANZ Studio: https://danz-studio.vercel.app' };
+    const ev = b.all_day
+      ? cal.createAllDayEvent(b.title, new Date(b.starts_at), finDia_(b), opciones)
+      : cal.createEvent(b.title, new Date(b.starts_at), finHora_(b), opciones);
+    ev.setTag('danzId', b.id);
+    llamar_({ accion: 'vincular_bolo', id: b.id, gcal_event_id: ev.getId() });
+  });
+}
+
+/** Lo que se copia de un evento de Google. En los de día entero, las 12:00 de Madrid del primer y del último día. */
+function datosBolo_(ev) {
+  const datos = { gcal_event_id: ev.getId(), titulo: ev.getTitle(), lugar: ev.getLocation(), todo_dia: ev.isAllDayEvent() };
+  if (!datos.todo_dia) return Object.assign(datos, { inicio: ev.getStartTime().toISOString(), fin: ev.getEndTime().toISOString() });
+  const inicio = mediodia_(ev.getAllDayStartDate());
+  const fin = mediodia_(new Date(ev.getAllDayEndDate().getTime() - 12 * 36e5)); // Google da el día siguiente al último.
+  return Object.assign(datos, { inicio: inicio.toISOString(), fin: fin > inicio ? fin.toISOString() : null });
+}
+function mediodia_(d) { return Utilities.parseDate(deFecha_(d) + ' 12:00', ZONA, 'yyyy-MM-dd HH:mm'); }
+/** Google pide el día siguiente al último y no admite eventos sin final: sin hora de fin, dos horas. */
+function finDia_(b) { return new Date(Date.parse(b.ends_at || b.starts_at) + 864e5); }
+function finHora_(b) { return new Date(b.ends_at && b.ends_at !== b.starts_at ? b.ends_at : Date.parse(b.starts_at) + 2 * 36e5); }
+
 /** Comparte el calendario con los correos del colectivo y deja de compartirlo con quien lo quitó (D082).
  *  Necesita el servicio avanzado «Google Calendar API» (Servicios +). Sin él, se salta y lo dice en el registro. */
-function compartir_(cal, correos) {
+function compartir_(cal, correos, propiedad) {
   if (typeof Calendar === 'undefined') { Logger.log('Para compartir el calendario solo, añade el servicio «Google Calendar API».'); return; }
   const props = PropertiesService.getScriptProperties();
-  const antes = JSON.parse(props.getProperty('COMPARTIDOS') || '[]');
+  const antes = JSON.parse(props.getProperty(propiedad) || '[]');
   const ahora = correos.map((e) => e.toLowerCase());
   const reglas = (Calendar.Acl.list(cal.getId()).items || []);
   const tienen = {};
@@ -131,7 +207,7 @@ function compartir_(cal, correos) {
   antes.filter((email) => ahora.indexOf(email) < 0 && tienen[email]).forEach((email) => {
     try { Calendar.Acl.remove(cal.getId(), tienen[email]); } catch (e) { Logger.log('No se pudo dejar de compartir con ' + email + ': ' + e); }
   });
-  props.setProperty('COMPARTIDOS', JSON.stringify(ahora));
+  props.setProperty(propiedad, JSON.stringify(ahora));
 }
 
 /** Invita al evento a quien le toca; quita solo a gente del colectivo que ya no le toca. Devuelve si cambió algo. */
