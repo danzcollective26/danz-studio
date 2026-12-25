@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { LENGTHS, TONES, greetingFor, type AgentSettings } from '../domain/rules'
+import { Ic } from '../brand/Ic'
 import { supabase, type Member } from '../supabase'
 import { useAgentSettings } from '../useAgentSettings'
 import { AtajoIphone } from './AtajoIphone'
@@ -40,7 +41,7 @@ export function Yo({ member, onVolver, onOpinion }: { member: Member; onVolver: 
       </header>
 
       <button type="button" className="opinion-banda" onClick={onOpinion}>
-        <span aria-hidden="true">💬</span>
+        <span aria-hidden="true"><Ic n="bocadillo" /></span>
         <span><strong>¿Qué te parece la app?</strong><span className="muted small"> Cuéntaselo a Cosa en un momento.</span></span>
       </button>
       {member.role === 'admin' && <Estreno />}

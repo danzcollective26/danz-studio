@@ -24,10 +24,10 @@ import { Pendientes } from './screens/Pendientes'
 import { contarPantalla, escucharFallos, estrenoMiembro, estrenoPantalla } from './estreno'
 import { useWelcome } from './useWelcome'
 import { borrarBorradores } from './borrador'
-import { IconoCaja, IconoDebate, IconoNota, IconoPizarra, IconoBandera } from './brand/Iconos'
+import { IconoCaja, IconoDebate, IconoNota, IconoPizarra, IconoCasa } from './brand/Iconos'
 
 const TABS = [
-  { id: 'inicio', label: 'Inicio', Icon: IconoBandera },
+  { id: 'inicio', label: 'Inicio', Icon: IconoCasa },
   { id: 'notas', label: 'Notas', Icon: IconoNota },
   { id: 'mesa', label: 'Mesa', Icon: IconoPizarra },
   { id: 'material', label: 'Material', Icon: IconoCaja },

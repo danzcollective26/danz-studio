@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from 'react'
 import { supabase } from '../supabase'
+import { Ic } from '../brand/Ic'
 
 /** Correo de Google para el calendario del sello (D082): al guardarlo, el calendario «DANZ Sello» se te comparte solo. */
 export function CorreoGoogle({ memberId }: { memberId: string }) {
@@ -27,7 +28,7 @@ export function CorreoGoogle({ memberId }: { memberId: string }) {
 
   return (
     <form className="card stack" onSubmit={guardar}>
-      <h2>📅 Tu Google Calendar</h2>
+      <h2><Ic n="calendario" /> Tu Google Calendar</h2>
       <p className="muted">Pon tu correo de Google y te llegan los lanzamientos del sello a tu calendario. Puedes cambiarlos desde allí o desde la app.</p>
       <label>
         Correo de Google

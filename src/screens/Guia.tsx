@@ -71,7 +71,7 @@ function pasos(nombre: string): Paso[] {
     {
       gesto: 'guino',
       titulo: 'Tu primer paso',
-      texto: 'Instala la app, activa los avisos y escribe tu primera nota, aunque sea un «hola». Estas primeras semanas, Cosa ve qué secciones se usan y lee lo que dejéis en «💬 Opinión» para mejorar la app; tus chats conmigo y tus notas «Solo yo» no los ve nadie. Si te pierdes, toca «Guía» en Inicio y vuelvo.',
+      texto: 'Instala la app, activa los avisos y escribe tu primera nota, aunque sea un «hola». Estas primeras semanas, Cosa ve qué secciones se usan y lee lo que dejéis en «Opinión» (en «Todo DANZ», en Inicio) para mejorar la app; tus chats conmigo y tus notas «Solo yo» no los ve nadie. Si te pierdes, toca «Guía» en Inicio y vuelvo.',
     },
   ]
 }

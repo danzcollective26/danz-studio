@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabase'
+import { Ic } from '../brand/Ic'
 import { activarAvisos, desactivarAvisos, estadoAvisos, probarAvisos, type EstadoAvisos } from '../pwa/push'
 
 const TEXTO: Record<EstadoAvisos, string> = {
@@ -43,7 +44,7 @@ function QueAvisar({ memberId }: { memberId: string }) {
   return (
     <div className="que-avisar">
       <p className="ficha-label">Qué quieres que te avise</p>
-      <div className="que-avisar-fila fija"><span><strong>📅 Votación y fecha de reuniones</strong><span className="muted small">Llega siempre a todos</span></span><span className="que-avisar-siempre">Siempre</span></div>
+      <div className="que-avisar-fila fija"><span><strong><Ic n="calendario" /> Votación y fecha de reuniones</strong><span className="muted small">Llega siempre a todos</span></span><span className="que-avisar-siempre">Siempre</span></div>
       {OPCIONES.map((o) => {
         const on = prefs[o.id] ?? o.serie
         return (
@@ -147,13 +148,13 @@ export function AvisosImportantes() {
   return (
     <div className="avisos-fondo" role="dialog" aria-modal="true" aria-labelledby="avisos-titulo">
       <div className="avisos-caja">
-        <span className="avisos-icono" aria-hidden="true">🔔</span>
+        <span className="avisos-icono" aria-hidden="true"><Ic n="campana" /></span>
         <h2 id="avisos-titulo" className="avisos-titulo">Activa las notificaciones</h2>
         <p>Es importante que actives las notificaciones para que esto funcione: así te enteras de las reuniones y puedes confirmar si vienes.</p>
         <p className="avisos-solo">Solo se enviarán decisiones importantes, como fechas de reuniones o eventos importantes.</p>
         <p className="muted small">Luego, en Yo (tu foto, arriba a la derecha), eliges qué más quieres que te avise.</p>
         {estado === 'apagados' && (
-          <button type="button" className="button grande" disabled={ocupado} onClick={() => void activar()}>{ocupado ? 'Activando…' : '🔔 Activar notificaciones'}</button>
+          <button type="button" className="button grande" disabled={ocupado} onClick={() => void activar()}>{ocupado ? 'Activando…' : <><Ic n="campana" /> Activar notificaciones</>}</button>
         )}
         {estado === 'instalar_primero' && (
           <ol className="avisos-pasos">

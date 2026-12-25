@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { AREAS, VISIBILITY_HELP, VISIBILITY_LABEL, type Visibility } from '../domain/rules'
+import { Ic } from '../brand/Ic'
 import { supabase, type Member } from '../supabase'
 import { useDictation } from '../useDictation'
 import { acceptFile, attachmentPath, guessType, safeFileName, sharedText } from '../domain/share'
@@ -155,7 +156,7 @@ export function Notas({ member, startNew, startDictation = false }: { member: Me
           <ul className="pending-files">
             {files.map((file, index) => (
               <li key={`${file.name}-${index}`}>
-                <span>{guessType(file).startsWith('audio/') ? '🎙' : guessType(file).startsWith('image/') ? '🖼' : '🎬'} {file.name}</span>
+                <span><Ic n={guessType(file).startsWith('audio/') ? 'micro' : guessType(file).startsWith('image/') ? 'foto' : 'video'} /> {file.name}</span>
                 <button type="button" className="link" onClick={() => setFiles((current) => current.filter((_, i) => i !== index))}>Quitar</button>
               </li>
             ))}
@@ -167,7 +168,7 @@ export function Notas({ member, startNew, startDictation = false }: { member: Me
         </label>
         {dictation.supported && (
           <button type="button" className={dictation.listening ? 'button' : 'button ghost'} onClick={dictation.toggle}>
-            {dictation.listening ? '● Escuchando… (toca para parar)' : '🎙 Dictar'}
+            {dictation.listening ? '● Escuchando… (toca para parar)' : <><Ic n="micro" /> Dictar</>}
           </button>
         )}
 

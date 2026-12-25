@@ -1,4 +1,5 @@
-import { useCallback, useEffect, useState, type ComponentType } from 'react'
+import { useCallback, useEffect, useState, type ComponentType, type ReactNode } from 'react'
+import { useCapa } from '../atras'
 import { useAgentSettings } from '../useAgentSettings'
 import { greetingFor } from '../domain/rules'
 import { supabase, type Member } from '../supabase'
@@ -16,18 +17,16 @@ import { YeppoFlor } from '../brand/YeppoFlor'
 import { FichaReunion, useReunionViva } from './Reuniones'
 import { Resumen } from './Resumen'
 import {
-  IconoCalendario, IconoVinilo, IconoGente, IconoMegafono, IconoCheck, IconoFlecha, IconoMicro, IconoPizarra, IconoPluma, IconoTelefono,
+  IconoBocadillo, IconoCalendario, IconoCheck, IconoDiana, IconoFlecha, IconoGente, IconoMegafono, IconoMenu, IconoMicro, IconoNota, IconoPizarra,
+  IconoPluma, IconoTelefono, IconoVinilo,
 } from '../brand/Iconos'
 
 type Welcome = ReturnType<typeof useWelcome>
 type Icono = ComponentType<{ className?: string }>
-type Idea = { id: string; title: string; area: string | null; board_column: string; origin: string | null; studio_members: { display_name: string } | null }
-
-const COLUMNA: Record<string, string> = { nuevas: 'Nueva', debate: 'En debate', aceptadas: 'Aceptada', aparcadas: 'Aparcada' }
 
 /** Botón NeoPOP: borde marcado y canto en 3D que se hunde al pulsar. */
-function Baldosa({ Icon, label, detail, tone = 'acido', onClick, href }: {
-  Icon: Icono; label: string; detail?: string; tone?: 'acido' | 'crema' | 'oscura'; onClick?: () => void; href?: string
+function Baldosa({ Icon, label, detail, onClick, href }: {
+  Icon: Icono; label: string; detail?: string; onClick?: () => void; href?: string
 }) {
   const body = (
     <>
@@ -36,8 +35,8 @@ function Baldosa({ Icon, label, detail, tone = 'acido', onClick, href }: {
       {detail && <span className="baldosa-detalle">{detail}</span>}
     </>
   )
-  if (href) return <a className={`baldosa pop ${tone}`} href={href} target="_blank" rel="noopener noreferrer">{body}</a>
-  return <button type="button" className={`baldosa pop ${tone}`} onClick={onClick}>{body}</button>
+  if (href) return <a className="baldosa pop oscura" href={href} target="_blank" rel="noopener noreferrer">{body}</a>
+  return <button type="button" className="baldosa pop oscura" onClick={onClick}>{body}</button>
 }
 
 const YeppoMini = ({ className }: { className?: string }) => <YeppoFlor gesto="guino" className={`${className ?? ''} yeppo-mini`} />
@@ -62,41 +61,48 @@ function useMisPrestamos(memberId: string) {
   return { lista, error, recargar }
 }
 
-type ProximaReunion = { id: string; title: string; scheduled_at: string; status: string }
-
-function useProximaReunion() {
-  const [reunion, setReunion] = useState<ProximaReunion | null>(null)
-  useEffect(() => {
-    if (!supabase) return
-    let alive = true
-    const desde = new Date(Date.now() - 6 * 3_600_000).toISOString()
-    void supabase
-      .from('studio_meetings')
-      .select('id, title, scheduled_at, status')
-      .in('status', ['preparada', 'en_curso'])
-      .gte('scheduled_at', desde)
-      .order('scheduled_at')
-      .limit(1)
-      .then(({ data }) => { if (alive) setReunion(((data ?? [])[0] ?? null) as ProximaReunion | null) })
-    return () => { alive = false }
-  }, [])
-  return reunion
+/** Todo lo que no cabe en Inicio, a un toque: secciones, misiones, carta, guía y opinión. */
+function Menu({ onClose, children }: { onClose: () => void; children: ReactNode }) {
+  return (
+    <div className="hoja-fondo" role="presentation" onClick={onClose}>
+      <div className="hoja menu" role="dialog" aria-modal="true" aria-label="Todo DANZ" onClick={(e) => e.stopPropagation()}>
+        <span className="hoja-asa" aria-hidden="true" />
+        <div className="menu-cabeza">
+          <h2 className="seccion-titulo sin-margen">Todo DANZ</h2>
+          <button type="button" className="mini" onClick={onClose}>Cerrar</button>
+        </div>
+        {children}
+      </div>
+    </div>
+  )
 }
 
-function useIdeas() {
-  const [ideas, setIdeas] = useState<Idea[] | null>([])
-  useEffect(() => {
-    if (!supabase) return
-    let alive = true
-    void supabase
-      .from('studio_board_items')
-      .select('id, title, area, board_column, origin, studio_members!studio_board_items_author_id_fkey(display_name)')
-      .order('updated_at', { ascending: false })
-      .limit(10)
-      .then(({ data, error }) => { if (alive) setIdeas(error ? null : (data ?? []) as unknown as Idea[]) })
-    return () => { alive = false }
-  }, [])
-  return ideas
+function Misiones({ tasks, onAbrir, onVolver }: { tasks: Welcome['tasks']; onAbrir: (id: string) => void; onVolver: () => void }) {
+  const hechas = tasks.filter((t) => t.completed).length
+  return (
+    <section className="stack">
+      <button type="button" className="volver" onClick={onVolver}>‹ Inicio</button>
+      <header className="hero"><h1 className="titulo-grande">Tus misiones</h1></header>
+      <div className="marcador pop oscura">
+        <Anillo valor={hechas} total={tasks.length} />
+        <p className="marcador-texto">{hechas < tasks.length ? `Te quedan ${tasks.length - hechas}. ¡Vamos!` : 'Todo hecho. Eres un crack.'}</p>
+      </div>
+      <ul className="lista-pistas">
+        {tasks.map((item) => (
+          <li key={item.id}>
+            <button type="button" className={item.completed ? 'pista hecha' : 'pista'} onClick={() => onAbrir(item.id)}>
+              <Portada semilla={item.title} className="pista-arte" />
+              <span className="pista-texto">
+                <span className="pista-titulo">{item.title}</span>
+                <span className="pista-sub">{item.completed ? 'Hecha' : `${item.done.length}/${item.steps.length} pasos`}</span>
+              </span>
+              {item.completed ? <IconoCheck className="pista-check" /> : <span className="pista-flecha" aria-hidden="true">›</span>}
+            </button>
+          </li>
+        ))}
+      </ul>
+    </section>
+  )
 }
 
 export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpinion, onIdea, onReunion }: {
@@ -106,9 +112,12 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpin
   const llamada = abiertas[0]
   const { settings } = useAgentSettings(member.id)
   const [taskId, setTaskId] = useState<string | null>(null)
-  const ideas = useIdeas()
+  const [verMisiones, setVerMisiones] = useState(false)
+  const [menu, setMenu] = useState(false)
+  useCapa(verMisiones, () => setVerMisiones(false))
+  useCapa(taskId !== null, () => setTaskId(null))
+  useCapa(menu, () => setMenu(false))
   const { lista: prestamos, error: sinPrestamos, recargar: recargarPrestamos } = useMisPrestamos(member.id)
-  const reunion = useProximaReunion()
   const viva = useReunionViva(member.id)
   const comunicados = useComunicados()
   const sinLeer = comunicados.lista.filter((c) => c.author_id !== member.id && estadoDe(comunicados.lecturas, c.id, member.id) !== 'leido')
@@ -119,57 +128,22 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpin
     return <Tarea task={task} onBack={() => setTaskId(null)} onProgress={(done) => void welcome.saveProgress(task.id, done)} />
   }
 
+  if (verMisiones) return <Misiones tasks={welcome.tasks} onAbrir={setTaskId} onVolver={() => setVerMisiones(false)} />
+
   const pending = welcome.tasks.filter((item) => !item.completed)
-  const doneCount = welcome.tasks.length - pending.length
-  const destacada = pending[0]
+  const enMarcha = viva?.status === 'en_curso'
+  const ir = (accion: () => void) => () => { setMenu(false); accion() }
 
   return (
     <section className="stack inicio">
-      <div className="barra-sup">
-        <button type="button" className="boton-opinion" onClick={onOpinion} aria-label="Dar tu opinión sobre la app">
-          <span aria-hidden="true">💬</span> Opinión
-        </button>
+      <header className="inicio-cabeza">
+        <h1 className="titulo-grande">{greetingFor(settings, member.display_name)}</h1>
         <button type="button" className="avatar" onClick={() => onGo('yo')} aria-label="Tu perfil y tu agente">
           {member.display_name.slice(0, 1).toUpperCase()}
         </button>
-      </div>
-      <header className="hero">
-        <p className="eyebrow">{settings.agentName}</p>
-        <h1 className="titulo-grande">{greetingFor(settings, member.display_name)}</h1>
       </header>
 
-      {viva?.status === 'en_curso' && <FichaReunion viva={viva} onAbrir={onReunion} />}
-
-      <Resumen
-        memberId={member.id}
-        fallo={comunicados.error || sinPrestamos || welcome.error}
-        onReintentar={() => { void comunicados.recargar(); recargarPrestamos(); welcome.recargar() }}
-        comunicados={{ total: sinLeer.length, importantes: sinLeer.filter((c) => c.important || c.options || c.deadline).length, primero: sinLeer[0]?.title }}
-        prestamos={{ total: prestamos.length, vencidos: prestamos.filter((p) => plazo(p.due_on).estado === 'tarde').length, primero: primero?.studio_items?.name }}
-        misiones={{ pendientes: pending.length, primera: destacada ? { id: destacada.id, title: destacada.title } : undefined }}
-        onIr={(d) => {
-          if (d.tab === 'mision' && d.id) setTaskId(d.id)
-          else if (d.tab === 'reuniones' && d.id) onReunion(d.id)
-          else if (d.tab === 'mesa' && d.id) onIdea(d.id)
-          else if (d.tab !== 'mision') onGo(d.tab)
-        }}
-      />
-
-      {destacada && (
-        <button type="button" className="destacada" onClick={() => setTaskId(destacada.id)}>
-          <Portada semilla={destacada.title} className="destacada-arte" />
-          <span className="destacada-velo" />
-          <span className="destacada-texto">
-            <span className="eyebrow">Misión destacada</span>
-            <span className="destacada-titulo">{destacada.title}</span>
-            <span className="destacada-pie">
-              <span className="pastilla pop acido">Seguir</span>
-              <span>{destacada.done.length} de {destacada.steps.length} pasos</span>
-            </span>
-          </span>
-        </button>
-      )}
-
+      {enMarcha && viva && <FichaReunion viva={viva} onAbrir={onReunion} />}
       {llamada && (
         <a className="llamada-viva" href={enlaceSala(llamada, member.display_name)} target="_blank" rel="noopener noreferrer">
           <span className="llamada-pulso" aria-hidden="true" />
@@ -177,83 +151,50 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpin
             <strong>{llamada.topic ?? (llamada.kind === 'voz' ? 'Llamada de voz en marcha' : 'Videollamada en marcha')}</strong>
             <span>{llamada.studio_members?.display_name ?? 'Alguien'} te espera · toca para entrar</span>
           </span>
-          <span className="pastilla pop acido">Entrar</span>
+          <span className="pastilla pop crema">Entrar</span>
         </a>
       )}
 
-      <InstallButton />
-
-      <div className="seccion">
-        <h2 className="seccion-titulo">Apuntar</h2>
-        <div className="baldosas">
-          <Baldosa Icon={IconoPluma} label="Nueva nota" onClick={() => onGo('notas', 'nueva')} />
-          <Baldosa Icon={IconoMicro} label="Dictar" onClick={() => onGo('notas', 'dictar')} />
-          <Baldosa Icon={IconoTelefono} label="Llamar al colectivo" tone="crema" onClick={() => onGo('llamada')} />
+      <Resumen
+        memberId={member.id}
+        fallo={comunicados.error || sinPrestamos || welcome.error}
+        onReintentar={() => { void comunicados.recargar(); recargarPrestamos(); welcome.recargar() }}
+        comunicados={{ total: sinLeer.length, importantes: sinLeer.filter((c) => c.important || c.options || c.deadline).length, primero: sinLeer[0]?.title }}
+        prestamos={{ total: prestamos.length, vencidos: prestamos.filter((p) => plazo(p.due_on).estado === 'tarde').length, primero: primero?.studio_items?.name }}
+        misiones={{ pendientes: pending.length, primera: pending[0] ? { id: pending[0].id, title: pending[0].title } : undefined }}
+        onIr={(d) => {
+          if (d.tab === 'mision') { if (d.id) setTaskId(d.id); else setVerMisiones(true) }
+          else if (d.tab === 'reuniones' && d.id) onReunion(d.id)
+          else if (d.tab === 'mesa' && d.id) onIdea(d.id)
+          else onGo(d.tab)
+        }}
+      >
+        <div className="apuntar">
+          <button type="button" className="button grande" onClick={() => onGo('notas', 'nueva')}><IconoPluma className="ic" /> Apuntar</button>
+          <button type="button" className="apuntar-dictar pop crema" onClick={() => onGo('notas', 'dictar')} aria-label="Dictar una nota"><IconoMicro className="ic" /></button>
         </div>
-      </div>
+      </Resumen>
 
-      {welcome.tasks.length > 0 && (
-        <div className="seccion">
-          <div className="marcador pop oscura">
-            <Anillo valor={doneCount} total={welcome.tasks.length} />
-            <div>
-              <h2 className="seccion-titulo sin-margen">Tus misiones</h2>
-              <p className="marcador-texto">{pending.length ? `Te quedan ${pending.length}. ¡Vamos!` : 'Todo hecho. Eres un crack.'}</p>
-            </div>
+      <button type="button" className="button ghost todo-danz" onClick={() => setMenu(true)}><IconoMenu className="ic" /> Todo DANZ</button>
+
+      {menu && (
+        <Menu onClose={() => setMenu(false)}>
+          <div className="baldosas">
+            <Baldosa Icon={IconoPizarra} label="Reuniones" detail={enMarcha ? 'en marcha' : undefined} onClick={ir(() => onGo('reuniones'))} />
+            <Baldosa Icon={IconoCalendario} label="Agenda" onClick={ir(() => onGo('agenda'))} />
+            <Baldosa Icon={IconoMegafono} label="Comunicados" detail={sinLeer.length ? `${sinLeer.length} nuevo${sinLeer.length > 1 ? 's' : ''}` : undefined} onClick={ir(() => onGo('comunicados'))} />
+            <Baldosa Icon={IconoVinilo} label="Sello" onClick={ir(() => onGo('sello'))} />
+            <Baldosa Icon={IconoGente} label="Contactos" onClick={ir(() => onGo('contactos'))} />
+            <Baldosa Icon={IconoTelefono} label="Llamada" detail={llamada ? 'en marcha' : undefined} onClick={ir(() => onGo('llamada'))} />
+            {welcome.tasks.length > 0 && <Baldosa Icon={IconoDiana} label="Misiones" detail={pending.length ? `${pending.length}` : undefined} onClick={ir(() => setVerMisiones(true))} />}
+            {welcome.letter && <Baldosa Icon={IconoNota} label="Tu carta" onClick={ir(onOpenLetter)} />}
+            <Baldosa Icon={YeppoMini} label="Guía" onClick={ir(onOpenGuia)} />
+            <Baldosa Icon={IconoBocadillo} label="Opinión" onClick={ir(onOpinion)} />
+            <Baldosa Icon={IconoFlecha} label="DANZ App" href={DANZ_APP_URL} />
           </div>
-          <ul className="lista-pistas">
-            {welcome.tasks.map((item) => (
-              <li key={item.id}>
-                <button type="button" className={item.completed ? 'pista hecha' : 'pista'} onClick={() => setTaskId(item.id)}>
-                  <Portada semilla={item.title} className="pista-arte" />
-                  <span className="pista-texto">
-                    <span className="pista-titulo">{item.title}</span>
-                    <span className="pista-sub">{item.completed ? 'Hecha' : `${item.done.length}/${item.steps.length} pasos`}</span>
-                  </span>
-                  {item.completed ? <IconoCheck className="pista-check" /> : <span className="pista-flecha" aria-hidden="true">›</span>}
-                </button>
-              </li>
-            ))}
-          </ul>
-        </div>
+          <InstallButton />
+        </Menu>
       )}
-
-      <div className="seccion">
-        <h2 className="seccion-titulo">
-          En la mesa
-          <button type="button" className="ver-todo" onClick={() => onGo('mesa')}>Ver todo</button>
-        </h2>
-        {ideas === null ? (
-          <p className="muted small">No se han podido cargar las ideas ahora.</p>
-        ) : ideas.length === 0 ? (
-          <p className="muted small">Aún no hay ideas. Propón una en la Mesa, escribe una nota «Para todos» o cuéntasela a tu agente.</p>
-        ) : (
-          <div className="carrusel">
-            {ideas.map((idea) => (
-              <button type="button" key={idea.id} className="disco" onClick={() => onIdea(idea.id)}>
-                <Portada semilla={idea.title} etiqueta={idea.area ?? undefined} className="disco-arte" />
-                <span className="disco-titulo">{idea.title}</span>
-                <span className="disco-sub">{idea.studio_members?.display_name ? `de ${idea.studio_members.display_name} · ` : ''}{COLUMNA[idea.board_column] ?? ''}</span>
-              </button>
-            ))}
-          </div>
-        )}
-      </div>
-
-      <div className="seccion">
-        <h2 className="seccion-titulo">Todo DANZ</h2>
-        <div className="baldosas">
-          <Baldosa Icon={IconoMegafono} label="Comunicados" tone={sinLeer.length ? 'acido' : 'oscura'} detail={sinLeer.length ? `${sinLeer.length} nuevo${sinLeer.length > 1 ? 's' : ''}` : undefined} onClick={() => onGo('comunicados')} />
-          <Baldosa Icon={IconoCalendario} label="Agenda" tone="oscura" onClick={() => onGo('agenda')} />
-          <Baldosa Icon={IconoPizarra} label="Reuniones" tone={reunion?.status === 'en_curso' ? 'acido' : 'oscura'} detail={reunion?.status === 'en_curso' ? 'en marcha' : undefined} onClick={() => onGo('reuniones')} />
-          <Baldosa Icon={IconoTelefono} label="Llamada" tone={llamada ? 'acido' : 'oscura'} detail={llamada ? 'en marcha' : undefined} onClick={() => onGo('llamada')} />
-          <Baldosa Icon={IconoGente} label="Contactos" tone="oscura" onClick={() => onGo('contactos')} />
-          <Baldosa Icon={IconoVinilo} label="Sello" tone="oscura" onClick={() => onGo('sello')} />
-          {welcome.letter && <Baldosa Icon={IconoPluma} label="Tu carta" tone="crema" onClick={onOpenLetter} />}
-          <Baldosa Icon={YeppoMini} label="Guía" tone="crema" onClick={onOpenGuia} />
-          <Baldosa Icon={IconoFlecha} label="DANZ App" tone="crema" href={DANZ_APP_URL} />
-        </div>
-      </div>
     </section>
   )
 }

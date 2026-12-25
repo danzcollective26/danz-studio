@@ -76,7 +76,7 @@ export function Estreno() {
         <button type="button" className={verFallos ? 'chip' : 'chip on'} onClick={() => setVerFallos(false)}>Opiniones</button>
         <button type="button" className={verFallos ? 'chip on' : 'chip'} onClick={() => setVerFallos(true)}>Fallos ({fallos})</button>
       </div>
-      {lista.length === 0 && <p className="muted small">{verFallos ? 'Ningún fallo. 🎉' : 'Aún no hay opiniones.'}</p>}
+      {lista.length === 0 && <p className="muted small">{verFallos ? 'Ningún fallo.' : 'Aún no hay opiniones.'}</p>}
       <ul className="estreno-opiniones">
         {lista.map((o) => (
           <li key={o.id}>

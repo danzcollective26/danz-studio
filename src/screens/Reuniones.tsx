@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase, type Member } from '../supabase'
+import { Ic, type NombreIcono } from '../brand/Ic'
 import {
   HORAS_CITA, MAX_FECHAS, aLocal, desdeLocal, diaLargo, duracionReal, errorReunion, fechaHora, hora, minutosTotales, nombreMes,
   citados, estaCitado, opcionesCita, opcionesPorDia, quienEsta, recuentoAsistencia, recuentoCita, reloj, semanasDelMes, textoActa, tiempoPunto,
@@ -20,18 +21,18 @@ type Vista = { tipo: 'lista' } | { tipo: 'proponer' } | { tipo: 'reunion'; id: s
 type EnVivo = { id: string; point_id: string | null; member_id: string; kind: 'comentario' | 'acuerdo' | 'desacuerdo' | 'mano' | 'duda'; body: string | null; resolved_at: string | null; created_at: string }
 
 const COLUMNA: Record<string, string> = { nuevas: 'Nueva', debate: 'En debate', aceptadas: 'Aceptada', aparcadas: 'Aparcada' }
-const RESPUESTAS: { id: Voto['answer']; label: string; corto: string }[] = [
-  { id: 'si', label: '✅ Me viene bien', corto: '✅' },
-  { id: 'quizas', label: '🤷 Si hace falta', corto: '🤷' },
-  { id: 'no', label: '❌ No puedo', corto: '❌' },
+const RESPUESTAS: { id: Voto['answer']; icono: NombreIcono; label: string }[] = [
+  { id: 'si', icono: 'check', label: 'Me viene bien' },
+  { id: 'quizas', icono: 'quizas', label: 'Si hace falta' },
+  { id: 'no', icono: 'cruz', label: 'No puedo' },
 ]
-const REACCIONES: { id: EnVivo['kind']; label: string }[] = [
-  { id: 'acuerdo', label: '👍 De acuerdo' },
-  { id: 'desacuerdo', label: '👎 En contra' },
-  { id: 'mano', label: '✋ Quiero hablar' },
-  { id: 'duda', label: '❓ Tengo una duda' },
+const REACCIONES: { id: EnVivo['kind']; icono: NombreIcono; label: string }[] = [
+  { id: 'acuerdo', icono: 'check', label: 'De acuerdo' },
+  { id: 'desacuerdo', icono: 'cruz', label: 'En contra' },
+  { id: 'mano', icono: 'mano', label: 'Quiero hablar' },
+  { id: 'duda', icono: 'duda', label: 'Tengo una duda' },
 ]
-const EMOJI: Record<EnVivo['kind'], string> = { comentario: '💬', acuerdo: '👍', desacuerdo: '👎', mano: '✋', duda: '❓' }
+const ICONO_VIVO: Record<EnVivo['kind'], NombreIcono> = { comentario: 'bocadillo', acuerdo: 'check', desacuerdo: 'cruz', mano: 'mano', duda: 'duda' }
 
 /** Aviso al móvil del resto del colectivo (la función comprueba que te toca a ti avisar). */
 function avisar(tipo: 'propuesta' | 'fijada' | 'empieza', id: string) {
@@ -99,7 +100,7 @@ function Lista({ member, onAbrir, onProponer, onVolver }: { member: Member; onAb
         <p className="eyebrow">Proponer, votar fecha y reunirse</p>
         <h1 className="titulo-grande">Reuniones</h1>
       </header>
-      <button type="button" className="button grande" onClick={onProponer}>📅 Proponer una reunión</button>
+      <button type="button" className="button grande" onClick={onProponer}><Ic n="calendario" /> Proponer una reunión</button>
       {cargando && <p className="muted">Cargando…</p>}
       {fallo && <SinConexion onReintentar={cargar} />}
       {enCurso.map((r) => (
@@ -230,10 +231,10 @@ function ElegirCitados({ miembros, yo, valor, onCambiar }: { miembros: MiembroBr
     <div className="citados">
       <div className="como-fecha" role="radiogroup" aria-label="A quién citas">
         <button type="button" role="radio" aria-checked={valor === null} className={`como-opcion${valor === null ? ' on' : ''}`} onClick={() => onCambiar(null)}>
-          <strong>👥 A todo el colectivo</strong><span>Les llega el aviso a todos y todos confirman.</span>
+          <strong><Ic n="gente" /> A todo el colectivo</strong><span>Les llega el aviso a todos y todos confirman.</span>
         </button>
         <button type="button" role="radio" aria-checked={valor !== null} className={`como-opcion${valor !== null ? ' on' : ''}`} onClick={() => onCambiar(valor ?? [yo])}>
-          <strong>✋ Elegir a quién</strong><span>Solo los citados reciben el aviso. El resto la ve, pero sin avisos.</span>
+          <strong><Ic n="mano" /> Elegir a quién</strong><span>Solo los citados reciben el aviso. El resto la ve, pero sin avisos.</span>
         </button>
       </div>
       {valor !== null && (
@@ -313,10 +314,10 @@ function Proponer({ member, base, onVolver, onCreada }: { member: Member; base: 
         <h2 className="seccion-titulo sin-margen">¿Cómo se decide la fecha?</h2>
         <div className="como-fecha" role="radiogroup" aria-label="Cómo se decide la fecha">
           <button type="button" role="radio" aria-checked={como === 'fija'} className={`como-opcion${como === 'fija' ? ' on' : ''}`} onClick={() => elegirComo('fija')}>
-            <strong>📌 Fecha fija</strong><span>Eliges día y hora y se avisa a todos para que confirmen.</span>
+            <strong><Ic n="chincheta" /> Fecha fija</strong><span>Eliges día y hora y se avisa a todos para que confirmen.</span>
           </button>
           <button type="button" role="radio" aria-checked={como === 'votar'} className={`como-opcion${como === 'votar' ? ' on' : ''}`} onClick={() => elegirComo('votar')}>
-            <strong>🗳️ Que voten</strong><span>Propones varias fechas y cada uno vota cuál le viene. Luego fijas la ganadora.</span>
+            <strong><Ic n="voto" /> Que voten</strong><span>Propones varias fechas y cada uno vota cuál le viene. Luego fijas la ganadora.</span>
           </button>
         </div>
       </div>
@@ -362,8 +363,8 @@ function Proponer({ member, base, onVolver, onCreada }: { member: Member; base: 
       <div className="seccion">
         <h2 className="seccion-titulo sin-margen">¿Dónde?</h2>
         <div className="chips">
-          <button type="button" className={modo === 'mixta' ? 'chip on' : 'chip'} onClick={() => setModo('mixta')}>🏢 Estudio + 🏠 online</button>
-          <button type="button" className={modo === 'online' ? 'chip on' : 'chip'} onClick={() => setModo('online')}>🏠 Solo online</button>
+          <button type="button" className={modo === 'mixta' ? 'chip on' : 'chip'} onClick={() => setModo('mixta')}><Ic n="edificio" /> Estudio + <Ic n="casa" /> online</button>
+          <button type="button" className={modo === 'online' ? 'chip on' : 'chip'} onClick={() => setModo('online')}><Ic n="casa" /> Solo online</button>
         </div>
         {modo === 'mixta' && <label>Lugar<input value={lugar} onChange={(e) => setLugar(e.target.value)} maxLength={80} /></label>}
         <p className="muted small">Quien no pueda venir entra desde casa por videollamada y opina en directo.</p>
@@ -373,7 +374,7 @@ function Proponer({ member, base, onVolver, onCreada }: { member: Member; base: 
       </label>
       {error && <p role="alert" className="alert">{error}</p>}
       <button className="button grande" disabled={enviando || !opciones.length || demasiadas || !titulo.trim()}>
-        {enviando ? 'Enviando…' : opciones.length === 1 ? '📌 Fijar la reunión y avisar a todos' : opciones.length ? `🗳️ Enviar las ${opciones.length} fechas a votación` : 'Marca al menos un día'}
+        {enviando ? 'Enviando…' : opciones.length === 1 ? <><Ic n="chincheta" /> Fijar la reunión y avisar a todos</> : opciones.length ? <><Ic n="voto" /> Enviar las {opciones.length} fechas a votación</> : 'Marca al menos un día'}
       </button>
     </form>
   )
@@ -500,7 +501,7 @@ function Votacion({ member, base, datos, onVolver, error, setError }: DetallePro
               <div className="cita-fecha">
                 <span className="cita-dia">{diaLargo(f.opcion.starts_at)}</span>
                 <span className="cita-hora">{hora(f.opcion.starts_at)}</span>
-                {r.mejor === f.opcion.id && <span className="cita-mejor">⭐ La que mejor va</span>}
+                {r.mejor === f.opcion.id && <span className="cita-mejor"><Ic n="estrella" /> La que mejor va</span>}
               </div>
               <div className="cita-barra" aria-hidden="true">
                 <span className="si" style={{ width: `${(f.si.length / total) * 100}%` }} />
@@ -508,16 +509,16 @@ function Votacion({ member, base, datos, onVolver, error, setError }: DetallePro
                 <span className="no" style={{ width: `${(f.no.length / total) * 100}%` }} />
               </div>
               <p className="muted small cita-quien">
-                {f.si.length > 0 && <span>✅ {f.si.map(base.nombre).join(', ')}</span>}
-                {f.quizas.length > 0 && <span>🤷 {f.quizas.map(base.nombre).join(', ')}</span>}
-                {f.no.length > 0 && <span>❌ {f.no.map(base.nombre).join(', ')}</span>}
+                {f.si.length > 0 && <span><Ic n="check" /> {f.si.map(base.nombre).join(', ')}</span>}
+                {f.quizas.length > 0 && <span><Ic n="quizas" /> {f.quizas.map(base.nombre).join(', ')}</span>}
+                {f.no.length > 0 && <span><Ic n="cruz" /> {f.no.map(base.nombre).join(', ')}</span>}
               </p>
               <div className="cita-botones" role="group" aria-label={`Tu voto para el ${diaLargo(f.opcion.starts_at)}`}>
                 {RESPUESTAS.map((x) => (
-                  <button key={x.id} type="button" className={`chip voto-${x.id}${mio === x.id ? ' on' : ''}`} aria-pressed={mio === x.id} onClick={() => void votar(f.opcion.id, x.id)}>{x.label}</button>
+                  <button key={x.id} type="button" className={`chip voto-${x.id}${mio === x.id ? ' on' : ''}`} aria-pressed={mio === x.id} onClick={() => void votar(f.opcion.id, x.id)}><Ic n={x.icono} /> {x.label}</button>
                 ))}
               </div>
-              {gestiona && <button type="button" className="button ghost fijar" disabled={ocupado} onClick={() => void fijar(f.opcion)}>📌 Fijar esta fecha</button>}
+              {gestiona && <button type="button" className="button ghost fijar" disabled={ocupado} onClick={() => void fijar(f.opcion)}><Ic n="chincheta" /> Fijar esta fecha</button>}
             </li>
           )
         })}
@@ -610,7 +611,7 @@ function Preparar({ member, base, datos, onVolver, error, setError }: DetallePro
         <IconoCalendario className="cita-fijada-icono" />
         <div>
           <strong className="cita-fijada-dia">{diaLargo(reunion.scheduled_at)}</strong>
-          <span className="cita-fijada-hora">{hora(reunion.scheduled_at)} · {reunion.mode === 'online' ? '🏠 online' : `🏢 ${reunion.place ?? 'Estudio'} + 🏠 online`}</span>
+          <span className="cita-fijada-hora">{hora(reunion.scheduled_at)} · {reunion.mode === 'online' ? <><Ic n="casa" /> online</> : <><Ic n="edificio" /> {reunion.place ?? 'Estudio'} + <Ic n="casa" /> online</>}</span>
         </div>
         {gestiona && <button type="button" className="chip" onClick={() => setCambiarFecha((v) => !v)}>{cambiarFecha ? 'Cancelar' : 'Cambiar'}</button>}
       </div>
@@ -698,7 +699,7 @@ function LineaCitados({ reunion, member, base, editable = false, onCambiado, set
   return (
     <div className="card citados-linea">
       <div className="citados-cabeza">
-        <p className="small sin-margen"><strong>{reunion.invitees?.length ? `✋ Citados (${lista.length}):` : '👥 Citado todo el colectivo'}</strong> {reunion.invitees?.length ? lista.map(base.nombre).join(', ') : ''}</p>
+        <p className="small sin-margen"><strong>{reunion.invitees?.length ? <><Ic n="mano" /> Citados ({lista.length}):</> : <><Ic n="gente" /> Citado todo el colectivo</>}</strong> {reunion.invitees?.length ? lista.map(base.nombre).join(', ') : ''}</p>
         {editable && <button type="button" className="chip" onClick={() => setEditando((v) => !v)}>{editando ? 'Cancelar' : 'Cambiar'}</button>}
       </div>
       {!estaCitado(reunion, member.id) && <p className="muted small sin-margen">No estás citado, pero puedes ir o conectarte si quieres.</p>}
@@ -720,17 +721,17 @@ function Faltan({ titulo, ids, kind, vistos, nombre }: { titulo: string; ids: st
       <ul>
         {ids.map((id) => {
           const v = vistos.find((x) => x.member_id === id && x.kind === kind)
-          return <li key={id} className={v ? 'visto' : 'no-visto'}><span>{nombre(id)}</span><span className="small">{textoVisto(v)}</span></li>
+          return <li key={id} className={v ? 'visto' : 'no-visto'}><span>{nombre(id)}</span><span className="small"><Ic n={v ? 'ojo' : 'sinver'} /> {textoVisto(v)}</span></li>
         })}
       </ul>
     </div>
   )
 }
 
-const RESPUESTAS_ASISTENCIA: { id: Asistencia['answer']; label: string }[] = [
-  { id: 'estudio', label: '🏢 Voy al estudio' },
-  { id: 'casa', label: '🏠 Me conecto desde casa' },
-  { id: 'no', label: '❌ No puedo' },
+const RESPUESTAS_ASISTENCIA: { id: Asistencia['answer']; icono: NombreIcono; label: string }[] = [
+  { id: 'estudio', icono: 'edificio', label: 'Voy al estudio' },
+  { id: 'casa', icono: 'casa', label: 'Me conecto desde casa' },
+  { id: 'no', icono: 'cruz', label: 'No puedo' },
 ]
 
 /** Confirmar asistencia (D070): cada uno dice si va, se conecta o no puede; todos ven quién falta. */
@@ -747,17 +748,17 @@ function Confirmar({ member, base, datos, setError }: Pick<DetalleProps, 'member
   }
   return (
     <div className={`card asistencia${mia ? '' : ' pendiente'}`}>
-      <p className="ficha-label">{mia ? 'Tu asistencia' : '✋ Confirma tu asistencia'}</p>
-      {miFila?.auto && <p className="small sin-margen asistencia-auto">✅ Te hemos apuntado porque votaste que esta fecha te venía bien. Si al final no puedes o te conectas desde casa, cámbialo aquí.</p>}
+      <p className="ficha-label">{mia ? 'Tu asistencia' : <><Ic n="mano" /> Confirma tu asistencia</>}</p>
+      {miFila?.auto && <p className="small sin-margen asistencia-auto"><Ic n="check" /> Te hemos apuntado porque votaste que esta fecha te venía bien. Si al final no puedes o te conectas desde casa, cámbialo aquí.</p>}
       <div className="asistencia-botones" role="group" aria-label="¿Vienes a la reunión?">
         {opciones.map((o) => (
-          <button key={o.id} type="button" className={`chip asistencia-${o.id}${mia === o.id ? ' on' : ''}`} aria-pressed={mia === o.id} onClick={() => void responder(o.id)}>{o.label}</button>
+          <button key={o.id} type="button" className={`chip asistencia-${o.id}${mia === o.id ? ' on' : ''}`} aria-pressed={mia === o.id} onClick={() => void responder(o.id)}><Ic n={o.icono} /> {o.label}</button>
         ))}
       </div>
       <div className="asistencia-grupos">
-        {reunion.mode !== 'online' && <p className="small"><strong>🏢 Estudio · {r.estudio.length}</strong> {r.estudio.map(base.nombre).join(', ')}</p>}
-        <p className="small"><strong>🏠 Desde casa · {r.casa.length}</strong> {r.casa.map(base.nombre).join(', ')}</p>
-        <p className="small"><strong>❌ No pueden · {r.no.length}</strong> {r.no.map(base.nombre).join(', ')}</p>
+        {reunion.mode !== 'online' && <p className="small"><strong><Ic n="edificio" /> Estudio · {r.estudio.length}</strong> {r.estudio.map(base.nombre).join(', ')}</p>}
+        <p className="small"><strong><Ic n="casa" /> Desde casa · {r.casa.length}</strong> {r.casa.map(base.nombre).join(', ')}</p>
+        <p className="small"><strong><Ic n="cruz" /> No pueden · {r.no.length}</strong> {r.no.map(base.nombre).join(', ')}</p>
         {r.faltan.length > 0 && <Faltan titulo="Faltan por confirmar" ids={r.faltan} kind="reunion_confirmar" vistos={datos.vistos} nombre={base.nombre} />}
       </div>
     </div>
@@ -825,20 +826,20 @@ function Presentes({ member, base, datos, setError }: Pick<DetalleProps, 'member
         <>
           <p className="ficha-label">¿Dónde estás?</p>
           <div className="presencia-elegir">
-            {reunion.mode !== 'online' && <button type="button" className="button" onClick={() => void entrar('estudio')}>🏢 En el estudio</button>}
+            {reunion.mode !== 'online' && <button type="button" className="button ghost" onClick={() => void entrar('estudio')}><Ic n="edificio" /> En el estudio</button>}
             <a className="button ghost" href={enlace} target="_blank" rel="noopener noreferrer" onClick={() => void entrar('casa')}><IconoVideo className="boton-icono" /> Desde casa</a>
           </div>
         </>
       ) : (
         <div className="presencia-yo">
-          <span>{yo.place === 'estudio' ? '🏢 Estás en el estudio' : '🏠 Estás desde casa'}</span>
+          <span>{yo.place === 'estudio' ? <><Ic n="edificio" /> Estás en el estudio</> : <><Ic n="casa" /> Estás desde casa</>}</span>
           {yo.place === 'casa' && <a className="button" href={enlace} target="_blank" rel="noopener noreferrer"><IconoVideo className="boton-icono" /> Abrir la videollamada</a>}
           <button type="button" className="chip" onClick={() => void entrar(yo.place === 'estudio' ? 'casa' : 'estudio')}>{yo.place === 'estudio' ? 'Estoy en casa' : 'Estoy en el estudio'}</button>
         </div>
       )}
       <div className="presencia-grupos">
-        <div><p className="presencia-titulo">🏢 En el estudio <span>{estudio.length}</span></p><p className="small">{estudio.length ? estudio.map(base.nombre).join(', ') : '—'}</p></div>
-        <div><p className="presencia-titulo">🏠 Desde casa <span>{casa.length}</span></p><p className="small">{casa.length ? casa.map(base.nombre).join(', ') : '—'}</p></div>
+        <div><p className="presencia-titulo"><Ic n="edificio" /> En el estudio <span>{estudio.length}</span></p><p className="small">{estudio.length ? estudio.map(base.nombre).join(', ') : '—'}</p></div>
+        <div><p className="presencia-titulo"><Ic n="casa" /> Desde casa <span>{casa.length}</span></p><p className="small">{casa.length ? casa.map(base.nombre).join(', ') : '—'}</p></div>
       </div>
       {reunion.mode !== 'online' && (
         <>
@@ -857,7 +858,7 @@ function Presentes({ member, base, datos, setError }: Pick<DetalleProps, 'member
   )
 }
 
-/** Opiniones en directo: reacciones de un toque, manos levantadas y comentarios, con 🏠 para los de casa. */
+/** Opiniones en directo: reacciones de un toque, manos levantadas y comentarios, con la casa para los de casa. */
 function EnDirecto({ member, base, datos, actual, setError }: Pick<DetalleProps, 'member' | 'base' | 'datos' | 'setError'> & { actual: Punto | null }) {
   const { reunion, vivo, presencias } = datos
   const [texto, setTexto] = useState('')
@@ -886,7 +887,7 @@ function EnDirecto({ member, base, datos, actual, setError }: Pick<DetalleProps,
       {manos.length > 0 && (
         <ul className="manos">
           {manos.map((m) => (
-            <li key={m.id}>✋ <strong>{base.nombre(m.member_id)}</strong>{enCasa.has(m.member_id) ? ' 🏠' : ''} quiere hablar
+            <li key={m.id}><Ic n="mano" /> <strong>{base.nombre(m.member_id)}</strong>{enCasa.has(m.member_id) ? <> <Ic n="casa" /></> : ''} quiere hablar
               <button type="button" className="mini" onClick={() => void bajar(m.id)}>{m.member_id === member.id ? 'Bajar' : 'Ya ha hablado'}</button></li>
           ))}
         </ul>
@@ -894,18 +895,18 @@ function EnDirecto({ member, base, datos, actual, setError }: Pick<DetalleProps,
       <div className="reacciones">
         {REACCIONES.map((r) => (
           <button key={r.id} type="button" className="chip" onClick={() => void enviar(r.id)}>
-            {r.label}{(r.id === 'acuerdo' || r.id === 'desacuerdo') && cuenta(r.id) > 0 ? ` · ${cuenta(r.id)}` : ''}
+            <Ic n={r.icono} /> {r.label}{(r.id === 'acuerdo' || r.id === 'desacuerdo') && cuenta(r.id) > 0 ? ` · ${cuenta(r.id)}` : ''}
           </button>
         ))}
       </div>
       <form className="fila-anadir" onSubmit={(e: FormEvent) => { e.preventDefault(); if (texto.trim()) { void enviar('comentario', texto.trim().slice(0, 500)); setTexto('') } }}>
         <input value={texto} onChange={(e) => setTexto(e.target.value)} placeholder="Escribe tu opinión…" maxLength={2000} aria-label="Tu opinión en directo" />
-        <button className="button" disabled={!texto.trim()}>Enviar</button>
+        <button className="button ghost" disabled={!texto.trim()}>Enviar</button>
       </form>
       {feed.length > 0 && (
         <ul className="vivo-lista">
           {feed.map((v) => (
-            <li key={v.id}><span className="vivo-emoji">{EMOJI[v.kind]}</span> <strong>{base.nombre(v.member_id)}</strong>{enCasa.has(v.member_id) ? <span className="vivo-casa"> 🏠</span> : ''}: {v.body ?? (v.kind === 'duda' ? 'tiene una duda' : '')}</li>
+            <li key={v.id}><Ic n={ICONO_VIVO[v.kind]} /> <strong>{base.nombre(v.member_id)}</strong>{enCasa.has(v.member_id) ? <span className="vivo-casa"> <Ic n="casa" /></span> : ''}: {v.body ?? (v.kind === 'duda' ? 'tiene una duda' : '')}</li>
           ))}
         </ul>
       )}
@@ -1030,7 +1031,7 @@ function Sala({ member, base, datos, error, setError }: DetalleProps) {
         <ol className="orden mini-orden">
           {puntos.map((p, i) => (
             <li key={p.id} className={`orden-fila ${p.id === reunion.current_point ? 'ahora' : p.status}`}>
-              <span className="orden-num">{p.status === 'hablado' ? '✓' : p.status === 'aplazado' ? '⏸' : i + 1}</span>
+              <span className="orden-num">{p.status === 'hablado' ? <Ic n="check" /> : p.status === 'aplazado' ? <Ic n="pausa" /> : i + 1}</span>
               <span className="orden-titulo">{p.title}</span>
               <span className="muted small">{p.status === 'hablado' && p.started_at && p.ended_at ? `${duracionReal(p.started_at, p.ended_at)}′ de ${p.minutes}′` : `${p.minutes}′`}</span>
             </li>
@@ -1159,8 +1160,8 @@ export function FichaReunion({ viva, onAbrir }: { viva: Viva; onAbrir: (id: stri
         <strong className="ficha-reunion-titulo">{viva.title}</strong>
         {viva.punto && <span className="ficha-reunion-punto">Ahora: {viva.punto}</span>}
         <span className="ficha-reunion-pie">
-          {viva.mode !== 'online' && <span>🏢 {viva.estudio} en el estudio</span>}
-          <span>🏠 {viva.casa} desde casa</span>
+          {viva.mode !== 'online' && <span><Ic n="edificio" /> {viva.estudio} en el estudio</span>}
+          <span><Ic n="casa" /> {viva.casa} desde casa</span>
           <span className="ficha-reunion-entrar">Entrar ›</span>
         </span>
       </button>
@@ -1169,7 +1170,7 @@ export function FichaReunion({ viva, onAbrir }: { viva: Viva; onAbrir: (id: stri
   if (viva.status === 'preparada') {
     return (
       <button type="button" className="ficha-reunion confirmar" onClick={() => onAbrir(viva.id)}>
-        <span className="ficha-reunion-cabeza">✋ CONFIRMA TU ASISTENCIA</span>
+        <span className="ficha-reunion-cabeza"><Ic n="mano" /> CONFIRMA TU ASISTENCIA</span>
         <strong className="ficha-reunion-titulo">{viva.title}</strong>
         <span className="ficha-reunion-pie"><span>{diaLargo(viva.scheduled_at)} · {hora(viva.scheduled_at)}</span><span className="ficha-reunion-entrar">¿Vienes? ›</span></span>
       </button>
@@ -1177,7 +1178,7 @@ export function FichaReunion({ viva, onAbrir }: { viva: Viva; onAbrir: (id: stri
   }
   return (
     <button type="button" className="ficha-reunion votar" onClick={() => onAbrir(viva.id)}>
-      <span className="ficha-reunion-cabeza">📅 FALTA TU VOTO</span>
+      <span className="ficha-reunion-cabeza"><Ic n="calendario" /> FALTA TU VOTO</span>
       <strong className="ficha-reunion-titulo">{viva.title}</strong>
       <span className="ficha-reunion-pie"><span>¿Qué día te viene bien?</span><span className="ficha-reunion-entrar">Votar ›</span></span>
     </button>

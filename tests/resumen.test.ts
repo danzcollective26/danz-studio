@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { normalizarHora, pendientesAlAbrir, resumenColectivo, resumenPersonal, textoVisto } from '../src/domain/resumen.ts'
+import { loProximo, normalizarHora, pendientesAlAbrir, resumenPersonal, textoVisto } from '../src/domain/resumen.ts'
 
 const ahora = Date.parse('2026-12-11T12:00:00Z')
 
@@ -30,26 +30,29 @@ test('resumen personal: lo urgente primero y solo reuniones a las que estás cit
     prestamos: { total: 1, vencidos: 0, primero: 'JBL' },
     eventosSinResponder: [], misiones: { pendientes: 2, primera: { id: 't1', title: 'Foto' } },
   })
-  assert.deepEqual(filas.map((f) => f.clave), ['votar-r1', 'confirmar-r3', 'material', 'misiones', 'proxima-r4'])
+  assert.deepEqual(filas.map((f) => f.clave), ['votar-r1', 'confirmar-r3', 'material', 'misiones'])
   assert.equal(filas[0].destino.id, 'r1')
 })
 
-test('resumen del colectivo: ideas nuevas, debate, proyectos, sello y agenda', () => {
-  const c = resumenColectivo({
-    ahora,
-    ideas: [
-      { id: 'a', title: 'Barco', board_column: 'nuevas', score: 4, created_at: '2026-12-10T10:00:00Z' },
-      { id: 'b', title: 'Reels', board_column: 'debate', score: 3, created_at: '2026-11-01T10:00:00Z' },
-      { id: 'c', title: 'Web', board_column: 'aceptadas', score: 5, created_at: '2026-11-01T10:00:00Z' },
-      { id: 'd', title: 'Vieja', board_column: 'aparcadas', score: 5, created_at: '2026-12-10T10:00:00Z' },
+test('lo próximo: mezcla reuniones, agenda y sello por fecha, sin repetir lo pendiente ni lo pasado', () => {
+  const datos = {
+    yo: 'cosa', ahora,
+    reuniones: [
+      { id: 'r1', title: 'Fiesta', status: 'preparada', scheduled_at: '2026-12-17T19:00:00Z', invitees: null },
+      { id: 'r2', title: 'Solo León', status: 'preparada', scheduled_at: '2026-12-12T19:00:00Z', invitees: ['leon'] },
+      { id: 'r3', title: 'Sin fecha', status: 'propuesta', scheduled_at: '2026-12-13T19:00:00Z', invitees: null },
     ],
-    eventos: [{ id: 'e', title: 'Bolo', starts_at: '2026-12-20T21:00:00Z' }, { id: 'f', title: 'Lejos', starts_at: '2027-02-01T21:00:00Z' }],
-    lanzamientos: [{ id: 'l', title: 'EP1', artist: 'León', stage: 'master', release_date: '2027-01-10' }, { id: 'm', title: 'Viejo', artist: 'X', stage: 'publicado', release_date: null }],
-  })
-  const n = Object.fromEntries(c.map((x) => [x.clave, x.numero]))
-  assert.deepEqual(n, { nuevas: 1, debate: 1, marcha: 1, sello: 1, agenda: 1 })
-  assert.equal(c[0].detalle, '⭐ Barco')
-  assert.equal(c[0].destino.id, 'a')
+    eventos: [{ id: 'e', title: 'Bolo', starts_at: '2026-12-20T21:00:00Z' }, { id: 'f', title: 'Pasado', starts_at: '2026-12-01T21:00:00Z' }],
+    lanzamientos: [
+      { id: 'l', title: 'EP1', artist: 'León', stage: 'master', release_date: '2026-12-18' },
+      { id: 'm', title: 'Viejo', artist: 'X', stage: 'publicado', release_date: '2026-12-19' },
+      { id: 'n', title: 'Sin fecha', artist: 'X', stage: 'idea', release_date: null },
+    ],
+  }
+  assert.deepEqual(loProximo({ ...datos, max: 9 }).map((f) => f.clave), ['reunion-r1', 'sale-l', 'agenda-e'])
+  assert.equal(loProximo(datos).length, 2)
+  const pendiente = { clave: 'confirmar-r1', icono: 'mano' as const, texto: '', destino: { tab: 'reuniones' as const } }
+  assert.deepEqual(loProximo({ ...datos, yaVistas: [pendiente] }).map((f) => f.clave), ['sale-l', 'agenda-e'])
 })
 
 test('al abrir: votar, confirmar y comunicados importantes; nada más', () => {
@@ -68,11 +71,11 @@ test('al abrir: votar, confirmar y comunicados importantes; nada más', () => {
     ],
   })
   assert.deepEqual(p.map((x) => `${x.kind}:${x.ref}`), ['reunion_votar:r1', 'reunion_confirmar:r3', 'comunicado:c1', 'comunicado:c2'])
-  assert.equal(p[3].boton, '📝 Responder')
+  assert.equal(p[3].boton, 'Responder')
 })
 
 test('texto de visto', () => {
-  assert.equal(textoVisto(undefined, ahora), '🙈 aún no lo ha visto')
-  assert.equal(textoVisto({ times: 3, last_at: '2026-12-11T10:00:00Z' }, ahora), '👀 visto 3 veces · hace 2 h')
-  assert.equal(textoVisto({ times: 1, last_at: '2026-12-11T11:59:50Z' }, ahora), '👀 visto 1 vez · ahora')
+  assert.equal(textoVisto(undefined, ahora), 'aún no lo ha visto')
+  assert.equal(textoVisto({ times: 3, last_at: '2026-12-11T10:00:00Z' }, ahora), 'visto 3 veces · hace 2 h')
+  assert.equal(textoVisto({ times: 1, last_at: '2026-12-11T11:59:50Z' }, ahora), 'visto 1 vez · ahora')
 })

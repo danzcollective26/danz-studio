@@ -17,7 +17,8 @@
 - [x] Personalización del agente personal y pestaña a DANZ Collective App.
 - [x] Base de datos con permisos y pruebas de permisos con datos sintéticos.
 - [ ] Crear proyecto Supabase y publicar en Vercel (requiere autorización; ver PUESTA_EN_MARCHA.md).
-- [ ] Generar package-lock.json y pasar la CI a npm ci.
+- [x] Generar package-lock.json y pasar la CI a npm ci.
+- [x] Mejora gráfica: Inicio en una pantalla, paleta corta, letra e iconos propios, botones de 44 px (D085).
 
 ## P1 — Mesa (primer módulo con código)
 - [x] PWA con cuentas por persona, Notas (públicas, privadas, solo para mí) y pizarra en Mesa.

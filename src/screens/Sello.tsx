@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase, type Member } from '../supabase'
+import { Ic } from '../brand/Ic'
 import {
   FASES, PLATAFORMAS, RECORDATORIOS, RECORDATORIOS_DE_SERIE, TIPOS_LANZAMIENTO, atrasadas, cuentaAtras, faseLabel, fechaTarea, limpiarEnlace, limpiarLista, listaBase, secciones, textoPublico, type Publico, type Tarea,
 } from '../domain/sello'
@@ -69,7 +70,7 @@ function Lista({ datos, onVolver, onAbrir, onNuevo }: { datos: Datos; onVolver: 
       <header className="hero">
         <p className="eyebrow">DANZ Records</p>
         <h1 className="titulo-grande">Sello</h1>
-        <p className="muted small">📅 Los lanzamientos con fecha salen también en el Google Calendar «DANZ Sello» del colectivo. Si allí cambias la fecha o el título, cambia aquí (tarda hasta 10 minutos).</p>
+        <p className="muted small"><Ic n="calendario" /> Los lanzamientos con fecha salen también en el Google Calendar «DANZ Sello» del colectivo. Si allí cambias la fecha o el título, cambia aquí (tarda hasta 10 minutos).</p>
       </header>
       <button type="button" className="button" onClick={onNuevo}>+ Nuevo lanzamiento</button>
       {activos.length > 0 && (
@@ -93,7 +94,7 @@ function Lista({ datos, onVolver, onAbrir, onNuevo }: { datos: Datos; onVolver: 
           const tarde = atrasadas(tareas, l.release_date, hoy).length
           return (
             <button key={l.id} type="button" className="disco-sello" onClick={() => onAbrir(l.id)}>
-              <Portada semilla={`${l.title}${l.artist}`} etiqueta={l.catalog_no ?? undefined} className="disco-sello-arte" />
+              <Portada semilla={`${l.title}${l.artist}`} grupo={l.artist} etiqueta={l.catalog_no ?? undefined} className="disco-sello-arte" />
               <span className="disco-sello-texto">
                 <strong>{l.title}</strong>
                 <span className="muted small">{l.artist} · {TIPOS_LANZAMIENTO.find((t) => t.id === l.kind)?.label}</span>
@@ -110,7 +111,7 @@ function Lista({ datos, onVolver, onAbrir, onNuevo }: { datos: Datos; onVolver: 
           <div className="carrusel">
             {publicados.map((l) => (
               <button key={l.id} type="button" className="disco" onClick={() => onAbrir(l.id)}>
-                <Portada semilla={`${l.title}${l.artist}`} etiqueta={l.catalog_no ?? undefined} className="disco-arte" />
+                <Portada semilla={`${l.title}${l.artist}`} grupo={l.artist} etiqueta={l.catalog_no ?? undefined} className="disco-arte" />
                 <span className="disco-titulo">{l.title}</span>
                 <span className="disco-sub">{l.artist}{l.release_date ? ` · ${fechaCorta(l.release_date)}` : ''}</span>
               </button>
@@ -151,7 +152,7 @@ function Ficha({ l, member, datos, onVolver, onEditar }: { l: Lanzamiento; membe
     <section className="stack">
       <button type="button" className="volver" onClick={onVolver}>‹ Sello</button>
       <div className="lanzamiento-cabecera">
-        <Portada semilla={`${l.title}${l.artist}`} etiqueta={l.catalog_no ?? undefined} className="lanzamiento-arte" />
+        <Portada semilla={`${l.title}${l.artist}`} grupo={l.artist} etiqueta={l.catalog_no ?? undefined} className="lanzamiento-arte" />
         <div className="lanzamiento-info">
           <p className="eyebrow">{TIPOS_LANZAMIENTO.find((t) => t.id === l.kind)?.label}{l.catalog_no ? ` · ${l.catalog_no}` : ''}</p>
           <h1 className="titulo-grande lanzamiento-titulo">{l.title}</h1>
