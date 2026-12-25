@@ -38,7 +38,7 @@ La fase, las tareas, los enlaces y las notas se gestionan en la app.
 
 Para pararlo: ejecuta **desactivar** en Apps Script.
 
-## Bolos: calendario «DANZ Bolos» y pestaña Noches (D087)
+## Bolos: calendario «DANZ Bolos» y pestaña Noches (D090)
 
 El mismo script sincroniza los **bolos** de la Agenda con un segundo calendario, **«DANZ Bolos»**, también
 compartido con quien puso su correo en Yo. No lee los calendarios personales de nadie.

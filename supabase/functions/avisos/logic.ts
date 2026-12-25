@@ -83,7 +83,7 @@ export function avisosEvento(e: { id: string; title: string; starts_at: string; 
   }))
 }
 
-/** Bolo nuevo: a los administradores, que deciden si sale en la app pública (D087). */
+/** Bolo nuevo: a los administradores, que deciden si sale en la app pública (D090). */
 export function avisosBolo(e: { id: string; title: string; starts_at: string; place: string | null }, admins: string[], autorId: string | null): Aviso[] {
   const dia = new Intl.DateTimeFormat('es-ES', { timeZone: 'Europe/Madrid', weekday: 'short', day: 'numeric', month: 'short' }).format(new Date(e.starts_at))
   return admins.filter((m) => m !== autorId).map((member_id) => ({

@@ -1,4 +1,4 @@
-// Lo que sale de DANZ Studio hacia la app pública (D087). Contrato v1: ver supabase/functions/studio-nights
+// Lo que sale de DANZ Studio hacia la app pública (D090). Contrato v1: ver supabase/functions/studio-nights
 // en danzcollective26/danzcollectiveapp. Lógica pura, probada en tests/noches.test.ts.
 export type BoloPublicado = { id: string; title: string; starts_at: string; ends_at: string | null; place: string | null; all_day: boolean }
 export const MAX_BOLOS = 500

@@ -55,7 +55,7 @@
 ## P4
 - [ ] Asistente con permisos y confirmación, OCR y voz, integración con la app pública por contrato.
 
-## Bolos en Noches (D087)
+## Bolos en Noches (D090)
 - [x] Implementado y probado con datos de prueba.
 - [ ] Aplicar migraciones, secretos, funciones y tarea en Supabase; actualizar el Apps Script.
 - [ ] Probar en móvil con un bolo real.

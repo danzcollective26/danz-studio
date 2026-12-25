@@ -3,7 +3,7 @@
 // CALENDARIO_TOKEN (secreto del proyecto; la crea el propio script y nunca pasa por Git ni por el chat).
 // Acciones: «estado» (lanzamientos para Google), «vincular» (apunta el evento creado o actualizado),
 // «desde_google» (cambios hechos en Google: fecha, título, evento nuevo o borrado).
-// Los bolos de la Agenda (D087) van al calendario «DANZ Bolos» con «bolos», «vincular_bolo» y «bolo_desde_google».
+// Los bolos de la Agenda (D090) van al calendario «DANZ Bolos» con «bolos», «vincular_bolo» y «bolo_desde_google».
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
 import { descripcionEvento, fechaValida, invitados, leerBolo, leerTitulo, mismoSecreto, sinFinInventado, tituloEvento, type Cuenta, type Lanzamiento } from './logic.ts'
 
@@ -72,7 +72,7 @@ Deno.serve(async (req) => {
     return error ? json({ error: 'guardar' }, 500) : json({ ok: true, id: nuevo?.id, nuevo: true })
   }
 
-  // ——— Bolos de la Agenda ↔ calendario «DANZ Bolos» (D087) ———
+  // ——— Bolos de la Agenda ↔ calendario «DANZ Bolos» (D090) ———
   if (body?.accion === 'bolos') {
     const desde = new Date(Date.now() - 90 * 86_400_000).toISOString()
     const { data, error } = await db.from('studio_events').select('id, title, starts_at, ends_at, all_day, place, updated_at, gcal_event_id, gcal_synced_at, gcal_off')

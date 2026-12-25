@@ -1,4 +1,4 @@
-// Edge Function: envía a DANZ Collective App la lista completa de bolos publicados (D087).
+// Edge Function: envía a DANZ Collective App la lista completa de bolos publicados (D090).
 // La llaman la app (al publicar, cambiar o borrar un bolo) y una tarea cada 10 minutos con su secreto.
 // Repetirla no hace daño: la otra app deja las noches igual que esta lista.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'

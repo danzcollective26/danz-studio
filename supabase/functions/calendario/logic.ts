@@ -49,7 +49,7 @@ export function mismoSecreto(a: string, b: string): boolean {
   return diff === 0
 }
 
-// ——— Bolos (D087) ———
+// ——— Bolos (D090) ———
 export type BoloGoogle = { title: string; starts_at: string; ends_at: string | null; all_day: boolean; place: string | null }
 
 /** Google obliga a poner final: si en la app no lo había y siguen siendo las dos horas de relleno, sigue sin final. */

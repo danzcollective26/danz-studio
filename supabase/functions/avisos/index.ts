@@ -198,7 +198,7 @@ Deno.serve(async (req) => {
       fallos: fb.filter((f) => f.kind === 'error').length,
       activos: new Set(((activos.data ?? []) as { member_id: string }[]).map((a) => a.member_id)).size,
     }))
-    // Bolos por venir sin decidir si salen en la app pública (D087).
+    // Bolos por venir sin decidir si salen en la app pública (D090).
     const { data: bolos } = await db.from('studio_events').select('title').eq('kind', 'bolo').is('public_reviewed_at', null)
       .gte('starts_at', new Date().toISOString()).order('starts_at').limit(50)
     avisos.push(...avisosBolosPendientes(((bolos ?? []) as { title: string }[]).map((b) => b.title), ((admins.data ?? []) as { id: string }[]).map((m) => m.id)))

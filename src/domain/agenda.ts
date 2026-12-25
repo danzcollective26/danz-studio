@@ -23,7 +23,7 @@ export type EventoAgenda = {
   origen: 'evento' | 'reunion' | 'lanzamiento'
 }
 
-/** Un bolo, ¿sale en la app pública? Lo decide un administrador (D087). */
+/** Un bolo, ¿sale en la app pública? Lo decide un administrador (D090). */
 export type EstadoPublico = 'pendiente' | 'publicado' | 'interno'
 export function estadoPublico(e: { kind: string; public_at?: string | null; public_reviewed_at?: string | null }): EstadoPublico | null {
   if (e.kind !== 'bolo') return null

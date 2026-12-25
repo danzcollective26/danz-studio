@@ -510,7 +510,7 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
 select pg_temp.check((select count(*) from public.studio_events) = 0, 'el VIP no ve la agenda');
 reset role;
 
--- Bolos en la app pública (D087): solo un administrador publica; nadie escribe esas columnas a mano.
+-- Bolos en la app pública (D090): solo un administrador publica; nadie escribe esas columnas a mano.
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
 do $$ begin
   perform public.studio_publish_event('60000000-0000-0000-0000-000000000001', true);

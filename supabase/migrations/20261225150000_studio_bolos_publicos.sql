@@ -1,4 +1,4 @@
--- D087: los bolos de la Agenda pueden salir en la pestaña Noches de DANZ Collective App, solo si un
+-- D090: los bolos de la Agenda pueden salir en la pestaña Noches de DANZ Collective App, solo si un
 -- administrador lo aprueba, y se sincronizan con el Google Calendar «DANZ Bolos». No se borra nada.
 
 alter table public.studio_events

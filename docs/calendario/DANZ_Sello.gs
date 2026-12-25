@@ -16,7 +16,7 @@
  *     Un evento nuevo en «DANZ Sello» crea un lanzamiento en fase «Idea».
  *     Si borras un evento, el lanzamiento sigue en la app pero deja de salir en Google.
  *   - Si se cambia lo mismo en los dos sitios a la vez, gana la app.
- *   - Bolos (D087): lo mismo con el calendario «DANZ Bolos» y los bolos de la Agenda (título, fecha, horas y
+ *   - Bolos (D090): lo mismo con el calendario «DANZ Bolos» y los bolos de la Agenda (título, fecha, horas y
  *     lugar). Un bolo creado en Google entra en la Agenda y espera el visto bueno de un administrador.
  */
 const URL_FUNCION = 'https://ltybcnnwinmegbvdseag.supabase.co/functions/v1/calendario';
@@ -118,7 +118,7 @@ function sincronizar() {
   }
 }
 
-/** Bolos de la Agenda ↔ calendario «DANZ Bolos» (D087). */
+/** Bolos de la Agenda ↔ calendario «DANZ Bolos» (D090). */
 function sincronizarBolos_(correos) {
   const existentes = CalendarApp.getCalendarsByName(CALENDARIO_BOLOS);
   const recienCreado = !existentes.length;
