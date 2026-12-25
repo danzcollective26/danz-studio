@@ -1,16 +1,18 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase, type Member } from '../supabase'
+import { Ic } from '../brand/Ic'
 import {
   FASES, PLATAFORMAS, RECORDATORIOS, RECORDATORIOS_DE_SERIE, TIPOS_LANZAMIENTO, atrasadas, cuentaAtras, faseLabel, fechaTarea, limpiarEnlace, limpiarLista, listaBase, secciones, textoPublico, type Publico, type Tarea,
 } from '../domain/sello'
 import { fechaCorta, hoyMadrid } from '../domain/material'
+import { portadaCuadrada } from '../domain/imagen'
 import { Anillo, Portada } from '../brand/Portada'
 import { useCapa } from '../atras'
 import { SinConexion } from '../SinConexion'
 
 type Lanzamiento = {
   id: string; title: string; artist: string; kind: string; catalog_no: string | null; stage: string; release_date: string | null
-  owner_id: string | null; checklist: unknown; links: Record<string, string>; notes: string | null; created_by: string | null
+  owner_id: string | null; checklist: unknown; links: Record<string, string>; notes: string | null; cover_data: string | null; created_by: string | null
   audience: Publico; audience_areas: string[]; audience_members: string[]; reminders: string[]
 }
 type MiembroBreve = { id: string; display_name: string; areas: string[] | null }
@@ -23,7 +25,7 @@ function useSello() {
   const recargar = useCallback(async () => {
     if (!supabase) return
     const [l, m] = await Promise.all([
-      supabase.from('studio_releases').select('id, title, artist, kind, catalog_no, stage, release_date, owner_id, checklist, links, notes, created_by, audience, audience_areas, audience_members, reminders').order('release_date', { ascending: true, nullsFirst: false }),
+      supabase.from('studio_releases').select('id, title, artist, kind, catalog_no, stage, release_date, owner_id, checklist, links, notes, cover_data, created_by, audience, audience_areas, audience_members, reminders').order('release_date', { ascending: true, nullsFirst: false }),
       supabase.from('studio_members').select('id, display_name, areas').eq('active', true).neq('role', 'vip').order('display_name'),
     ])
     const fallo = Boolean(l.error || m.error)
@@ -56,6 +58,12 @@ export function Sello({ member, onVolver }: { member: Member; onVolver: () => vo
   return <Lista datos={datos} onVolver={onVolver} onAbrir={(id) => ir({ tipo: 'ficha', id })} onNuevo={() => ir({ tipo: 'editar', id: null })} />
 }
 
+/** La portada de verdad si la tiene; si no, una dibujada con el color del artista. */
+function PortadaDe({ l, className }: { l: Lanzamiento; className: string }) {
+  if (l.cover_data) return <img src={l.cover_data} alt="" className={`portada portada-real ${className}`} />
+  return <Portada semilla={`${l.title}${l.artist}`} grupo={l.artist} etiqueta={l.catalog_no ?? undefined} className={className} />
+}
+
 function Lista({ datos, onVolver, onAbrir, onNuevo }: { datos: Datos; onVolver: () => void; onAbrir: (id: string) => void; onNuevo: () => void }) {
   const hoy = hoyMadrid()
   const [fase, setFase] = useState('todas')
@@ -69,7 +77,7 @@ function Lista({ datos, onVolver, onAbrir, onNuevo }: { datos: Datos; onVolver: 
       <header className="hero">
         <p className="eyebrow">DANZ Records</p>
         <h1 className="titulo-grande">Sello</h1>
-        <p className="muted small">📅 Los lanzamientos con fecha salen también en el Google Calendar «DANZ Sello» del colectivo. Si allí cambias la fecha o el título, cambia aquí (tarda hasta 10 minutos).</p>
+        <p className="muted small"><Ic n="calendario" /> Los lanzamientos con fecha salen también en el Google Calendar «DANZ Sello» del colectivo. Si allí cambias la fecha o el título, cambia aquí (tarda hasta 10 minutos).</p>
       </header>
       <button type="button" className="button" onClick={onNuevo}>+ Nuevo lanzamiento</button>
       {activos.length > 0 && (
@@ -93,7 +101,7 @@ function Lista({ datos, onVolver, onAbrir, onNuevo }: { datos: Datos; onVolver: 
           const tarde = atrasadas(tareas, l.release_date, hoy).length
           return (
             <button key={l.id} type="button" className="disco-sello" onClick={() => onAbrir(l.id)}>
-              <Portada semilla={`${l.title}${l.artist}`} etiqueta={l.catalog_no ?? undefined} className="disco-sello-arte" />
+              <PortadaDe l={l} className="disco-sello-arte" />
               <span className="disco-sello-texto">
                 <strong>{l.title}</strong>
                 <span className="muted small">{l.artist} · {TIPOS_LANZAMIENTO.find((t) => t.id === l.kind)?.label}</span>
@@ -110,7 +118,7 @@ function Lista({ datos, onVolver, onAbrir, onNuevo }: { datos: Datos; onVolver: 
           <div className="carrusel">
             {publicados.map((l) => (
               <button key={l.id} type="button" className="disco" onClick={() => onAbrir(l.id)}>
-                <Portada semilla={`${l.title}${l.artist}`} etiqueta={l.catalog_no ?? undefined} className="disco-arte" />
+                <PortadaDe l={l} className="disco-arte" />
                 <span className="disco-titulo">{l.title}</span>
                 <span className="disco-sub">{l.artist}{l.release_date ? ` · ${fechaCorta(l.release_date)}` : ''}</span>
               </button>
@@ -151,7 +159,7 @@ function Ficha({ l, member, datos, onVolver, onEditar }: { l: Lanzamiento; membe
     <section className="stack">
       <button type="button" className="volver" onClick={onVolver}>‹ Sello</button>
       <div className="lanzamiento-cabecera">
-        <Portada semilla={`${l.title}${l.artist}`} etiqueta={l.catalog_no ?? undefined} className="lanzamiento-arte" />
+        <PortadaDe l={l} className="lanzamiento-arte" />
         <div className="lanzamiento-info">
           <p className="eyebrow">{TIPOS_LANZAMIENTO.find((t) => t.id === l.kind)?.label}{l.catalog_no ? ` · ${l.catalog_no}` : ''}</p>
           <h1 className="titulo-grande lanzamiento-titulo">{l.title}</h1>
@@ -222,9 +230,15 @@ function Editar({ member, lanzamiento, miembros, onListo }: { member: Member; la
   const [areas, setAreas] = useState<string[]>(lanzamiento?.audience_areas ?? [])
   const [personas, setPersonas] = useState<string[]>(lanzamiento?.audience_members ?? [])
   const [avisos, setAvisos] = useState<string[]>(lanzamiento?.reminders ?? RECORDATORIOS_DE_SERIE)
+  const [portada, setPortada] = useState<string | null>(lanzamiento?.cover_data ?? null)
   const listaSecciones = secciones(miembros)
   const alternar = (lista: string[], valor: string) => (lista.includes(valor) ? lista.filter((x) => x !== valor) : [...lista, valor])
   const [error, setError] = useState<string | null>(null)
+
+  async function elegirPortada(file: File | undefined) {
+    if (!file) return
+    try { setPortada(await portadaCuadrada(file)); setError(null) } catch { setError('Esa imagen no se puede usar. Prueba con otra (JPG o PNG).') }
+  }
 
   async function guardar(event: FormEvent) {
     event.preventDefault()
@@ -242,7 +256,7 @@ function Editar({ member, lanzamiento, miembros, onListo }: { member: Member; la
     if (publico === 'areas' && !areas.length) return setError('Elige al menos una sección, o «Todo el colectivo».')
     if (publico === 'personas' && !personas.length) return setError('Elige al menos una persona, o «Todo el colectivo».')
     const fila = {
-      title: f.title.trim(), artist: f.artist.trim(), kind: f.kind, catalog_no: catalogo || null, release_date: f.release_date || null, owner_id: f.owner_id || null, notes: f.notes.trim() || null, links,
+      title: f.title.trim(), artist: f.artist.trim(), kind: f.kind, catalog_no: catalogo || null, release_date: f.release_date || null, owner_id: f.owner_id || null, notes: f.notes.trim() || null, links, cover_data: portada,
       audience: publico, audience_areas: publico === 'areas' ? areas : [], audience_members: publico === 'personas' ? personas : [], reminders: avisos,
     }
     const res = lanzamiento
@@ -256,6 +270,13 @@ function Editar({ member, lanzamiento, miembros, onListo }: { member: Member; la
     <form className="stack" onSubmit={guardar}>
       <button type="button" className="volver" onClick={() => onListo(lanzamiento?.id ?? null)}>‹ Sello</button>
       <h1 className="titulo-grande">{lanzamiento ? 'Editar' : 'Nuevo lanzamiento'}</h1>
+      <div className="portada-elegir">
+        {portada && <img src={portada} alt="Portada elegida" className="portada-real" />}
+        <label className="button ghost file-button"><Ic n="foto" /> {portada ? 'Cambiar portada' : 'Poner portada'}
+          <input type="file" accept="image/*" onChange={(e) => void elegirPortada(e.target.files?.[0])} />
+        </label>
+        {portada && <button type="button" className="link" onClick={() => setPortada(null)}>Quitar</button>}
+      </div>
       <label>Título<input value={f.title} onChange={(e) => setF({ ...f, title: e.target.value })} maxLength={120} required autoFocus={!lanzamiento} /></label>
       <label>Artista<input value={f.artist} onChange={(e) => setF({ ...f, artist: e.target.value })} maxLength={80} required placeholder="Ej.: León" /></label>
       <div className="chips">{TIPOS_LANZAMIENTO.map((t) => <button key={t.id} type="button" className={f.kind === t.id ? 'chip on' : 'chip'} onClick={() => setF({ ...f, kind: t.id })}>{t.label}</button>)}</div>

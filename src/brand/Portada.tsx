@@ -1,13 +1,13 @@
+import type { Tono } from '../domain/areas'
 import DanzFlower from './DanzFlower'
 
-// Portadas generadas al estilo de un disco: cada idea o misión tiene la suya, siempre la misma para el mismo texto.
-const PALETAS = [
-  { fondo: 'linear-gradient(145deg, #e4ff8a 0%, #b9e04a 55%, #6f8f2a 100%)', flor: '#101011', tinta: '#101011' },
-  { fondo: 'linear-gradient(160deg, #f3f0e8 0%, #d8d1bf 60%, #a59d88 100%)', flor: '#101011', tinta: '#101011' },
-  { fondo: 'linear-gradient(150deg, #2c3a12 0%, #151a0a 60%, #101011 100%)', flor: '#d9ff6b', tinta: '#d9ff6b' },
-  { fondo: 'linear-gradient(135deg, #26262a 0%, #101011 70%)', flor: '#f3f0e8', tinta: '#f3f0e8' },
-  { fondo: 'radial-gradient(120% 90% at 20% 10%, #d9ff6b 0%, #4d6619 45%, #101011 100%)', flor: '#f3f0e8', tinta: '#f3f0e8' },
-  { fondo: 'radial-gradient(110% 90% at 85% 15%, #f3f0e8 0%, #8f8a7c 40%, #19191a 100%)', flor: '#d9ff6b', tinta: '#f3f0e8' },
+// Portadas generadas al estilo de un disco: siempre la misma para el mismo texto.
+// El color sale del grupo (el área o el artista) y el dibujo, de la semilla (D085).
+export const TONOS: readonly Tono[] = ['fiesta', 'redes', 'ropa', 'musica', '3d', 'dinero', 'idea']
+const VARIANTES = [
+  { fondo: 'var(--tono)', flor: 'var(--bg)' },
+  { fondo: 'color-mix(in srgb, var(--tono) 22%, var(--bg))', flor: 'var(--tono)' },
+  { fondo: 'linear-gradient(150deg, var(--tono) 0 50%, var(--bg) 50%)', flor: 'var(--fg)' },
 ]
 
 export function hashTexto(texto: string): number {
@@ -16,16 +16,19 @@ export function hashTexto(texto: string): number {
   return h >>> 0
 }
 
-export function Portada({ semilla, etiqueta, className = '' }: { semilla: string; etiqueta?: string; className?: string }) {
+export function Portada({ semilla, grupo = semilla, tono, etiqueta, className = '' }: {
+  semilla: string; grupo?: string; tono?: Tono; etiqueta?: string; className?: string
+}) {
   const h = hashTexto(semilla)
-  const p = PALETAS[h % PALETAS.length]
+  const v = VARIANTES[(h >>> 5) % VARIANTES.length]
+  const color = tono ?? TONOS[hashTexto(grupo) % TONOS.length]
   const x = 30 + (h >>> 3) % 40
   const y = 28 + (h >>> 7) % 40
   const escala = 0.9 + ((h >>> 11) % 8) / 10
   const giro = (h >>> 15) % 60
   return (
-    <span className={`portada ${className}`} style={{ background: p.fondo, color: p.tinta }} aria-hidden="true">
-      <span className="portada-flor" style={{ left: `${x}%`, top: `${y}%`, color: p.flor, transform: `translate(-50%, -50%) scale(${escala}) rotate(${giro}deg)` }}>
+    <span className={`portada tono-${color} ${className}`} style={{ background: v.fondo }} aria-hidden="true">
+      <span className="portada-flor" style={{ left: `${x}%`, top: `${y}%`, color: v.flor, transform: `translate(-50%, -50%) scale(${escala}) rotate(${giro}deg)` }}>
         <DanzFlower />
       </span>
       {etiqueta && <span className="portada-etiqueta">{etiqueta}</span>}

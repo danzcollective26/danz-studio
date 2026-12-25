@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
 import { supabase, type Member } from '../supabase'
+import { Ic } from '../brand/Ic'
 import { YeppoFlor } from '../brand/YeppoFlor'
 import { IconoPizarra, IconoTelefono, IconoCorazon } from '../brand/Iconos'
+import { areaDe } from '../domain/areas'
 import { useCapa } from '../atras'
 import { SinConexion } from '../SinConexion'
 import { FichaReunion, useReunionViva } from './Reuniones'
@@ -17,28 +19,16 @@ type Enlace = { a_id: string; b_id: string; kind: 'parecida' | 'complementa' | '
 const TIPO_ENLACE: Record<Enlace['kind'], string> = { parecida: 'Parecida', complementa: 'Se complementan', depende: 'Van unidas' }
 type Comentario = { id: string; item_id: string; member_id: string | null; kind: 'comentario' | 'analisis'; body: string; created_at: string; studio_members: { display_name: string } | null }
 
-const COLUMNS: { id: Column; label: string; emoji: string; help: string; accion: string }[] = [
-  { id: 'nuevas', label: 'Nuevas', emoji: '✨', help: 'Lo último que ha salido de vuestras notas e ideas.', accion: 'A nuevas' },
-  { id: 'debate', label: 'Debate', emoji: '💬', help: 'Ideas sobre las que estáis opinando.', accion: 'A debate' },
-  { id: 'aceptadas', label: 'Sí', emoji: '✅', help: 'Lo que habéis decidido hacer.', accion: 'Aceptar' },
-  { id: 'aparcadas', label: 'Luego', emoji: '⏸️', help: 'Buenas ideas para más adelante.', accion: 'Aparcar' },
+const COLUMNS: { id: Column; label: string; help: string; accion: string }[] = [
+  { id: 'nuevas', label: 'Nuevas', help: 'Lo último que ha salido de vuestras notas e ideas.', accion: 'A nuevas' },
+  { id: 'debate', label: 'Debate', help: 'Ideas sobre las que estáis opinando.', accion: 'A debate' },
+  { id: 'aceptadas', label: 'Sí', help: 'Lo que habéis decidido hacer.', accion: 'Aceptar' },
+  { id: 'aparcadas', label: 'Luego', help: 'Buenas ideas para más adelante.', accion: 'Aparcar' },
 ]
 
-const AREAS: [RegExp, string, string][] = [
-  [/fiest|danzers|evento|bolo/i, '🎉', 'tono-fiesta'],
-  [/red|insta|tiktok|conten|reel/i, '📱', 'tono-redes'],
-  [/ropa|merch|camis|moda/i, '👕', 'tono-ropa'],
-  [/dj|music|músic|sello|disco|track|estudio/i, '🎧', 'tono-musica'],
-  [/3d|impres/i, '🖨️', 'tono-3d'],
-  [/dinero|econom|cuota|pago/i, '💶', 'tono-dinero'],
-]
 const AREAS_ELEGIR = ['DANZERS', 'DJs', 'sello', 'moda', 'redes', 'foto y vídeo', 'impresión 3D', 'otra']
 const RESPUESTAS_RAPIDAS = ['🙋 Me apunto', '👍 Lo veo', '🤔 Necesito más info', '👎 No lo veo']
 
-function estilo(area: string | null): [string, string] {
-  for (const [re, emoji, tono] of AREAS) if (area && re.test(area)) return [emoji, tono]
-  return ['💡', 'tono-idea']
-}
 const NOTA_TEXTO: Record<number, string> = { 1: 'Floja', 2: 'Regular', 3: 'Interesante', 4: 'Muy buena', 5: 'Top' }
 function autoria(item: Item) {
   if (item.studio_members?.display_name) return `Idea de ${item.studio_members.display_name}`
@@ -177,13 +167,13 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
 
       {viva && <FichaReunion viva={viva} onAbrir={(id) => onReuniones(id)} />}
 
-      <button type="button" className="button proponer" onClick={() => setProponer(true)}>💡 Proponer una idea</button>
+      <button type="button" className="button proponer" onClick={() => setProponer(true)}><Ic n="bombilla" /> Proponer una idea</button>
 
       <div className="mesa-atajos">
         <button type="button" className="atajo" onClick={() => onReuniones()}><IconoPizarra className="atajo-icono" />Reuniones</button>
         <button type="button" className="atajo" onClick={onLlamada}><IconoTelefono className="atajo-icono" />Llamar</button>
         {member.role === 'admin' && (
-          <button type="button" className="atajo" onClick={() => void review()} disabled={busy}>{busy ? 'Ordenando…' : '✨ Ordenar ya'}</button>
+          <button type="button" className="atajo" onClick={() => void review()} disabled={busy}>{busy ? 'Ordenando…' : <><Ic n="brillo" /> Ordenar ya</>}</button>
         )}
       </div>
       {status && <p role="status" className="muted small">{status}</p>}
@@ -211,14 +201,14 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
 
       <ul className="ideas">
         {shown.map((item) => {
-          const [emoji, tono] = estilo(item.area)
+          const { icono, tono } = areaDe(item.area)
           const n = apoyos(item.id)
           const mio = meMola(item.id)
           return (
-            <li key={item.id} className={`idea-tarjeta ${tono}`}>
+            <li key={item.id} className={`idea-tarjeta tono-${tono}`}>
               <button type="button" className="idea-abrir" onClick={() => setAbierta(item.id)} aria-label={`Abrir ${item.title}`}>
                 <div className="idea-top">
-                  <span className="idea-emoji" aria-hidden="true">{emoji}</span>
+                  <span className="idea-emoji" aria-hidden="true"><Ic n={icono} /></span>
                   <div className="idea-cab">
                     <span className="idea-area">{autoria(item)}{item.area ? ` · ${item.area}` : ''}</span>
                     <h2 className="idea-titulo">{item.title}</h2>
@@ -233,8 +223,8 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
                 <button type="button" className={mio ? 'apoyo on' : 'apoyo'} aria-pressed={mio} onClick={() => void apoyar(item.id)}>
                   <IconoCorazon className="apoyo-icono" /> {n > 0 ? n : ''} {mio ? 'Te mola' : 'Me mola'}
                 </button>
-                <button type="button" className="mover" onClick={() => setAbierta(item.id)}>💬 {conteo[item.id] ?? 0}</button>
-                {relacionadas(item.id).length > 0 && <button type="button" className="mover" onClick={() => setAbierta(item.id)} aria-label="Ideas relacionadas">🔗 {relacionadas(item.id).length}</button>}
+                <button type="button" className="mover" onClick={() => setAbierta(item.id)}><Ic n="bocadillo" /> {conteo[item.id] ?? 0}</button>
+                {relacionadas(item.id).length > 0 && <button type="button" className="mover" onClick={() => setAbierta(item.id)} aria-label="Ideas relacionadas"><Ic n="enlace" /> {relacionadas(item.id).length}</button>}
                 <span className="muted small idea-hace">{hace(item.updated_at)}</span>
               </div>
             </li>
@@ -262,7 +252,7 @@ function Proponer({ onClose, onHecho }: { onClose: () => void; onHecho: (id: str
     setOcupado(true)
     const { data, error } = await supabase.rpc('studio_propose_idea', { p_title: titulo.trim(), p_summary: detalle.trim(), p_area: area, p_anonymous: anonima })
     setOcupado(false)
-    if (error) setEstado(/too_many/.test(error.message) ? 'Ya has subido muchas ideas hoy. Mañana más 😉' : 'No se ha podido subir. Prueba otra vez.')
+    if (error) setEstado(/too_many/.test(error.message) ? 'Ya has subido muchas ideas hoy. Mañana más' : 'No se ha podido subir. Prueba otra vez.')
     else onHecho(data as string)
   }
 
@@ -301,7 +291,7 @@ function IdeaDetalle({ item, member, apoyos, mio, relacionadas, onAbrir, onApoya
   const [analizando, setAnalizando] = useState(false)
   const [aviso, setAviso] = useState<string | null>(null)
   const fin = useRef<HTMLDivElement>(null)
-  const [emoji, tono] = estilo(item.area)
+  const { icono, tono } = areaDe(item.area)
 
   const cargar = useCallback(async () => {
     if (!supabase) return
@@ -346,9 +336,9 @@ function IdeaDetalle({ item, member, apoyos, mio, relacionadas, onAbrir, onApoya
   return (
     <section className="stack mesa">
       <button type="button" className="volver" onClick={onVolver}>‹ Mesa</button>
-      <article className={`idea-tarjeta idea-grande ${tono}`}>
+      <article className={`idea-tarjeta idea-grande tono-${tono}`}>
         <div className="idea-top">
-          <span className="idea-emoji" aria-hidden="true">{emoji}</span>
+          <span className="idea-emoji" aria-hidden="true"><Ic n={icono} /></span>
           <div className="idea-cab">
             <span className="idea-area">{autoria(item)}{item.area ? ` · ${item.area}` : ''}</span>
             <h1 className="idea-titulo">{item.title}</h1>
@@ -375,7 +365,7 @@ function IdeaDetalle({ item, member, apoyos, mio, relacionadas, onAbrir, onApoya
 
       {relacionadas.length > 0 && (
         <div className="relacionadas">
-          <h2 className="seccion-titulo sin-margen">🔗 Relacionadas</h2>
+          <h2 className="seccion-titulo sin-margen"><Ic n="enlace" /> Relacionadas</h2>
           {relacionadas.map(({ enlace, otra }) => (
             <button key={otra.id} type="button" className="relacionada" onClick={() => onAbrir(otra.id)}>
               <span className="relacionada-tipo">{TIPO_ENLACE[enlace.kind]}{otra.board_column === 'aparcadas' ? ' · en Luego' : ''}</span>
@@ -387,14 +377,14 @@ function IdeaDetalle({ item, member, apoyos, mio, relacionadas, onAbrir, onApoya
       )}
 
       <button type="button" className="button ghost" onClick={() => void analizar()} disabled={analizando}>
-        {analizando ? 'Pensando…' : '🔍 Darle una vuelta a fondo'}
+        {analizando ? 'Pensando…' : <><Ic n="lupa" /> Darle una vuelta a fondo</>}
       </button>
 
       <div className="stack-sm">
         <span className="muted small">Mover a</span>
         <div className="fila-chips">
           {COLUMNS.filter((c) => c.id !== item.board_column).map((c) => (
-            <button key={c.id} type="button" className="chip" onClick={() => onMover(c.id)}>{c.emoji} {c.accion}</button>
+            <button key={c.id} type="button" className="chip" onClick={() => onMover(c.id)}>{c.accion}</button>
           ))}
         </div>
       </div>
@@ -404,7 +394,7 @@ function IdeaDetalle({ item, member, apoyos, mio, relacionadas, onAbrir, onApoya
       <ul className="hilo">
         {hilo.map((c) => (
           <li key={c.id} className={c.kind === 'analisis' ? 'hilo-msg analisis' : c.member_id === member.id ? 'hilo-msg mio' : 'hilo-msg'}>
-            <p className="hilo-quien">{c.kind === 'analisis' ? '🔍 El agente le ha dado una vuelta' : c.studio_members?.display_name ?? 'Alguien'} <span className="muted">· {hace(c.created_at)}</span></p>
+            <p className="hilo-quien">{c.kind === 'analisis' ? <><Ic n="lupa" /> El agente le ha dado una vuelta</> : c.studio_members?.display_name ?? 'Alguien'} <span className="muted">· {hace(c.created_at)}</span></p>
             <p className="hilo-texto">{c.body}</p>
             {(c.member_id === member.id || member.role === 'admin') && c.kind !== 'analisis' && (
               <button type="button" className="enlace-suave" onClick={() => void borrar(c.id)}>Borrar</button>

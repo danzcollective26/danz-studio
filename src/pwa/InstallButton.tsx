@@ -32,7 +32,7 @@ export function InstallButton() {
 
   return (
     <div className="install">
-      <button type="button" className="button" onClick={() => void install()}>
+      <button type="button" className="button ghost" onClick={() => void install()}>
         Instalar la app
       </button>
       {help && (

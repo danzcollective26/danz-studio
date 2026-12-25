@@ -6,7 +6,7 @@
 // solo la clave de servicio puede leerlos, con la función studio_avisos_config().
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
 import * as webpush from 'jsr:@negrel/webpush@0.5.0'
-import { avisoPrestamo, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, avisosConfirmar, avisosReunionCita, avisosVotar, avisosLanzamiento, destinatariosLanzamiento, comunicadoAvisa, enSilencio, hoyMadrid, mismoSecreto, quiere, type Aviso, type Preferencias, type LanzamientoAviso, type MiembroAreas } from './logic.ts'
+import { avisoPrestamo, avisosComentario, avisosComunicado, avisosEstreno, avisosEvento, avisosLlamada, avisosMisiones, avisosPendientes, avisosReunion, avisosSemana, esLunes, avisosConfirmar, avisosReunionCita, avisosVotar, avisosLanzamiento, destinatariosLanzamiento, comunicadoAvisa, enSilencio, hoyMadrid, mismoSecreto, quiere, type Aviso, type Preferencias, type LanzamientoAviso, type MiembroAreas } from './logic.ts'
 
 const cors = {
   'Access-Control-Allow-Origin': '*',
@@ -114,7 +114,23 @@ Deno.serve(async (req) => {
       const noVan = ((respuestas.data ?? []) as { event_id: string; member_id: string }[]).filter((r) => r.event_id === e.id).map((r) => r.member_id)
       avisos.push(...avisosEvento(e, ids, noVan))
     }
-    avisos.push(...avisosMisiones((misiones.data ?? []) as { member_id: string; title: string }[]))
+    // Misiones y tareas que te han encargado otros en las últimas 24 h, en un solo aviso.
+    const { data: abiertas } = await db.from('studio_shared_tasks').select('title, owner_member_id, due_on, created_by, created_at').is('done_at', null)
+    const tareas = (abiertas ?? []) as { title: string; owner_member_id: string | null; due_on: string | null; created_by: string | null; created_at: string }[]
+    const encargadas = tareas.filter((t) => t.owner_member_id && t.owner_member_id !== t.created_by && Date.now() - Date.parse(t.created_at) < 24 * 3_600_000)
+    avisos.push(...avisosMisiones([...(misiones.data ?? []) as { member_id: string; title: string }[], ...encargadas.map((t) => ({ member_id: t.owner_member_id as string, title: t.title }))]))
+    // Los lunes, tu semana (D086).
+    if (esLunes(hoy)) {
+      const fin = new Date(Date.now() + 7 * 86_400_000).toISOString()
+      const [{ data: re }, { data: ev }] = await Promise.all([
+        db.from('studio_meetings').select('title, scheduled_at').eq('status', 'preparada').is('invitees', null).gte('scheduled_at', new Date().toISOString()).lte('scheduled_at', fin),
+        db.from('studio_events').select('title, starts_at').gte('starts_at', new Date().toISOString()).lte('starts_at', fin),
+      ])
+      avisos.push(...avisosSemana(hoy, ids, tareas, [
+        ...((re ?? []) as { title: string; scheduled_at: string }[]).map((r) => ({ title: r.title, dia: hoyMadrid(new Date(r.scheduled_at)) })),
+        ...((ev ?? []) as { title: string; starts_at: string }[]).map((e) => ({ title: e.title, dia: hoyMadrid(new Date(e.starts_at)) })),
+      ]))
+    }
     // Lanzamientos del sello (D082): recordatorios elegidos en cada uno, a quien le salta.
     const [{ data: lanzamientos }, { data: conAreas }] = await Promise.all([
       db.from('studio_releases').select('id, title, artist, release_date, audience, audience_areas, audience_members, reminders, checklist')

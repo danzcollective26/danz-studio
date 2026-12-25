@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react'
 import { supabase, type Member } from '../supabase'
+import { Ic } from '../brand/Ic'
 import { useAgentSettings } from '../useAgentSettings'
 import { useDictation } from '../useDictation'
 import { YeppoFlor } from '../brand/YeppoFlor'
@@ -146,7 +147,7 @@ export function Agente({ member, onAjustes, onMesa }: { member: Member; onAjuste
 
       {propuesta && propuesta.estado !== 'descartada' && (
         <div className="idea-propuesta" role="region" aria-label="Llevar idea a la Mesa">
-          <p className="idea-propuesta-eyebrow">💡 Idea para la Mesa</p>
+          <p className="idea-propuesta-eyebrow"><Ic n="bombilla" /> Idea para la Mesa</p>
           <strong>{propuesta.title}</strong>
           {propuesta.summary && <p className="muted small">{propuesta.summary}</p>}
           {propuesta.estado === 'subida' ? (

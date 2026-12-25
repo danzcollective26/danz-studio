@@ -2,6 +2,7 @@
 // salen delante nada más entrar, y queda apuntado que cada uno lo ha visto.
 import { useEffect, useRef, useState } from 'react'
 import { supabase, type Member } from '../supabase'
+import { Ic } from '../brand/Ic'
 import { useComunicados } from './Comunicados'
 import { pendientesAlAbrir, type Destino, type Pendiente, type ReunionR } from '../domain/resumen'
 
@@ -62,10 +63,10 @@ export function Pendientes({ member, onIr, onListo }: { member: Member; onIr: (d
         <h2 id="pendientes-titulo" className="pendientes-titulo">{lista.length === 1 ? 'Tienes 1 cosa por responder' : `Tienes ${lista.length} cosas por responder`}</h2>
         <p className="muted small">Es rápido. Queda apuntado que lo has visto, así nadie se queda sin enterarse.</p>
         <ul className="pendientes-lista">
-          {lista.map((p) => (
+          {lista.map((p, i) => (
             <li key={`${p.kind}-${p.ref}`} className="pendiente">
               <div className="pendiente-texto"><strong>{p.texto}</strong>{p.detalle && <span>{p.detalle}</span>}</div>
-              <button type="button" className="button" onClick={() => ir(p.destino)}>{p.boton}</button>
+              <button type="button" className={i === 0 ? 'button' : 'button ghost'} onClick={() => ir(p.destino)}><Ic n={p.icono} /> {p.boton}</button>
             </li>
           ))}
         </ul>

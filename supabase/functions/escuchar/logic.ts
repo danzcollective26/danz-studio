@@ -21,17 +21,32 @@ export const ACTA_SYSTEM = `Eres el agente de mesa de DANZ Studio, la app intern
 Recibes la transcripción automática de una reunión. Puede tener errores de reconocimiento, frases cortadas y no indica quién habla.
 Escribe en español, claro y breve. Usa solo lo que se dijo: no inventes nombres, cifras, fechas ni acuerdos. Si algo no está claro, dilo.
 Responde SOLO con un JSON con esta forma:
-{"acta": "texto del acta", "ideas": ["idea o propuesta concreta para la Mesa", ...]}
+{"acta": "texto del acta", "ideas": ["idea o propuesta concreta para la Mesa", ...], "tareas": [{"texto": "qué hay que hacer", "responsable": "nombre o null", "fecha": "AAAA-MM-DD o null"}, ...]}
 El acta tiene estas secciones, cada una con su título en una línea y viñetas con «- »:
 RESUMEN (3-5 frases), DECISIONES, TAREAS (con responsable y fecha solo si se dijeron), APARCADO (lo que quedó pendiente y no se puede olvidar), DUDAS.
-Omite una sección si no hay nada. En "ideas" pon como mucho 8 propuestas nuevas que merezca la pena llevar a la Mesa, una frase cada una.`
+Omite una sección si no hay nada. En "ideas" pon como mucho 8 propuestas nuevas que merezca la pena llevar a la Mesa, una frase cada una.
+En "tareas" pon solo lo que alguien se comprometió a hacer o se le encargó (como mucho 15), en una frase que se entienda sola. "responsable" es un nombre de la lista de miembros, y solo si quedó claro quién lo hace; si no, null. "fecha" solo si se dijo un plazo: calcúlala desde el día de la reunión; si no, null. No repitas las tareas que ya están apuntadas.`
 
-export function actaPrompt(titulo: string, miembros: string[], trozos: string[]): string {
+export function actaPrompt(titulo: string, miembros: string[], trozos: string[], extra: { dia?: string; apuntadas?: string[] } = {}): string {
   const texto = trozos.join('\n').slice(-150_000)
-  return `Reunión: «${titulo}»\nMiembros del colectivo (para reconocer nombres): ${miembros.join(', ')}\n\nTranscripción:\n${texto}`
+  return `Reunión: «${titulo}»\nMiembros del colectivo (para reconocer nombres): ${miembros.join(', ')}${extra.dia ? `\nDía de la reunión: ${extra.dia}` : ''}${extra.apuntadas?.length ? `\nTareas ya apuntadas: ${extra.apuntadas.join(' | ')}` : ''}\n\nTranscripción:\n${texto}`
 }
 
-export type ActaIA = { acta: string; ideas: string[] }
+export type TareaIA = { texto: string; responsable: string | null; fecha: string | null }
+export type ActaIA = { acta: string; ideas: string[]; tareas: TareaIA[] }
+
+function leerTareas(valor: unknown): TareaIA[] {
+  if (!Array.isArray(valor)) return []
+  return valor.flatMap((t): TareaIA[] => {
+    const texto = typeof t?.texto === 'string' ? t.texto.replace(/\s+/g, ' ').trim().slice(0, 300) : ''
+    if (texto.length < 3) return []
+    return [{
+      texto,
+      responsable: typeof t.responsable === 'string' && t.responsable.trim() ? t.responsable.trim() : null,
+      fecha: typeof t.fecha === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(t.fecha) && !Number.isNaN(Date.parse(t.fecha)) ? t.fecha : null,
+    }]
+  }).slice(0, 15)
+}
 
 /** Lee la respuesta del agente; si no es JSON, usa el texto entero como acta. */
 export function leerActa(respuesta: string): ActaIA {
@@ -40,10 +55,10 @@ export function leerActa(respuesta: string): ActaIA {
   const fin = limpio.lastIndexOf('}')
   if (inicio >= 0 && fin > inicio) {
     try {
-      const obj = JSON.parse(limpio.slice(inicio, fin + 1)) as { acta?: unknown; ideas?: unknown }
+      const obj = JSON.parse(limpio.slice(inicio, fin + 1)) as { acta?: unknown; ideas?: unknown; tareas?: unknown }
       const acta = typeof obj.acta === 'string' ? obj.acta.trim() : ''
       const ideas = Array.isArray(obj.ideas) ? obj.ideas.filter((i): i is string => typeof i === 'string' && i.trim().length > 3).map((i) => i.trim().slice(0, 300)).slice(0, 8) : []
-      if (acta) return { acta: acta.slice(0, 30000), ideas }
+      if (acta) return { acta: acta.slice(0, 30000), ideas, tareas: leerTareas(obj.tareas) }
     } catch { /* cae a rescatar el acta */ }
   }
   // JSON cortado o mal cerrado: se rescata el texto del acta para no guardar código roto (D083).
@@ -51,10 +66,10 @@ export function leerActa(respuesta: string): ActaIA {
   if (trozo) {
     try {
       const acta = String(JSON.parse(`"${trozo[1].replace(/\n/g, '\\n').replace(/\t/g, '\\t').replace(/\r/g, '')}"`)).trim()
-      return { acta: acta.slice(0, 30000), ideas: [] }
-    } catch { return { acta: '', ideas: [] } }
+      return { acta: acta.slice(0, 30000), ideas: [], tareas: [] }
+    } catch { return { acta: '', ideas: [], tareas: [] } }
   }
-  return { acta: limpio.slice(0, 30000), ideas: [] }
+  return { acta: limpio.slice(0, 30000), ideas: [], tareas: [] }
 }
 
 /** Nota pública para que la Mesa recoja las ideas en su revisión horaria. */
@@ -84,4 +99,31 @@ export function notasActaMesa(titulo: string, cuando: string, acta: string, id: 
     resto = resto.slice(corte).trim()
   }
   return partes.map((p, i) => `${cabecera}${partes.length > 1 ? `(parte ${i + 1} de ${partes.length})\n` : ''}${p}`)
+}
+
+const llano = (t: string) => t.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().replace(/[^a-z0-9ñ ]/g, ' ').replace(/\s+/g, ' ').trim()
+
+/** El miembro que dice el acta: por su nombre entero o, si no hay dudas, por el nombre de pila. */
+export function quienEs(nombre: string | null, miembros: { id: string; display_name: string }[]): string | null {
+  if (!nombre) return null
+  const n = llano(nombre)
+  if (!n) return null
+  const exacto = miembros.filter((m) => llano(m.display_name) === n)
+  if (exacto.length === 1) return exacto[0].id
+  const pila = miembros.filter((m) => llano(m.display_name).split(' ')[0] === n.split(' ')[0])
+  return pila.length === 1 ? pila[0].id : null
+}
+
+export type TareaNueva = { title: string; owner_member_id: string | null; due_on: string | null }
+
+/** Tareas del acta listas para guardar: con dueño reconocido, fecha que no haya pasado y sin repetir las que ya hay (D086). */
+export function tareasParaGuardar(tareas: TareaIA[], miembros: { id: string; display_name: string }[], yaHay: string[], hoy: string): TareaNueva[] {
+  const vistas = new Set(yaHay.map(llano))
+  const tope = new Date(Date.parse(`${hoy}T12:00:00Z`) + 365 * 86_400_000).toISOString().slice(0, 10)
+  return tareas.flatMap((t) => {
+    const clave = llano(t.texto)
+    if (vistas.has(clave)) return []
+    vistas.add(clave)
+    return [{ title: t.texto, owner_member_id: quienEs(t.responsable, miembros), due_on: t.fecha && t.fecha >= hoy && t.fecha <= tope ? t.fecha : null }]
+  })
 }

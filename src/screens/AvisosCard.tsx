@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabase'
+import { Ic } from '../brand/Ic'
 import { activarAvisos, desactivarAvisos, estadoAvisos, probarAvisos, type EstadoAvisos } from '../pwa/push'
 
 const TEXTO: Record<EstadoAvisos, string> = {
@@ -15,12 +16,13 @@ type Prefs = Record<string, boolean>
 const OPCIONES: { id: string; label: string; detalle: string; serie: boolean }[] = [
   { id: 'empieza', label: 'Empieza una reunión', detalle: 'Para entrar desde casa', serie: true },
   { id: 'recordatorios', label: 'Recordatorios de reuniones', detalle: 'Votar fecha, confirmar asistencia y el mismo día', serie: true },
+  { id: 'semana', label: 'Tu semana', detalle: 'Los lunes: tus tareas y lo que viene', serie: true },
   { id: 'eventos', label: 'Eventos del día', detalle: 'Fiestas, bolos, sesiones…', serie: true },
   { id: 'lanzamientos', label: 'Lanzamientos del sello', detalle: 'Los recordatorios de los que te tocan', serie: true },
   { id: 'comunicados', label: 'Comunicados importantes', detalle: 'Los marcados importantes o que piden respuesta', serie: true },
   { id: 'comunicados_todos', label: 'Todos los comunicados', detalle: 'También los normales', serie: false },
   { id: 'material', label: 'Material prestado', detalle: 'El día antes de devolver y si te retrasas', serie: false },
-  { id: 'misiones', label: 'Misiones nuevas', detalle: 'Cuando te toca algo', serie: false },
+  { id: 'misiones', label: 'Misiones y tareas nuevas', detalle: 'Cuando te toca algo', serie: false },
   { id: 'hilos', label: 'Respuestas en tus ideas', detalle: 'Cuando alguien comenta en la Mesa', serie: false },
   { id: 'llamadas', label: 'Llamadas del colectivo', detalle: 'Cuando alguien abre una llamada', serie: false },
 ]
@@ -43,7 +45,7 @@ function QueAvisar({ memberId }: { memberId: string }) {
   return (
     <div className="que-avisar">
       <p className="ficha-label">Qué quieres que te avise</p>
-      <div className="que-avisar-fila fija"><span><strong>📅 Votación y fecha de reuniones</strong><span className="muted small">Llega siempre a todos</span></span><span className="que-avisar-siempre">Siempre</span></div>
+      <div className="que-avisar-fila fija"><span><strong><Ic n="calendario" /> Votación y fecha de reuniones</strong><span className="muted small">Llega siempre a todos</span></span><span className="que-avisar-siempre">Siempre</span></div>
       {OPCIONES.map((o) => {
         const on = prefs[o.id] ?? o.serie
         return (
@@ -147,13 +149,13 @@ export function AvisosImportantes() {
   return (
     <div className="avisos-fondo" role="dialog" aria-modal="true" aria-labelledby="avisos-titulo">
       <div className="avisos-caja">
-        <span className="avisos-icono" aria-hidden="true">🔔</span>
+        <span className="avisos-icono" aria-hidden="true"><Ic n="campana" /></span>
         <h2 id="avisos-titulo" className="avisos-titulo">Activa las notificaciones</h2>
         <p>Es importante que actives las notificaciones para que esto funcione: así te enteras de las reuniones y puedes confirmar si vienes.</p>
         <p className="avisos-solo">Solo se enviarán decisiones importantes, como fechas de reuniones o eventos importantes.</p>
         <p className="muted small">Luego, en Yo (tu foto, arriba a la derecha), eliges qué más quieres que te avise.</p>
         {estado === 'apagados' && (
-          <button type="button" className="button grande" disabled={ocupado} onClick={() => void activar()}>{ocupado ? 'Activando…' : '🔔 Activar notificaciones'}</button>
+          <button type="button" className="button grande" disabled={ocupado} onClick={() => void activar()}>{ocupado ? 'Activando…' : <><Ic n="campana" /> Activar notificaciones</>}</button>
         )}
         {estado === 'instalar_primero' && (
           <ol className="avisos-pasos">

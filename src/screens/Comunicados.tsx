@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase, type Member } from '../supabase'
+import { Ic } from '../brand/Ic'
 import { PLANTILLAS, estadoDe, haceCuanto, recuentoRespuestas, resumenLectura, textoPlazo, type EstadoLectura, type Lectura } from '../domain/comunicados'
 import { IconoCheck, IconoPluma } from '../brand/Iconos'
 import { useCapa } from '../atras'
@@ -85,7 +86,7 @@ export function Comunicados({ member, inicial, onVolver }: { member: Member; ini
                 <span className="comunicado-extracto">{c.body}</span>
                 {c.deadline && !mio && estado !== 'leido' && (
                   <span className={`comunicado-plazo${textoPlazo(c.deadline).urgente ? ' urgente' : ''}`}>
-                    ⏰ {c.options ? 'Responde' : 'Confirma'} · {textoPlazo(c.deadline).texto}{c.penalty ? ' · −1 punto si no' : ''}
+                    <Ic n="reloj" /> {c.options ? 'Responde' : 'Confirma'} · {textoPlazo(c.deadline).texto}{c.penalty ? ' · −1 punto si no' : ''}
                   </span>
                 )}
                 <span className={`comunicado-lecturas${r.leidos === r.total && r.total > 0 ? ' todos' : ''}`}>✓✓ {r.leidos}/{r.total} leído{r.abiertos > r.leidos ? ` · ${r.abiertos - r.leidos} abierto sin confirmar` : ''}</span>
@@ -156,7 +157,7 @@ function Detalle({ comunicado, member, datos, onVolver }: { comunicado: Comunica
         <p className="comunicado-cuerpo">{comunicado.body}</p>
         {plazo && (
           <p className={`comunicado-plazo${plazo.urgente ? ' urgente' : ''}`}>
-            ⏰ {plazo.cerrado ? 'Plazo cerrado' : `${plazo.texto} para ${comunicado.options ? 'responder' : 'confirmar'}`}
+            <Ic n="reloj" /> {plazo.cerrado ? 'Plazo cerrado' : `${plazo.texto} para ${comunicado.options ? 'responder' : 'confirmar'}`}
             {comunicado.penalty && !plazo.cerrado ? ' · quien no conteste pierde 1 punto' : ''}
           </p>
         )}

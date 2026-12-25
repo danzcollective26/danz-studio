@@ -1,3 +1,4 @@
+import { Ic } from '../brand/Ic'
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabase'
 
@@ -9,7 +10,7 @@ type Opinion = { id: string; kind: 'opinion' | 'error'; body: string; screen: st
 
 const NOMBRES: Record<string, string> = {
   inicio: 'Inicio', notas: 'Notas', mesa: 'Mesa', material: 'Material', agente: 'Agente', yo: 'Yo', reuniones: 'Reuniones',
-  comunicados: 'Comunicados', contactos: 'Contactos', agenda: 'Agenda', sello: 'Sello', llamada: 'Llamada', carta: 'Carta', guia: 'Guía',
+  comunicados: 'Comunicados', contactos: 'Contactos', agenda: 'Agenda', sello: 'Sello', llamada: 'Llamada', tareas: 'Tareas', carta: 'Carta', guia: 'Guía',
 }
 const CARA: Record<string, string> = { bien: '😍', regular: '🤔', mal: '😵‍💫' }
 
@@ -22,10 +23,11 @@ function cuando(iso: string | null) {
 }
 
 /** Panel del estreno para el administrador: quién entra, qué usa y qué opina. */
-export function Estreno() {
+export function Estreno({ yo }: { yo: string }) {
   const [filas, setFilas] = useState<Fila[]>([])
   const [opiniones, setOpiniones] = useState<Opinion[]>([])
   const [verFallos, setVerFallos] = useState(false)
+  const [acceso, setAcceso] = useState<{ id: string; codigo?: string; texto: string } | null>(null)
 
   useEffect(() => {
     if (!supabase) return
@@ -37,6 +39,18 @@ export function Estreno() {
       .limit(60)
       .then(({ data }) => setOpiniones((data ?? []) as unknown as Opinion[]))
   }, [])
+
+  /** Libera sus móviles y le da un código nuevo para volver a entrar (D084). */
+  async function liberar(f: Fila) {
+    if (!supabase || !window.confirm(`¿Liberar los móviles de ${f.display_name}? Saldrá de la app en todos y tendrá que entrar con un código nuevo. No se borra nada suyo.`)) return
+    setAcceso({ id: f.member_id, texto: 'Un momento…' })
+    // Primero el código: si algo falla, no se queda fuera sin forma de volver.
+    const { data: codigo, error: sinCodigo } = await supabase.rpc('studio_create_invitation', { p_member: f.member_id })
+    if (sinCodigo || typeof codigo !== 'string') { setAcceso({ id: f.member_id, texto: 'No se ha podido crear el código. No se ha cambiado nada.' }); return }
+    const { error } = await supabase.rpc('studio_free_logins', { p_member: f.member_id })
+    const bonito = codigo.match(/.{1,4}/g)?.join('-') ?? codigo
+    setAcceso({ id: f.member_id, codigo: bonito, texto: error ? 'No se han podido liberar sus móviles. Prueba otra vez.' : 'Listo. Mándale este código solo a él; vale 14 días.' })
+  }
 
   const dentro = filas.filter((f) => f.entered).length
   const lista = opiniones.filter((o) => (verFallos ? o.kind === 'error' : o.kind === 'opinion'))
@@ -68,6 +82,15 @@ export function Estreno() {
               {top.length > 0 && (
                 <div className="estreno-usos">{top.map(([s, n]) => <span key={s} className="etiqueta">{NOMBRES[s] ?? s} {n}</span>)}</div>
               )}
+              {f.entered && f.member_id !== yo && (
+                <button type="button" className="enlace-suave" onClick={() => void liberar(f)}><Ic n="movil" /> Liberar sus móviles</button>
+              )}
+              {acceso?.id === f.member_id && (
+                <div role="status">
+                  <p className="muted small">{acceso.texto}</p>
+                  {acceso.codigo && <p className="token">{acceso.codigo}</p>}
+                </div>
+              )}
             </li>
           )
         })}
@@ -76,7 +99,7 @@ export function Estreno() {
         <button type="button" className={verFallos ? 'chip' : 'chip on'} onClick={() => setVerFallos(false)}>Opiniones</button>
         <button type="button" className={verFallos ? 'chip on' : 'chip'} onClick={() => setVerFallos(true)}>Fallos ({fallos})</button>
       </div>
-      {lista.length === 0 && <p className="muted small">{verFallos ? 'Ningún fallo. 🎉' : 'Aún no hay opiniones.'}</p>}
+      {lista.length === 0 && <p className="muted small">{verFallos ? 'Ningún fallo.' : 'Aún no hay opiniones.'}</p>}
       <ul className="estreno-opiniones">
         {lista.map((o) => (
           <li key={o.id}>
