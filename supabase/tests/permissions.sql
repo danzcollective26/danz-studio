@@ -972,5 +972,49 @@ exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
 insert into public.studio_releases(title, artist, cover_data, created_by) values ('Con portada', 'X', 'data:image/jpeg;base64,AAAA', '10000000-0000-0000-0000-00000000000c');
 reset role;
 
+-- Foto del material (D087): solo imágenes pequeñas, y la cambia quien lo dio de alta, su dueño o un admin.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+insert into public.studio_items(name, photo_data, created_by) values ('Con foto', 'data:image/jpeg;base64,AAAA', '10000000-0000-0000-0000-00000000000c');
+insert into public.studio_items(name, created_by) values ('Sin foto', '10000000-0000-0000-0000-00000000000c');
+select pg_temp.check((select has_photo from public.studio_items where name = 'Con foto') and not (select has_photo from public.studio_items where name = 'Sin foto'), 'la lista sabe qué tiene foto');
+do $$ begin
+  insert into public.studio_items(name, photo_data, created_by) values ('Mala', 'javascript:alert(1)', '10000000-0000-0000-0000-00000000000c');
+  raise exception 'FALLO: aceptó una foto que no es imagen';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  insert into public.studio_items(name, photo_data, created_by) values ('Grande', 'data:image/jpeg;base64,' || repeat('A', 60000), '10000000-0000-0000-0000-00000000000c');
+  raise exception 'FALLO: aceptó una foto demasiado grande';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+update public.studio_items set photo_data = null where name = 'Con foto';
+reset role;
+select pg_temp.check((select has_photo from public.studio_items where name = 'Con foto'), 'un tercero no quita la foto');
+-- Fecha para decidir y paso a tarea (D088).
+create temp table idea(id uuid);
+grant all on idea to authenticated;
+with i as (insert into public.studio_board_items(title) values ('Idea con fecha') returning id) insert into idea select id from i;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+update public.studio_board_items set decide_by = current_date + 7 where id = (select id from idea);
+select pg_temp.check((select decide_by = current_date + 7 from public.studio_board_items where id = (select id from idea)), 'un miembro pone la fecha para decidir');
+do $$ begin
+  insert into public.studio_shared_tasks(title, board_item_id, created_by) values ('Falsa de una idea', (select id from idea), '10000000-0000-0000-0000-00000000000b');
+  raise exception 'FALLO: colgó una tarea de una idea sin aceptarla';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+select public.studio_accept_idea((select id from idea), 'Pedir presupuesto', '10000000-0000-0000-0000-00000000000c', null);
+select pg_temp.check((select board_column = 'aceptadas' from public.studio_board_items where id = (select id from idea)), 'la idea queda aceptada');
+select pg_temp.check((select count(*) = 1 from public.studio_shared_tasks where board_item_id = (select id from idea) and source = 'idea' and created_by = '10000000-0000-0000-0000-00000000000b'), 'aceptarla crea la tarea');
+do $$ begin
+  perform public.studio_accept_idea((select id from idea), 'Otra vez', null, null);
+  raise exception 'FALLO: la misma idea creó dos tareas';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+do $$ begin
+  perform public.studio_accept_idea((select id from idea), 'Soy VIP', null, null);
+  raise exception 'FALLO: el VIP aceptó una idea';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+
 rollback;
 \echo 'Permisos OK'

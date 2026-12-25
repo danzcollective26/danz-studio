@@ -18,6 +18,7 @@
 - [x] Base de datos con permisos y pruebas de permisos con datos sintéticos.
 - [ ] Crear proyecto Supabase y publicar en Vercel (requiere autorización; ver PUESTA_EN_MARCHA.md).
 - [x] Generar package-lock.json y pasar la CI a npm ci.
+- [x] Alta rápida de material con foto (D087), fecha para decidir ideas y paso a tarea (D088), agente con tus tareas y reuniones, carga por partes y pruebas de pantallas (D089).
 - [x] Tareas del colectivo, acta que crea tareas, aviso de los lunes y portada real (D086). Falta verlo con un acta y un lunes reales.
 - [x] Liberar los móviles de un miembro desde Yo → Estreno (D084).
 - [x] Mejora gráfica: Inicio en una pantalla, paleta corta, letra e iconos propios, botones de 44 px (D085).
@@ -57,7 +58,8 @@
 
 ## Bolos en Noches (D090)
 - [x] Implementado y probado con datos de prueba.
-- [ ] Aplicar migraciones, secretos, funciones y tarea en Supabase; actualizar el Apps Script.
+- [x] Migraciones, clave, funciones y tarea de cada 10 minutos en Supabase (25/12/2026).
+- [ ] Instalar el Apps Script en la cuenta del sello: `CALENDARIO_TOKEN` aún no existe, así que Google no sincroniza nada.
 - [ ] Probar en móvil con un bolo real.
 
 ## Ideas por evaluar

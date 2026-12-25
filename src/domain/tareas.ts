@@ -1,7 +1,7 @@
 // Tareas del colectivo (D086): orden, plazos y textos. Lógica pura, probada en tests/tareas.test.ts.
 export type TareaC = {
   id: string; title: string; owner_member_id: string | null; due_on: string | null; done_at: string | null; done_by: string | null
-  meeting_id: string | null; source: 'persona' | 'acuerdo' | 'acta'; created_by: string | null; created_at: string
+  meeting_id: string | null; source: 'persona' | 'acuerdo' | 'acta' | 'idea'; created_by: string | null; created_at: string
 }
 export type FiltroTareas = 'mias' | 'todas' | 'sin'
 

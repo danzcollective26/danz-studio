@@ -8,6 +8,7 @@ export type Fila = { clave: string; icono: NombreIcono; texto: string; detalle?:
 
 export type ReunionR = { id: string; title: string; status: string; scheduled_at: string; invitees: string[] | null }
 export type EventoR = { id: string; title: string; starts_at: string }
+export type IdeaR = { id: string; title: string; decide_by: string }
 export type LanzamientoR = { id: string; title: string; artist: string; stage: string; release_date: string | null }
 
 const DIA = 86_400_000
@@ -26,6 +27,8 @@ export function resumenPersonal(d: {
   eventosSinResponder: EventoR[]
   tareas: { total: number; urgentes: number; primera?: string; plazo?: string }
   misiones: { pendientes: number; primera?: { id: string; title: string } }
+  /** Ideas sin decidir cuya fecha llega hoy o ya pasó (D088). */
+  porDecidir?: IdeaR[]
 }): Fila[] {
   const ahora = d.ahora ?? Date.now()
   const filas: Fila[] = []
@@ -50,6 +53,13 @@ export function resumenPersonal(d: {
       texto: d.tareas.total === 1 ? `Tarea: ${d.tareas.primera ?? ''}` : `Tienes ${d.tareas.total} tareas`,
       detalle: d.tareas.total === 1 ? d.tareas.plazo : d.tareas.urgentes ? `${d.tareas.urgentes} para hoy o ${d.tareas.urgentes === 1 ? 'atrasada' : 'atrasadas'}` : `La primera: ${d.tareas.primera ?? ''}`,
       urgente: d.tareas.urgentes > 0, destino: { tab: 'tareas' },
+    })
+  }
+  if (d.porDecidir?.length) {
+    const n = d.porDecidir.length
+    filas.push({
+      clave: 'decidir', icono: 'bombilla', texto: n === 1 ? `Toca decidir «${d.porDecidir[0].title}»` : `Toca decidir ${n} ideas`,
+      detalle: n === 1 ? undefined : `La primera: ${d.porDecidir[0].title}`, urgente: true, destino: { tab: 'mesa', id: n === 1 ? d.porDecidir[0].id : undefined },
     })
   }
   if (d.prestamos.total) {

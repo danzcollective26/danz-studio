@@ -191,7 +191,7 @@ export function Agente({ member, onAjustes, onMesa }: { member: Member; onAjuste
       </form>
 
       {mensajes.length > 0 && <button type="button" className="agente-borrar" onClick={() => void borrarTodo()}>Borrar mi conversación</button>}
-      <p className="muted small agente-nota">Tu conversación solo la ves tú en la app. Para contestarte, tu mensaje, tus últimas notas (también las «Solo yo») y lo de la Mesa se envían a Claude, la IA de Anthropic. Si borras, tarda unos 14 días en salir de las copias de seguridad.</p>
+      <p className="muted small agente-nota">Tu conversación solo la ves tú en la app. Para contestarte, tu mensaje, tus últimas notas (también las «Solo yo»), tus tareas, tus reuniones y lo de la Mesa se envían a Claude, la IA de Anthropic. Si borras, tarda unos 14 días en salir de las copias de seguridad.</p>
       <p className="muted small agente-nota">No soy un psicólogo. Si algo pesa mucho, háblalo con alguien de confianza o con un profesional. Si estás en peligro: 112. Atención a la conducta suicida: 024.</p>
     </section>
   )

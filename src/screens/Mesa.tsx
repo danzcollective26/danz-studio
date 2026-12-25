@@ -4,14 +4,18 @@ import { Ic } from '../brand/Ic'
 import { YeppoFlor } from '../brand/YeppoFlor'
 import { IconoPizarra, IconoTelefono, IconoCorazon } from '../brand/Iconos'
 import { areaDe } from '../domain/areas'
+import { PLAZOS_DECIDIR, primeroLasQueVencen, sinDecidir, textoDecidir } from '../domain/ideas'
+import { hoyMadrid, sumarDias } from '../domain/material'
+import { textoPlazoTarea } from '../domain/tareas'
 import { useCapa } from '../atras'
 import { SinConexion } from '../SinConexion'
-import { FichaReunion, useReunionViva } from './Reuniones'
+import { Campos, usePersonas } from './CamposTarea'
+import { FichaReunion, useReunionViva } from './ReunionViva'
 
 type Column = 'nuevas' | 'debate' | 'aceptadas' | 'aparcadas'
 type Item = {
   id: string; title: string; summary: string; area: string | null; board_column: Column; note_count: number; updated_at: string
-  origin: 'agente' | 'miembro'; author_id: string | null; score: number | null; verdict: string | null; next_step: string | null
+  origin: 'agente' | 'miembro'; author_id: string | null; score: number | null; verdict: string | null; next_step: string | null; decide_by: string | null
   studio_members: { display_name: string } | null
 }
 type Voto = { item_id: string; member_id: string }
@@ -76,7 +80,7 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
     if (!supabase) return
     const [{ data, error }, v, c, l] = await Promise.all([
       supabase.from('studio_board_items')
-        .select('id, title, summary, area, board_column, note_count, updated_at, origin, author_id, score, verdict, next_step, studio_members!studio_board_items_author_id_fkey(display_name)')
+        .select('id, title, summary, area, board_column, note_count, updated_at, origin, author_id, score, verdict, next_step, decide_by, studio_members!studio_board_items_author_id_fkey(display_name)')
         .order('updated_at', { ascending: false }).limit(200),
       supabase.from('studio_board_votes').select('item_id, member_id'),
       supabase.from('studio_board_comments').select('item_id'),
@@ -122,6 +126,13 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
     if (error) { setStatus('No se ha podido mover la idea.'); void load() }
   }
 
+  async function ponerFecha(id: string, fecha: string | null) {
+    if (!supabase) return
+    setItems((current) => current.map((item) => (item.id === id ? { ...item, decide_by: fecha } : item)))
+    const { error } = await supabase.from('studio_board_items').update({ decide_by: fecha }).eq('id', id)
+    if (error) { setStatus('No se ha podido guardar la fecha.'); void load() }
+  }
+
   async function apoyar(id: string) {
     if (!supabase) return
     const mio = votos.some((v) => v.item_id === id && v.member_id === member.id)
@@ -146,15 +157,16 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
         key={detalle.id}
         item={detalle} member={member} apoyos={apoyos(detalle.id)} mio={meMola(detalle.id)}
         relacionadas={relacionadas(detalle.id)} onAbrir={(id) => { setAbierta(id); window.scrollTo(0, 0) }}
-        onApoyar={() => void apoyar(detalle.id)} onMover={(to) => void move(detalle.id, to)}
+        onApoyar={() => void apoyar(detalle.id)} onMover={(to) => void move(detalle.id, to)} onFecha={(f) => void ponerFecha(detalle.id, f)} onAceptada={() => void load()} estado={status}
         onVolver={() => { setAbierta(null); void load() }}
       />
     )
   }
 
-  const shown = items
+  const hoy = hoyMadrid()
+  const shown = primeroLasQueVencen(items
     .filter((item) => item.board_column === column)
-    .sort((a, b) => apoyos(b.id) - apoyos(a.id) || (b.score ?? 0) - (a.score ?? 0) || Date.parse(b.updated_at) - Date.parse(a.updated_at))
+    .sort((a, b) => apoyos(b.id) - apoyos(a.id) || (b.score ?? 0) - (a.score ?? 0) || Date.parse(b.updated_at) - Date.parse(a.updated_at)))
   const current = COLUMNS.find((c) => c.id === column)!
 
   return (
@@ -204,6 +216,7 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
           const { icono, tono } = areaDe(item.area)
           const n = apoyos(item.id)
           const mio = meMola(item.id)
+          const plazo = textoDecidir(item, hoy)
           return (
             <li key={item.id} className={`idea-tarjeta tono-${tono}`}>
               <button type="button" className="idea-abrir" onClick={() => setAbierta(item.id)} aria-label={`Abrir ${item.title}`}>
@@ -214,6 +227,7 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
                     <h2 className="idea-titulo">{item.title}</h2>
                   </div>
                 </div>
+                {plazo && <p className={plazo.toca ? 'idea-plazo toca' : 'idea-plazo'}><Ic n="reloj" /> {plazo.texto}</p>}
                 {item.summary && <p className="idea-texto corta">{item.summary}</p>}
                 {item.score && (
                   <p className="idea-nota"><span className={`nota nota-${item.score}`}>{'★'.repeat(item.score)}<span className="nota-vacia">{'★'.repeat(5 - item.score)}</span></span> {NOTA_TEXTO[item.score]}</p>
@@ -280,10 +294,45 @@ function Proponer({ onClose, onHecho }: { onClose: () => void; onHecho: (id: str
   )
 }
 
+type TareaIdea = { id: string; title: string; due_on: string | null; done_at: string | null; studio_members: { display_name: string } | null }
+
+/** Aceptar una idea y dejar puesto lo primero que hay que hacer (D088). */
+function Aceptar({ item, onHecho, onCerrar }: { item: Item; onHecho: () => void; onCerrar: () => void }) {
+  const personas = usePersonas()
+  const [titulo, setTitulo] = useState((item.next_step ?? item.title).slice(0, 1000))
+  const [quien, setQuien] = useState('')
+  const [para, setPara] = useState('')
+  const [ocupado, setOcupado] = useState(false)
+  const [error, setError] = useState<string | null>(null)
+  async function enviar(e: FormEvent) {
+    e.preventDefault()
+    if (!supabase || ocupado) return
+    setOcupado(true)
+    const { error: fallo } = await supabase.rpc('studio_accept_idea', { p_item: item.id, p_title: titulo.trim(), p_owner: quien || null, p_due: para || null })
+    setOcupado(false)
+    // Si otra persona la acaba de aceptar, su tarea ya está: se enseña esa.
+    if (fallo && !/already/.test(fallo.message)) { setError(/bad_due/.test(fallo.message) ? 'Elige una fecha de hoy en adelante.' : 'No se ha podido guardar. Prueba otra vez.'); return }
+    onHecho()
+  }
+  return (
+    <form className="card stack" onSubmit={enviar}>
+      <h2 className="ficha-sub">{item.board_column === 'aceptadas' ? 'Pasarla a tarea' : 'Aceptar la idea'}</h2>
+      <label>¿Qué es lo primero que hay que hacer?<textarea value={titulo} onChange={(e) => setTitulo(e.target.value)} rows={3} maxLength={1000} /></label>
+      <Campos personas={personas} quien={quien} para={para} onQuien={setQuien} onPara={setPara} />
+      {error && <p role="alert" className="alert">{error}</p>}
+      <div className="fila-botones">
+        <button className="button" disabled={ocupado || titulo.trim().length < 3}>{ocupado ? 'Guardando…' : item.board_column === 'aceptadas' ? 'Crear tarea' : 'Aceptar'}</button>
+        <button type="button" className="button ghost" onClick={onCerrar}>Cancelar</button>
+      </div>
+      <p className="muted small sin-margen">Aparecerá en «Tareas», a la vista de todos.</p>
+    </form>
+  )
+}
+
 /** Una idea abierta: valoración, hilo, respuestas rápidas y análisis a fondo. */
-function IdeaDetalle({ item, member, apoyos, mio, relacionadas, onAbrir, onApoyar, onMover, onVolver }: {
+function IdeaDetalle({ item, member, apoyos, mio, relacionadas, onAbrir, onApoyar, onMover, onFecha, onAceptada, estado, onVolver }: {
   item: Item; member: Member; apoyos: number; mio: boolean; relacionadas: { enlace: Enlace; otra: Item }[]; onAbrir: (id: string) => void
-  onApoyar: () => void; onMover: (to: Column) => void; onVolver: () => void
+  onApoyar: () => void; onMover: (to: Column) => void; onFecha: (fecha: string | null) => void; onAceptada: () => void; estado: string | null; onVolver: () => void
 }) {
   const [hilo, setHilo] = useState<Comentario[]>([])
   const [texto, setTexto] = useState('')
@@ -301,6 +350,19 @@ function IdeaDetalle({ item, member, apoyos, mio, relacionadas, onAbrir, onApoya
     setHilo((data ?? []) as unknown as Comentario[])
   }, [item.id])
   useEffect(() => { void cargar() }, [cargar])
+
+  const [aceptando, setAceptando] = useState(false)
+  useCapa(aceptando, () => setAceptando(false))
+  const [tarea, setTarea] = useState<TareaIdea | null | 'cargando'>('cargando')
+  const cargarTarea = useCallback(async () => {
+    if (!supabase) return
+    const { data, error } = await supabase.from('studio_shared_tasks')
+      .select('id, title, due_on, done_at, studio_members!studio_shared_tasks_owner_member_id_fkey(display_name)').eq('board_item_id', item.id).limit(1)
+    if (!error) setTarea(((data ?? [])[0] ?? null) as unknown as TareaIdea | null)
+  }, [item.id])
+  useEffect(() => { void cargarTarea() }, [cargarTarea])
+  const hoy = hoyMadrid()
+  const plazo = textoDecidir(item, hoy)
 
   async function comentar(body: string) {
     if (!supabase || !body.trim() || ocupado) return
@@ -380,14 +442,38 @@ function IdeaDetalle({ item, member, apoyos, mio, relacionadas, onAbrir, onApoya
         {analizando ? 'Pensando…' : <><Ic n="lupa" /> Darle una vuelta a fondo</>}
       </button>
 
-      <div className="stack-sm">
+      {tarea && tarea !== 'cargando' && (
+        <div className="valoracion">
+          <p><strong><Ic n="tareas" /> {tarea.done_at ? 'Tarea hecha' : 'En marcha'}:</strong> {tarea.title}</p>
+          <p className="muted small">{tarea.studio_members?.display_name ?? 'Sin dueño'}{tarea.done_at ? '' : ` · ${textoPlazoTarea(tarea.due_on, hoy)}`} · en «Tareas»</p>
+        </div>
+      )}
+      {tarea === null && item.board_column === 'aceptadas' && !aceptando && <button type="button" className="button" onClick={() => setAceptando(true)}>Pasarla a tarea</button>}
+      {aceptando && <Aceptar item={item} onCerrar={() => setAceptando(false)} onHecho={() => { setAceptando(false); void cargarTarea(); onAceptada() }} />}
+
+      {!aceptando && sinDecidir(item.board_column) && (
+        <div className="stack-sm decidir">
+          <span className={plazo?.toca ? 'idea-plazo toca' : 'idea-plazo'}><Ic n="reloj" /> {plazo ? plazo.texto : '¿Cuándo se decide?'}</span>
+          <div className="fila-chips">
+            {PLAZOS_DECIDIR.map((p) => {
+              const f = sumarDias(hoy, p.dias)
+              return <button key={p.dias} type="button" className={item.decide_by === f ? 'chip on' : 'chip'} aria-pressed={item.decide_by === f} onClick={() => onFecha(f)}>{p.label}</button>
+            })}
+            {item.decide_by && <button type="button" className="chip" onClick={() => onFecha(null)}>Sin fecha</button>}
+          </div>
+          <label className="decidir-dia">Otro día<input type="date" value={item.decide_by ?? ''} min={hoy} onChange={(e) => onFecha(e.target.value || null)} /></label>
+        </div>
+      )}
+
+      {!aceptando && <div className="stack-sm">
         <span className="muted small">Mover a</span>
         <div className="fila-chips">
           {COLUMNS.filter((c) => c.id !== item.board_column).map((c) => (
-            <button key={c.id} type="button" className="chip" onClick={() => onMover(c.id)}>{c.accion}</button>
+            <button key={c.id} type="button" className="chip" onClick={() => (c.id === 'aceptadas' && tarea === null ? setAceptando(true) : onMover(c.id))}>{c.accion}</button>
           ))}
         </div>
-      </div>
+        {estado && <p role="status" className="muted small">{estado}</p>}
+      </div>}
 
       <h2 className="seccion-titulo sin-margen">Hilo</h2>
       {hilo.length === 0 && <p className="muted small">Nadie ha contestado aún. ¡Rompe el hielo!</p>}

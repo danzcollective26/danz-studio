@@ -5,6 +5,7 @@ import {
   CATEGORIAS, PLAZOS_RAPIDOS, cantidad, categoriaLabel, errorMaterial, fechaCorta, hoyMadrid, nivel, plazo, puntosDevolucion, sumarDias, diasEntre,
 } from '../domain/material'
 import { Anillo } from '../brand/Portada'
+import { fotoMaterial } from '../domain/imagen'
 import { useCapa } from '../atras'
 import { SinConexion } from '../SinConexion'
 import {
@@ -23,7 +24,8 @@ type Vista = { tipo: 'lista' } | { tipo: 'ficha'; id: string } | { tipo: 'nuevo'
 export function Material({ member }: { member: Member }) {
   const datos = useMaterial(member.id)
   const [vista, setVista] = useState<Vista>({ tipo: 'lista' })
-  useCapa(vista.tipo !== 'lista', () => setVista({ tipo: 'lista' }))
+  // Con la flecha atrás también puede haber cosas nuevas: se vuelve a cargar.
+  useCapa(vista.tipo !== 'lista', () => { setVista({ tipo: 'lista' }); void datos.recargar() })
   const [aviso, setAviso] = useState<string | null>(null)
 
   const volver = (texto?: string) => {
@@ -121,9 +123,10 @@ function Lista({ member, datos, aviso, onCerrarAviso, onAbrir, onNuevo, onPuntos
                 : prestamo ? (prestamo.member_id === member.id ? 'Tú' : datos.nombreDe(prestamo.member_id))
                 : item.status === 'reparacion' ? 'Arreglo' : ''
               const tarde = prestamo && plazo(prestamo.due_on).estado === 'tarde'
+              const foto = datos.fotoDe(item)
               return (
-                <button key={item.id} type="button" className={`baldosa pop ${tono}${tarde ? ' tarde' : ''}`} onClick={() => onAbrir(item.id)}>
-                  <Icon className="baldosa-icono" />
+                <button key={item.id} type="button" className={`baldosa pop ${tono}${tarde ? ' tarde' : ''}${foto ? ' con-foto' : ''}`} onClick={() => onAbrir(item.id)}>
+                  {foto ? <img src={foto} alt="" className="baldosa-foto" /> : <Icon className="baldosa-icono" />}
                   <span className="baldosa-nombre">{item.name}</span>
                   {detalle && <span className="baldosa-detalle">{detalle}</span>}
                 </button>
@@ -175,6 +178,7 @@ function Ficha({ item, member, datos, onVolver }: { item: Item; member: Member; 
   const esMio = prestamo?.member_id === member.id
   const puedeEditar = member.role === 'admin' || item.created_by === member.id || item.owner_member_id === member.id
   const Icon = iconoDe(item.category)
+  const foto = datos.fotoDe(item)
   const historial = datos.prestamos.filter((p) => p.item_id === item.id && p.returned_at).slice(0, 8)
   const gastos = datos.movimientos.filter((m) => m.item_id === item.id).slice(0, 8)
   const [motivo, setMotivo] = useState('')
@@ -216,6 +220,18 @@ function Ficha({ item, member, datos, onVolver }: { item: Item; member: Member; 
     onVolver(status === 'baja' ? `«${item.name}» ya no aparece en el inventario.` : `«${item.name}»: ${status === 'reparacion' ? 'en arreglo' : 'disponible otra vez'}.`)
   }
 
+  async function ponerFoto(file: File | undefined) {
+    if (!supabase || !file) return
+    setOcupado(true)
+    let nueva: string
+    try { nueva = await fotoMaterial(file) } catch { setOcupado(false); setError('Esa foto no se puede usar. Prueba con otra.'); return }
+    const { error: e } = await supabase.from('studio_items').update({ photo_data: nueva, updated_at: new Date().toISOString() }).eq('id', item.id)
+    setOcupado(false)
+    if (e) { setError(errorMaterial(e.message)); return }
+    setError(null)
+    void datos.recargar()
+  }
+
   const p = prestamo ? plazo(prestamo.due_on, hoy) : null
   const diasHasta = diasEntre(hoy, fecha)
 
@@ -223,7 +239,7 @@ function Ficha({ item, member, datos, onVolver }: { item: Item; member: Member; 
     <section className="stack ficha">
       <button type="button" className="volver" onClick={() => onVolver()}>‹ Material</button>
       <div className={`ficha-cabecera cat-${item.category}`}>
-        <span className="ficha-icono"><Icon /></span>
+        <span className="ficha-icono">{foto ? <img src={foto} alt="" /> : <Icon />}</span>
         <div>
           <p className="eyebrow">{categoriaLabel(item.category)} · {item.owner_member_id ? `de ${datos.nombreDe(item.owner_member_id)}` : 'del colectivo'}</p>
           <h1 className="ficha-nombre">{item.name}</h1>
@@ -311,6 +327,7 @@ function Ficha({ item, member, datos, onVolver }: { item: Item; member: Member; 
 
       {puedeEditar && !prestamo && (
         <div className="ficha-gestion">
+          <label className="chip file-button">{item.has_photo ? 'Cambiar foto' : 'Poner foto'}<input type="file" accept="image/*" disabled={ocupado} onChange={(e) => void ponerFoto(e.target.files?.[0])} /></label>
           {item.status === 'reparacion'
             ? <button type="button" className="chip" disabled={ocupado} onClick={() => void cambiarEstado('disponible')}>Ya está arreglado</button>
             : !item.consumable && <button type="button" className="chip" disabled={ocupado} onClick={() => void cambiarEstado('reparacion')}>Necesita arreglo</button>}
@@ -321,7 +338,35 @@ function Ficha({ item, member, datos, onVolver }: { item: Item; member: Member; 
   )
 }
 
+/** Elegir foto: la cámara directa y, aparte, la galería (en Android y en iPhone cada una abre lo suyo). */
+function ElegirFoto({ foto, onFoto, onError }: { foto: string | null; onFoto: (foto: string | null) => void; onError: (texto: string | null) => void }) {
+  const [preparando, setPreparando] = useState(false)
+  async function elegir(input: HTMLInputElement) {
+    const file = input.files?.[0]
+    if (!file) return
+    setPreparando(true)
+    try { onFoto(await fotoMaterial(file)); onError(null) } catch { onError('Esa foto no se puede usar. Prueba con otra.') }
+    setPreparando(false)
+    // Para poder elegir otra vez la misma foto.
+    input.value = ''
+  }
+  return (
+    <div className="foto-elegir">
+      <label className={foto ? 'foto-hueco con-foto' : 'foto-hueco'}>
+        {foto ? <img src={foto} alt="Foto elegida" /> : <><IconoCamara className="foto-icono" /><span>{preparando ? 'Preparando…' : 'Hacer foto'}</span></>}
+        <input type="file" accept="image/*" capture="environment" aria-label={foto ? 'Repetir la foto' : 'Hacer foto'} onChange={(e) => void elegir(e.target)} />
+      </label>
+      <div className="foto-otras">
+        <label className="chip file-button">Galería<input type="file" accept="image/*" aria-label="Elegir de la galería" onChange={(e) => void elegir(e.target)} /></label>
+        {foto && <button type="button" className="chip" onClick={() => onFoto(null)}>Quitar foto</button>}
+      </div>
+    </div>
+  )
+}
+
+/** Alta rápida (D087): foto, nombre y a por el siguiente. El tipo y el sitio se quedan puestos de uno a otro. */
 function Nuevo({ member, onVolver }: { member: Member; onVolver: (texto?: string) => void }) {
+  const [foto, setFoto] = useState<string | null>(null)
   const [nombre, setNombre] = useState('')
   const [categoria, setCategoria] = useState<string>('sonido')
   const [descripcion, setDescripcion] = useState('')
@@ -330,59 +375,84 @@ function Nuevo({ member, onVolver }: { member: Member; onVolver: (texto?: string
   const [consumible, setConsumible] = useState(false)
   const [cant, setCant] = useState('')
   const [unidad, setUnidad] = useState('g')
+  const [detalles, setDetalles] = useState(false)
   const [ocupado, setOcupado] = useState(false)
   const [error, setError] = useState<string | null>(null)
+  const [hechos, setHechos] = useState<{ nombre: string; foto: string | null; categoria: string }[]>([])
 
   function elegirCategoria(id: string) {
     setCategoria(id)
-    if (id === 'filamento') { setConsumible(true); setUnidad('g') }
+    if (id === 'filamento') { setConsumible(true); setUnidad('g'); setDetalles(true) }
+    else if (categoria === 'filamento') setConsumible(false)
   }
 
   async function guardar(event: FormEvent) {
     event.preventDefault()
-    if (!supabase || !nombre.trim()) return
+    if (!supabase || ocupado || !nombre.trim()) return
     const n = Number(cant.replace(',', '.'))
-    if (consumible && (!Number.isFinite(n) || n < 0)) { setError('Pon cuánto hay ahora.'); return }
+    if (consumible && (!cant.trim() || !Number.isFinite(n) || n < 0)) { setDetalles(true); setError('Pon cuánto hay ahora.'); return }
     setOcupado(true)
     const { error: e } = await supabase.from('studio_items').insert({
-      name: nombre.trim(), category: categoria, description: descripcion.trim() || null, location: lugar.trim() || null,
+      name: nombre.trim(), category: categoria, description: descripcion.trim() || null, location: lugar.trim() || null, photo_data: foto,
       owner_member_id: mio ? member.id : null, consumable: consumible, quantity: consumible ? n : null, unit: consumible ? unidad : null, created_by: member.id,
     })
     setOcupado(false)
     if (e) { setError(errorMaterial(e.message)); return }
-    onVolver(`«${nombre.trim()}» ya está en el inventario.`)
+    setHechos((cur) => [{ nombre: nombre.trim(), foto, categoria }, ...cur])
+    setFoto(null); setNombre(''); setDescripcion(''); setCant(''); setError(null)
+    // Se cierra el teclado para que quede a la vista «Hacer foto».
+    if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
+    window.scrollTo(0, 0)
+  }
+
+  const terminar = () => {
+    if ((foto || nombre.trim()) && !window.confirm('Lo que tienes a medias no se ha guardado. ¿Salir?')) return
+    onVolver(hechos.length === 0 ? undefined : hechos.length === 1 ? `«${hechos[0].nombre}» ya está en el inventario.` : `${hechos.length} cosas nuevas en el inventario.`)
   }
 
   return (
     <form className="stack ficha" onSubmit={guardar}>
-      <button type="button" className="volver" onClick={() => onVolver()}>‹ Material</button>
+      <button type="button" className="volver" onClick={terminar}>‹ Material</button>
       <h1 className="titulo-grande">Añadir</h1>
-      <label>¿Qué es?<input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={80} placeholder="Ej.: Altavoz JBL grande" required autoFocus /></label>
-      <p className="ficha-label">Tipo</p>
-      <div className="baldosas cuatro material-tipos">
-        {CATEGORIAS.map((c) => {
-          const Icon = iconoDe(c.id)
-          return (
-            <button key={c.id} type="button" className={`baldosa pop ${categoria === c.id ? 'acido elegida' : 'oscura'}`} onClick={() => elegirCategoria(c.id)} aria-pressed={categoria === c.id}>
-              <Icon className="baldosa-icono" /><span className="baldosa-nombre">{c.label}</span>
-            </button>
-          )
-        })}
-      </div>
-      <label>¿Dónde se guarda?<input value={lugar} onChange={(e) => setLugar(e.target.value)} maxLength={80} placeholder="Opcional. Ej.: estudio, estantería de arriba" /></label>
-      <label>Detalles<textarea className="motivo" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} maxLength={5000} rows={2} placeholder="Opcional. Talla, cables que lleva, cómo cuidarlo…" /></label>
-      <div className="interruptores">
-        <button type="button" className={mio ? 'chip on' : 'chip'} onClick={() => setMio(!mio)} aria-pressed={mio}>{mio ? '✓ ' : ''}Es mío y lo presto</button>
-        <button type="button" className={consumible ? 'chip on' : 'chip'} onClick={() => setConsumible(!consumible)} aria-pressed={consumible}>{consumible ? '✓ ' : ''}Se gasta (filamento, pilas…)</button>
-      </div>
-      {consumible && (
-        <div className="fila-campos">
-          <label>Cuánto hay<input inputMode="decimal" value={cant} onChange={(e) => setCant(e.target.value)} placeholder="1000" /></label>
-          <label>Unidad<select value={unidad} onChange={(e) => setUnidad(e.target.value)}><option value="g">gramos</option><option value="rollos">rollos</option><option value="uds">unidades</option><option value="m">metros</option></select></label>
+      {hechos.length > 0 && (
+        <div className="alta-hechos" role="status">
+          <p><strong>{hechos.length === 1 ? '1 guardada' : `${hechos.length} guardadas`}.</strong> Última: {hechos[0].nombre}</p>
+          <div className="alta-minis" aria-hidden="true">
+            {hechos.slice(0, 6).map((h, i) => {
+              const Icon = iconoDe(h.categoria)
+              return h.foto ? <img key={hechos.length - i} src={h.foto} alt="" /> : <span key={hechos.length - i}><Icon /></span>
+            })}
+          </div>
         </div>
       )}
+      <ElegirFoto foto={foto} onFoto={setFoto} onError={setError} />
+      <label>¿Qué es?<input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={80} placeholder="Ej.: Altavoz JBL grande" enterKeyHint="done" required /></label>
+      <div className="chips material-filtros" role="group" aria-label="Tipo">
+        {CATEGORIAS.map((c) => (
+          <button key={c.id} type="button" className={categoria === c.id ? 'chip on' : 'chip'} aria-pressed={categoria === c.id} onClick={() => elegirCategoria(c.id)}>{c.label}</button>
+        ))}
+      </div>
       {error && <p role="alert" className="alert">{error}</p>}
-      <button className="button" disabled={ocupado || !nombre.trim()}>{ocupado ? 'Guardando…' : 'Añadir al inventario'}</button>
+      <button className="button" disabled={ocupado || !nombre.trim()}>{ocupado ? 'Guardando…' : 'Guardar y otra'}</button>
+      <button type="button" className="ver-todo" aria-expanded={detalles} onClick={() => setDetalles((v) => !v)}>{detalles ? 'Menos detalles' : 'Sitio, dueño y más detalles'}</button>
+      {detalles && (
+        <>
+          <label>¿Dónde se guarda?<input value={lugar} onChange={(e) => setLugar(e.target.value)} maxLength={80} placeholder="Ej.: estudio, estantería de arriba" /></label>
+          <label>Detalles<textarea className="motivo" value={descripcion} onChange={(e) => setDescripcion(e.target.value)} maxLength={5000} rows={2} placeholder="Talla, cables que lleva, cómo cuidarlo…" /></label>
+          <div className="interruptores">
+            <button type="button" className={mio ? 'chip on' : 'chip'} onClick={() => setMio(!mio)} aria-pressed={mio}>{mio ? '✓ ' : ''}Es mío y lo presto</button>
+            <button type="button" className={consumible ? 'chip on' : 'chip'} onClick={() => setConsumible(!consumible)} aria-pressed={consumible}>{consumible ? '✓ ' : ''}Se gasta (filamento, pilas…)</button>
+          </div>
+          {consumible && (
+            <div className="fila-campos">
+              <label>Cuánto hay<input inputMode="decimal" value={cant} onChange={(e) => setCant(e.target.value)} placeholder="1000" /></label>
+              <label>Unidad<select value={unidad} onChange={(e) => setUnidad(e.target.value)}><option value="g">gramos</option><option value="rollos">rollos</option><option value="uds">unidades</option><option value="m">metros</option></select></label>
+            </div>
+          )}
+          <p className="muted small sin-margen">El tipo, el sitio y el dueño se quedan puestos para la siguiente.</p>
+        </>
+      )}
+      {hechos.length > 0 && <button type="button" className="button ghost" onClick={terminar}>He terminado</button>}
     </form>
   )
 }

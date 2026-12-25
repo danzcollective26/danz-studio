@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { AGENTE_SYSTEM, contextoMiembro, extraerIdea, inicioDiaMadrid, limpiarMensaje } from '../supabase/functions/agente/logic.ts'
+import { AGENTE_SYSTEM, contextoMiembro, extraerIdea, inicioDiaMadrid, limpiarMensaje, reunionesDe } from '../supabase/functions/agente/logic.ts'
 
 test('el sistema incluye los recursos de crisis y los límites de privacidad', () => {
   assert.match(AGENTE_SYSTEM, /024/)
@@ -66,4 +66,31 @@ test('agente: el historial recorta mensajes largos y el agente no pide trozos', 
   assert.equal(recortarHistorial('hola'), 'hola')
   assert.match(recortarHistorial('x'.repeat(5000)), /recortado\]$/)
   assert.match(AGENTE_SYSTEM, /Nunca le pidas que te lo mande por partes/)
+})
+
+test('el agente sabe qué día es, tus tareas y tus reuniones', () => {
+  const hoy = new Date('2026-12-28T09:00:00Z')
+  const ctx = contextoMiembro('Ana', {}, [], [], [], [], [], {
+    hoy,
+    tareas: [{ title: 'Reservar la sala', due_on: '2026-12-26' }, { title: 'Pedir camisetas', due_on: null }],
+    reuniones: [
+      { title: 'Reunión de enero', scheduled_at: '2027-01-04T18:00:00Z', status: 'preparada', place: 'Estudio', invitees: null },
+      { title: 'Fiesta', scheduled_at: '2027-01-06T18:00:00Z', status: 'propuesta', place: null, invitees: null },
+    ],
+  })
+  assert.match(ctx, /Hoy es lunes, 28 de diciembre de 2026/)
+  assert.match(ctx, /Reservar la sala \(para el sábado, 26 de diciembre de 2026, atrasada\)/)
+  assert.match(ctx, /Pedir camisetas \(sin fecha\)/)
+  assert.match(ctx, /Reunión de enero: lunes, 4 de enero de 2027 a las 19:00 en Estudio/)
+  assert.match(ctx, /Fiesta: fecha aún en votación/)
+})
+
+test('sin tareas ni reuniones lo dice; si no se han podido leer, no afirma nada', () => {
+  assert.match(contextoMiembro('Ana', {}, [], [], [], [], [], { hoy: new Date(), tareas: [], reuniones: [] }), /No tiene tareas[^]*No tiene reuniones/)
+  assert.doesNotMatch(contextoMiembro('Ana', {}, [], [], [], []), /No tiene tareas/)
+})
+
+test('solo cuentan las reuniones a las que está citado', () => {
+  const r = (title: string, invitees: string[] | null) => ({ title, invitees, scheduled_at: '', status: 'preparada', place: null })
+  assert.deepEqual(reunionesDe([r('todos', null), r('mía', ['a', 'b']), r('de otros', ['c'])], 'a').map((x) => x.title), ['todos', 'mía'])
 })
