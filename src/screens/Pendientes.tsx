@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react'
 import { supabase, type Member } from '../supabase'
 import { Ic } from '../brand/Ic'
-import { useComunicados } from './Comunicados'
+import { useComunicados } from '../useComunicados'
 import { pendientesAlAbrir, type Destino, type Pendiente, type ReunionR } from '../domain/resumen'
 
 let cerradoEstaVez = false

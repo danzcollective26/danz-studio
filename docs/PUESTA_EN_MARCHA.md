@@ -43,6 +43,7 @@ código por privado.
 
 ## Comprobaciones
 - `npm test`: reglas de dominio.
+- `npm run test:pantallas`: abre la app en un móvil de mentira con datos inventados (`NAVEGADOR=webkit` para el motor del iPhone).
 - `npm run build`: compilación.
 - `supabase/tests/permissions.sql`: permisos con datos sintéticos (lo ejecuta la
   CI en un PostgreSQL limpio).

@@ -3,13 +3,14 @@ import { useCallback, useEffect, useState, type ReactNode } from 'react'
 import { supabase } from '../supabase'
 import { SinConexion } from '../SinConexion'
 import { Ic } from '../brand/Ic'
-import { loProximo, resumenPersonal, type Destino, type EventoR, type Fila, type LanzamientoR, type ReunionR } from '../domain/resumen'
+import { hoyMadrid } from '../domain/material'
+import { loProximo, resumenPersonal, type Destino, type EventoR, type Fila, type IdeaR, type LanzamientoR, type ReunionR } from '../domain/resumen'
 
 type Datos = {
   reuniones: ReunionR[]; votadas: string[]; confirmadas: string[]
-  eventos: EventoR[]; misEventos: string[]; lanzamientos: LanzamientoR[]
+  eventos: EventoR[]; misEventos: string[]; lanzamientos: LanzamientoR[]; porDecidir: IdeaR[]
 }
-const VACIO: Datos = { reuniones: [], votadas: [], confirmadas: [], eventos: [], misEventos: [], lanzamientos: [] }
+const VACIO: Datos = { reuniones: [], votadas: [], confirmadas: [], eventos: [], misEventos: [], lanzamientos: [], porDecidir: [] }
 
 function useDatosResumen(memberId: string) {
   const [datos, setDatos] = useState<Datos>(VACIO)
@@ -19,15 +20,16 @@ function useDatosResumen(memberId: string) {
     if (!supabase) return
     const desde = new Date(Date.now() - 3 * 3_600_000).toISOString()
     const hasta = new Date(Date.now() + 14 * 86_400_000).toISOString()
-    const [r, v, c, e, me, l] = await Promise.all([
+    const [r, v, c, e, me, l, i] = await Promise.all([
       supabase.from('studio_meetings').select('id, title, status, scheduled_at, invitees').in('status', ['propuesta', 'preparada']).limit(30),
       supabase.from('studio_meeting_votes').select('meeting_id').eq('member_id', memberId),
       supabase.from('studio_meeting_rsvps').select('meeting_id').eq('member_id', memberId),
       supabase.from('studio_events').select('id, title, starts_at').gte('starts_at', desde).lte('starts_at', hasta).order('starts_at').limit(20),
       supabase.from('studio_event_rsvps').select('event_id').eq('member_id', memberId),
       supabase.from('studio_releases').select('id, title, artist, stage, release_date').neq('stage', 'publicado').limit(100),
+      supabase.from('studio_board_items').select('id, title, decide_by').in('board_column', ['nuevas', 'debate']).lte('decide_by', hoyMadrid()).order('decide_by').limit(20),
     ])
-    const fallo = [r, v, c, e, me, l].some((x) => x.error)
+    const fallo = [r, v, c, e, me, l, i].some((x) => x.error)
     setError(fallo)
     if (fallo) return
     setDatos({
@@ -37,6 +39,7 @@ function useDatosResumen(memberId: string) {
       eventos: (e.data ?? []) as EventoR[],
       misEventos: ((me.data ?? []) as { event_id: string }[]).map((x) => x.event_id),
       lanzamientos: (l.data ?? []) as LanzamientoR[],
+      porDecidir: (i.data ?? []) as IdeaR[],
     })
     setListo(true)
   }, [memberId])
@@ -92,7 +95,7 @@ export function Resumen({ memberId, comunicados, prestamos, tareas, misiones, fa
   const semana = Date.now() + 7 * 86_400_000
   const filas = resumenPersonal({
     yo: memberId, reuniones: datos.reuniones, votadas: datos.votadas, confirmadas: datos.confirmadas,
-    comunicados, prestamos, tareas, misiones,
+    comunicados, prestamos, tareas, misiones, porDecidir: datos.porDecidir,
     eventosSinResponder: datos.eventos.filter((e) => !datos.misEventos.includes(e.id) && Date.parse(e.starts_at) < semana),
   })
   const visibles = todo ? filas : filas.slice(0, MAX_PENDIENTES)

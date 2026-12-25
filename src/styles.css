@@ -1178,3 +1178,33 @@ label.que-avisar-fila { display: flex; flex-direction: row; align-items: center;
 .entrada-marca { display: flex; flex-direction: column; align-items: center; gap: 14px; margin: 12px 0 24px; }
 .entrada-marca img:first-child { width: 96px; height: 96px; }
 .entrada-marca img:last-child { width: min(260px, 76%); height: auto; }
+
+/* ===== Alta rápida de material (D087) ===== */
+.foto-elegir { display: flex; align-items: center; gap: 14px; }
+.foto-hueco { position: relative; flex: none; width: min(48%, 190px); aspect-ratio: 1; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 8px; overflow: hidden;
+  border: 1.5px dashed var(--line-fuerte); border-radius: var(--r-m); background: var(--card); color: var(--fg); font-weight: 800; cursor: pointer; }
+.foto-hueco.con-foto { border-style: solid; }
+.foto-hueco img { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.foto-hueco input { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.foto-hueco:focus-within, .foto-otras .chip:focus-within { outline: 3px solid var(--fg); outline-offset: 3px; }
+.foto-icono { width: 46px; height: 46px; }
+.foto-otras { display: flex; flex-direction: column; align-items: flex-start; gap: 8px; }
+.chip.file-button { display: inline-flex; align-items: center; font-weight: 400; }
+.alta-hechos { padding: 12px 14px; border: 1.5px solid var(--line); border-radius: var(--r-m); background: var(--card); }
+.alta-hechos p { margin: 0 0 8px; overflow-wrap: anywhere; }
+.alta-minis { display: flex; gap: 6px; }
+.alta-minis > * { width: 44px; height: 44px; border-radius: var(--r-s); object-fit: cover; }
+.alta-minis > span { display: grid; place-items: center; border: 1px solid var(--line); }
+.alta-minis svg { width: 24px; height: 24px; }
+.ficha-icono { overflow: hidden; }
+.ficha-icono img { width: 100%; height: 100%; object-fit: cover; }
+.baldosa.con-foto { justify-content: flex-end; padding: 0; overflow: hidden; }
+.baldosa-foto { position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; }
+.baldosa.con-foto .baldosa-nombre { position: relative; width: 100%; padding: 5px 6px; background: inherit; }
+.baldosa.con-foto .baldosa-detalle { top: 0; right: 0; padding: 3px 7px; background: inherit; opacity: 1; }
+
+/* ===== Fecha para decidir una idea (D088) ===== */
+.idea-plazo { display: flex; align-items: center; gap: 6px; margin: 0; font-size: .85rem; font-weight: 700; }
+.idea-abrir .idea-plazo { margin-top: 10px; }
+.idea-plazo.toca { color: var(--naranja); }
+.decidir-dia { max-width: 220px; }

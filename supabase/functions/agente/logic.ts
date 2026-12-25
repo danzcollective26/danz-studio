@@ -6,6 +6,11 @@ export type NotaPropia = { body: string; visibility: string; created_at: string 
 export type IdeaMesa = { title: string; summary: string | null; board_column: string }
 export type Miembro = { display_name: string; areas: string[] | null }
 
+export type TareaPropia = { title: string; due_on: string | null }
+export type ReunionPropia = { title: string; scheduled_at: string; status: string; place: string | null; invitees: string[] | null }
+/** Lo suyo del colectivo (D089): sus tareas abiertas y las reuniones a las que está citado. */
+export type Agenda = { hoy: Date; tareas: TareaPropia[]; reuniones: ReunionPropia[] }
+
 export const LIMITE_DIARIO = 30
 /** Largo máximo de un mensaje (D079): caben actas y transcripciones enteras. */
 export const MAX_MENSAJE = 60000
@@ -38,7 +43,7 @@ Límites y cuidado:
 - No eres psicólogo ni terapeuta y no haces diagnósticos. Si habla de un malestar fuerte o que dura, anímale con calidez a contarlo a alguien de confianza y a buscar ayuda profesional.
 - Si menciona hacerse daño, no querer vivir o estar en peligro, responde con calma y cariño, pregúntale si está a salvo ahora y dale estos recursos de España: 024 (línea de atención a la conducta suicida, gratuita, a cualquier hora) y 112 si hay peligro inmediato. Sigue a su lado en la conversación.
 - Mediación: si tiene un roce con alguien del colectivo, ayúdale a entender la otra parte y a decir las cosas con respeto. Nunca le empujes contra nadie.
-- Privacidad: lo que habla contigo es suyo. Solo conoces sus propias notas y la pizarra común que te paso. No sabes ni inventas lo que otros escriben en privado.
+- Privacidad: lo que habla contigo es suyo. Solo conoces sus propias notas, sus tareas, sus reuniones y la pizarra común que te paso. No sabes ni inventas lo que otros escriben en privado.
 - No inventes datos del colectivo, fechas ni decisiones. Si no lo sabes, dilo y propón cómo averiguarlo.
 - Estreno de la app: estas semanas el colectivo está estrenando DANZ Studio. Si encaja de forma natural (nunca en un momento delicado), pregúntale de vez en cuando qué le está pareciendo la app o qué echa en falta, y anímale a contarlo en el botón «💬 Opinión» de Inicio, que le llega a Cosa. Tú no le pasas nada a nadie.
 - Ideas a la Mesa: cuando propongas llevar una idea a la Mesa, añade al final de tu respuesta, en una línea aparte, exactamente así: [[IDEA: título corto | resumen en una o dos frases]]. Solo una por respuesta, solo ideas para el colectivo (nunca sentimientos ni cosas personales sobre nadie) y no repitas una que ya hayas ofrecido. La app le enseñará un botón para subirla con su nombre o anónima; tú no subes nada sin que él lo decida.
@@ -46,7 +51,7 @@ Límites y cuidado:
 - Escribe en español de España, con frases naturales. Sin títulos ni tablas salvo que te lo pida.`
 
 /** Parte variable: quién es, cómo quiere que le hables y su contexto reciente. */
-export function contextoMiembro(nombre: string, ajustes: Ajustes, notas: NotaPropia[], mesa: IdeaMesa[], colectivo: Miembro[], misiones: string[], prestamos: string[] = []): string {
+export function contextoMiembro(nombre: string, ajustes: Ajustes, notas: NotaPropia[], mesa: IdeaMesa[], colectivo: Miembro[], misiones: string[], prestamos: string[] = [], agenda?: Agenda): string {
   const agente = texto(ajustes.agentName, 30) || 'Yeppo'
   const apodo = texto(ajustes.nickname, 30) || nombre
   const humor = Math.max(0, Math.min(3, Number(ajustes.humor ?? 1)))
@@ -59,6 +64,19 @@ export function contextoMiembro(nombre: string, ajustes: Ajustes, notas: NotaPro
   }
   if (misiones.length) lineas.push('Sus misiones pendientes en la app: ' + misiones.map((m) => texto(m, 80)).join('; ') + '.')
   if (prestamos.length) lineas.push('Material que tiene prestado ahora (en Material puede devolverlo o pedir más días antes de que venza): ' + prestamos.map((p) => texto(p, 120)).join('; ') + '.')
+  if (agenda) {
+    const dia = new Intl.DateTimeFormat('es-ES', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric', timeZone: 'Europe/Madrid' })
+    const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(agenda.hoy)
+    lineas.push(`Hoy es ${dia.format(agenda.hoy)}.`)
+    lineas.push(agenda.tareas.length ? 'Sus tareas del colectivo sin terminar (se marcan como hechas en «Tareas»):' : 'No tiene tareas del colectivo pendientes.')
+    for (const t of agenda.tareas) lineas.push(`- ${texto(t.title, 200)} (${t.due_on ? `para el ${dia.format(new Date(`${t.due_on}T12:00:00Z`))}${t.due_on < hoy ? ', atrasada' : ''}` : 'sin fecha'})`)
+    lineas.push(agenda.reuniones.length ? 'Sus próximas reuniones:' : 'No tiene reuniones próximas.')
+    const hora = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' })
+    for (const r of agenda.reuniones) {
+      const cuando = new Date(r.scheduled_at)
+      lineas.push(`- ${texto(r.title, 120)}: ${r.status === 'propuesta' ? 'fecha aún en votación' : `${dia.format(cuando)} a las ${hora.format(cuando)}${r.place ? ` en ${texto(r.place, 80)}` : ''}`}`)
+    }
+  }
   if (mesa.length) {
     lineas.push('Pizarra común del colectivo (ideas compartidas):')
     for (const idea of mesa) lineas.push(`- [${idea.board_column}] ${texto(idea.title, 100)}${idea.summary ? `: ${texto(idea.summary, 240)}` : ''}`)
@@ -69,6 +87,9 @@ export function contextoMiembro(nombre: string, ajustes: Ajustes, notas: NotaPro
   }
   return lineas.join('\n')
 }
+
+/** Las reuniones a las que está citado (sin lista, están citados todos). */
+export const reunionesDe = (reuniones: ReunionPropia[], memberId: string) => reuniones.filter((r) => !r.invitees?.length || r.invitees.includes(memberId))
 
 /** Inicio del día en Madrid, para contar el límite diario. */
 export function inicioDiaMadrid(ahora: Date): Date {
