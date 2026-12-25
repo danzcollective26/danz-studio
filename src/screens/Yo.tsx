@@ -44,7 +44,7 @@ export function Yo({ member, onVolver, onOpinion }: { member: Member; onVolver: 
         <span aria-hidden="true"><Ic n="bocadillo" /></span>
         <span><strong>¿Qué te parece la app?</strong><span className="muted small"> Cuéntaselo a Cosa en un momento.</span></span>
       </button>
-      {member.role === 'admin' && <Estreno />}
+      {member.role === 'admin' && <Estreno yo={member.id} />}
 
       <form className="card stack" onSubmit={submit} aria-busy={!ready}>
         <h2>Tu agente personal</h2>
