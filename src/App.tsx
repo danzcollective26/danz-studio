@@ -14,6 +14,7 @@ import { Reuniones } from './screens/Reuniones'
 import { Comunicados } from './screens/Comunicados'
 import { Contactos } from './screens/Contactos'
 import { Agenda } from './screens/Agenda'
+import { Tareas } from './screens/Tareas'
 import { Sello } from './screens/Sello'
 import { Carta } from './screens/Carta'
 import { Guia, contarGuia, guiaVista } from './screens/Guia'
@@ -34,7 +35,7 @@ const TABS = [
   { id: 'agente', label: 'Agente', Icon: IconoDebate },
 ] as const
 // Cinco pestañas en la barra. «Yo» se abre desde tu cara en Inicio; el resto, desde Inicio o la Mesa.
-const SECUNDARIAS = ['yo', 'reuniones', 'comunicados', 'contactos', 'agenda', 'sello', 'llamada'] as const
+const SECUNDARIAS = ['yo', 'reuniones', 'comunicados', 'contactos', 'agenda', 'sello', 'llamada', 'tareas'] as const
 export type Tab = (typeof TABS)[number]['id'] | (typeof SECUNDARIAS)[number]
 export type NotaModo = 'nueva' | 'dictar' | null
 
@@ -219,6 +220,7 @@ export function App() {
         {tab === 'llamada' && <Llamada member={member} onVolver={() => go('inicio')} />}
         {tab === 'notas' && <Notas key={notaModo ?? 'lista'} member={member} startNew={notaModo !== null} startDictation={notaModo === 'dictar'} />}
         {tab === 'mesa' && <Mesa member={member} onReuniones={(id) => { setReunionId(id ?? null); go('reuniones') }} onLlamada={() => go('llamada')} inicial={ideaId} />}
+        {tab === 'tareas' && <Tareas member={member} onVolver={() => go('inicio')} />}
         {tab === 'sello' && <Sello member={member} onVolver={() => go('inicio')} />}
         {tab === 'agenda' && <Agenda member={member} onVolver={() => go('inicio')} onReuniones={() => { setReunionId(null); go('reuniones') }} onSello={() => go('sello')} />}
         {tab === 'contactos' && <Contactos member={member} onVolver={() => go('inicio')} />}

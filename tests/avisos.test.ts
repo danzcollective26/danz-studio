@@ -25,7 +25,7 @@ test('la reunión avisa a todos con la hora de Madrid', () => {
 test('las misiones nuevas se agrupan en un aviso por persona', () => {
   const avisos = avisosMisiones([{ member_id: 'a', title: 'Uno' }, { member_id: 'a', title: 'Dos' }, { member_id: 'b', title: 'Tres' }])
   assert.equal(avisos.length, 2)
-  assert.equal(avisos[0].title, 'Tienes 2 misiones nuevas')
+  assert.equal(avisos[0].title, 'Te tocan 2 cosas nuevas')
   assert.equal(avisos[1].body, 'Tres')
 })
 

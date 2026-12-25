@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase, type Member } from '../supabase'
+import { TareasDeReunion } from './Tareas'
 import { Ic, type NombreIcono } from '../brand/Ic'
 import {
   HORAS_CITA, MAX_FECHAS, aLocal, desdeLocal, diaLargo, duracionReal, errorReunion, fechaHora, hora, minutosTotales, nombreMes,
@@ -1009,7 +1010,7 @@ function Sala({ member, base, datos, error, setError }: DetalleProps) {
               </select>
               <input type="date" value={para} min={hoyMadrid()} onChange={(e) => setPara(e.target.value)} aria-label="Para cuándo (opcional)" />
             </div>
-            <button className="button ghost" disabled={ocupado || texto.trim().length < 3}>Apuntar y enviarle la misión</button>
+            <button className="button ghost" disabled={ocupado || texto.trim().length < 3}>Apuntar la tarea</button>
           </form>
           <div className="fila-botones">
             <button type="button" className="button" disabled={ocupado} onClick={() => void siguiente('hablado')}>Hecho, siguiente</button>
@@ -1049,7 +1050,7 @@ function Sala({ member, base, datos, error, setError }: DetalleProps) {
   )
 }
 
-function Acta({ base, datos, onVolver }: DetalleProps) {
+function Acta({ member, base, datos, onVolver }: DetalleProps) {
   const { reunion, puntos, acuerdos, presencias } = datos
   const [copiado, setCopiado] = useState(false)
   const [movidas, setMovidas] = useState<Record<string, string>>({})
@@ -1080,6 +1081,7 @@ function Acta({ base, datos, onVolver }: DetalleProps) {
         <button type="button" className="button ghost" onClick={() => void copiar()}>{copiado ? 'Copiada ✓' : 'Copiar'}</button>
       </div>
       <pre className="acta-texto">{texto}</pre>
+      <TareasDeReunion reunion={reunion.id} member={member} version={reunion.ai_minutes_at} />
       {conIdea.length > 0 && (
         <div className="seccion">
           <h2 className="seccion-titulo sin-margen">¿Movemos las ideas en la mesa?</h2>

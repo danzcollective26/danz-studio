@@ -393,7 +393,7 @@ reset role;
 
 -- El acuerdo llega a C como misión, y C la ve.
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
-select pg_temp.check((select count(*) from public.studio_tasks where title = 'Reservar equipo de sonido') = 1, 'C recibe la misión del acuerdo');
+select pg_temp.check((select count(*) from public.studio_shared_tasks where title = 'Reservar equipo de sonido') = 1, 'C recibe la tarea del acuerdo');
 select pg_temp.check((select count(*) from public.studio_meeting_actions) = 1, 'C ve los acuerdos');
 reset role;
 
@@ -845,6 +845,67 @@ exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
 reset role;
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
 select pg_temp.check((select count(*) = 0 from public.studio_google_accounts), 'no ve el correo de otro miembro');
+reset role;
+
+-- Tareas del colectivo (D086): el colectivo las ve y las cambia; el VIP no; nadie firma por otro.
+create temp table tarea(id uuid);
+grant all on tarea to authenticated;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+with t as (insert into public.studio_shared_tasks(title, owner_member_id, due_on, created_by)
+  values ('Reservar la sala', '10000000-0000-0000-0000-00000000000b', current_date + 3, '10000000-0000-0000-0000-00000000000c') returning id)
+insert into tarea select id from t;
+do $$ begin
+  insert into public.studio_shared_tasks(title, created_by) values ('En nombre de otro', '10000000-0000-0000-0000-00000000000b');
+  raise exception 'FALLO: creó una tarea en nombre de otro';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  insert into public.studio_shared_tasks(title, owner_member_id, created_by) values ('Para un VIP', '10000000-0000-0000-0000-00000000000f', '10000000-0000-0000-0000-00000000000c');
+  raise exception 'FALLO: encargó una tarea a un VIP';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  insert into public.studio_shared_tasks(title, source, created_by) values ('Falsa del acta', 'acta', '10000000-0000-0000-0000-00000000000c');
+  raise exception 'FALLO: hizo pasar una tarea por una del acta';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+update public.studio_shared_tasks set done_at = '2020-01-01' where id = (select id from tarea);
+select pg_temp.check((select done_by = '10000000-0000-0000-0000-00000000000b' and done_at > now() - interval '1 hour' and touched from public.studio_shared_tasks where id = (select id from tarea)), 'al terminarla queda quién y cuándo de verdad');
+update public.studio_shared_tasks set done_at = null where id = (select id from tarea);
+select pg_temp.check((select done_by is null and done_at is null from public.studio_shared_tasks where id = (select id from tarea)), 'se puede volver a abrir');
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
+select pg_temp.check((select count(*) = 0 from public.studio_shared_tasks), 'el VIP no ve las tareas');
+do $$ begin
+  insert into public.studio_shared_tasks(title, created_by) values ('Soy VIP', '10000000-0000-0000-0000-00000000000f');
+  raise exception 'FALLO: el VIP creó una tarea';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+-- Un tercero no la borra; su responsable sí.
+insert into public.studio_shared_tasks(title, owner_member_id, created_by) values ('De la admin para B', '10000000-0000-0000-0000-00000000000b', '10000000-0000-0000-0000-00000000000a');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+delete from public.studio_shared_tasks where title = 'De la admin para B';
+reset role;
+select pg_temp.check((select count(*) = 1 from public.studio_shared_tasks where title = 'De la admin para B'), 'un tercero no borra la tarea');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+delete from public.studio_shared_tasks where title = 'De la admin para B';
+reset role;
+select pg_temp.check((select count(*) = 0 from public.studio_shared_tasks where title = 'De la admin para B'), 'su responsable sí la borra');
+-- Un acuerdo de reunión crea la tarea y, al quitarlo, se va con él.
+create temp table acuerdo(meeting uuid, id uuid);
+grant all on acuerdo to authenticated;
+insert into acuerdo(meeting) select id from public.studio_meetings where status <> 'cerrada' limit 1;
+select pg_temp.check((select count(*) = 1 from acuerdo), 'hay una reunión abierta para la prueba');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000c');
+update acuerdo set id = public.studio_meeting_add_action(meeting, null, 'Llamar al técnico', '10000000-0000-0000-0000-00000000000b', null);
+select pg_temp.check((select count(*) = 1 from public.studio_shared_tasks where title = 'Llamar al técnico' and source = 'acuerdo' and meeting_id = (select meeting from acuerdo)), 'el acuerdo crea la tarea');
+select public.studio_meeting_remove_action((select id from acuerdo));
+select pg_temp.check((select count(*) = 0 from public.studio_shared_tasks where title = 'Llamar al técnico'), 'quitar el acuerdo quita la tarea');
+-- Portada: solo imágenes pequeñas.
+do $$ begin
+  insert into public.studio_releases(title, artist, cover_data, created_by) values ('Mala', 'X', 'javascript:alert(1)', '10000000-0000-0000-0000-00000000000c');
+  raise exception 'FALLO: aceptó una portada que no es imagen';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+insert into public.studio_releases(title, artist, cover_data, created_by) values ('Con portada', 'X', 'data:image/jpeg;base64,AAAA', '10000000-0000-0000-0000-00000000000c');
 reset role;
 
 rollback;

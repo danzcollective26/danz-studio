@@ -16,12 +16,13 @@ type Prefs = Record<string, boolean>
 const OPCIONES: { id: string; label: string; detalle: string; serie: boolean }[] = [
   { id: 'empieza', label: 'Empieza una reunión', detalle: 'Para entrar desde casa', serie: true },
   { id: 'recordatorios', label: 'Recordatorios de reuniones', detalle: 'Votar fecha, confirmar asistencia y el mismo día', serie: true },
+  { id: 'semana', label: 'Tu semana', detalle: 'Los lunes: tus tareas y lo que viene', serie: true },
   { id: 'eventos', label: 'Eventos del día', detalle: 'Fiestas, bolos, sesiones…', serie: true },
   { id: 'lanzamientos', label: 'Lanzamientos del sello', detalle: 'Los recordatorios de los que te tocan', serie: true },
   { id: 'comunicados', label: 'Comunicados importantes', detalle: 'Los marcados importantes o que piden respuesta', serie: true },
   { id: 'comunicados_todos', label: 'Todos los comunicados', detalle: 'También los normales', serie: false },
   { id: 'material', label: 'Material prestado', detalle: 'El día antes de devolver y si te retrasas', serie: false },
-  { id: 'misiones', label: 'Misiones nuevas', detalle: 'Cuando te toca algo', serie: false },
+  { id: 'misiones', label: 'Misiones y tareas nuevas', detalle: 'Cuando te toca algo', serie: false },
   { id: 'hilos', label: 'Respuestas en tus ideas', detalle: 'Cuando alguien comenta en la Mesa', serie: false },
   { id: 'llamadas', label: 'Llamadas del colectivo', detalle: 'Cuando alguien abre una llamada', serie: false },
 ]

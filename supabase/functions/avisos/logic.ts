@@ -45,7 +45,7 @@ export function avisosMisiones(misiones: MisionNueva[]): Aviso[] {
   for (const m of misiones) porMiembro.set(m.member_id, [...(porMiembro.get(m.member_id) ?? []), m.title])
   return [...porMiembro.entries()].map(([member_id, titulos]) => ({
     member_id,
-    title: titulos.length === 1 ? 'Tienes una misión nueva' : `Tienes ${titulos.length} misiones nuevas`,
+    title: titulos.length === 1 ? 'Te toca algo nuevo' : `Te tocan ${titulos.length} cosas nuevas`,
     body: titulos.length === 1 ? titulos[0] : titulos.slice(0, 3).join(' · '),
     url: '/?pestana=inicio',
     tag: 'misiones',
@@ -157,10 +157,10 @@ export function avisosVotar(r: { id: string; title: string }, faltan: string[]):
 // ——— Qué avisa a quién (D070) ———
 // La votación de fecha y la fecha fijada de una reunión llegan siempre a todos. El resto, cada uno decide
 // en Yo; de serie solo lo importante (empieza la reunión, recordatorios, eventos y comunicados importantes).
-export type Categoria = 'siempre' | 'empieza' | 'recordatorios' | 'eventos' | 'lanzamientos' | 'comunicados' | 'comunicados_todos' | 'material' | 'misiones' | 'hilos' | 'llamadas'
+export type Categoria = 'siempre' | 'empieza' | 'recordatorios' | 'semana' | 'eventos' | 'lanzamientos' | 'comunicados' | 'comunicados_todos' | 'material' | 'misiones' | 'hilos' | 'llamadas'
 export type Preferencias = Partial<Record<Exclude<Categoria, 'siempre'>, boolean>>
 export const PREFERENCIAS_DE_SERIE: Required<Preferencias> = {
-  empieza: true, recordatorios: true, eventos: true, lanzamientos: true, comunicados: true,
+  empieza: true, recordatorios: true, semana: true, eventos: true, lanzamientos: true, comunicados: true,
   comunicados_todos: false, material: false, misiones: false, hilos: false, llamadas: false,
 }
 
@@ -172,6 +172,7 @@ export function categoria(tag: string): Categoria {
   if (tag.startsWith('reunion-propuesta-') || tag.startsWith('reunion-fijada-') || tag === 'prueba' || tag === 'estreno') return 'siempre'
   if (tag.startsWith('reunion-empieza-')) return 'empieza'
   if (tag.startsWith('votar-') || tag.startsWith('confirmar-') || tag.startsWith('reunion-')) return 'recordatorios'
+  if (tag.startsWith('semana-')) return 'semana'
   if (tag.startsWith('evento-')) return 'eventos'
   if (tag.startsWith('lanzamiento-')) return 'lanzamientos'
   if (tag.startsWith('comunicado-normal-')) return 'comunicados_todos'
@@ -245,4 +246,29 @@ export function avisosLanzamiento(l: LanzamientoAviso, hoy: string, destinatario
   return mensajes.flatMap((m) => destinatarios.map((member_id) => ({
     member_id, title: m.title.slice(0, 120), body: m.body, url: `/?pestana=sello&id=${l.id}`, tag: `lanzamiento-${l.id}-${m.tipo}`,
   })))
+}
+
+// ——— Tu semana (D086): los lunes, tus tareas y lo que viene ———
+export type TareaSemana = { title: string; owner_member_id: string | null; due_on: string | null }
+export type CosaSemana = { title: string; dia: string }
+
+export const esLunes = (hoy: string) => new Date(`${hoy}T12:00:00Z`).getUTCDay() === 1
+
+/** Un aviso por persona con sus tareas (lo atrasado y lo que vence antes, primero) y lo de la semana. Nada si no hay nada. */
+export function avisosSemana(hoy: string, miembros: string[], tareas: TareaSemana[], cosas: CosaSemana[]): Aviso[] {
+  const nombreDia = (f: string) => new Intl.DateTimeFormat('es-ES', { weekday: 'long', timeZone: 'UTC' }).format(new Date(`${f}T12:00:00Z`))
+  const semana = [...cosas].sort((a, b) => a.dia.localeCompare(b.dia)).slice(0, 3).map((c) => `${c.title} (${nombreDia(c.dia)})`).join(' · ')
+  return miembros.flatMap((member_id) => {
+    const mias = tareas.filter((t) => t.owner_member_id === member_id).sort((a, b) => (a.due_on ?? '9999').localeCompare(b.due_on ?? '9999'))
+    if (!mias.length && !semana) return []
+    const cuando = (t: TareaSemana) => (!t.due_on ? '' : t.due_on < hoy ? ' (atrasada)' : diasEntre(hoy, t.due_on) < 7 ? ` (${nombreDia(t.due_on)})` : '')
+    const lista = mias.slice(0, 3).map((t) => `${t.title.length > 50 ? `${t.title.slice(0, 49)}…` : t.title}${cuando(t)}`).join(' · ')
+    return [{
+      member_id,
+      title: mias.length ? `Tu semana: ${mias.length} ${mias.length === 1 ? 'tarea' : 'tareas'}` : 'Esta semana en DANZ',
+      body: [lista, semana && (mias.length ? `Esta semana: ${semana}` : semana)].filter(Boolean).join('. '),
+      url: mias.length ? '/?pestana=tareas' : '/?pestana=agenda',
+      tag: `semana-${hoy}`,
+    }]
+  })
 }

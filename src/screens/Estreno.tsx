@@ -9,7 +9,7 @@ type Opinion = { id: string; kind: 'opinion' | 'error'; body: string; screen: st
 
 const NOMBRES: Record<string, string> = {
   inicio: 'Inicio', notas: 'Notas', mesa: 'Mesa', material: 'Material', agente: 'Agente', yo: 'Yo', reuniones: 'Reuniones',
-  comunicados: 'Comunicados', contactos: 'Contactos', agenda: 'Agenda', sello: 'Sello', llamada: 'Llamada', carta: 'Carta', guia: 'Guía',
+  comunicados: 'Comunicados', contactos: 'Contactos', agenda: 'Agenda', sello: 'Sello', llamada: 'Llamada', tareas: 'Tareas', carta: 'Carta', guia: 'Guía',
 }
 const CARA: Record<string, string> = { bien: '😍', regular: '🤔', mal: '😵‍💫' }
 

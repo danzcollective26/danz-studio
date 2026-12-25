@@ -3,7 +3,7 @@
 
 import type { NombreIcono } from '../brand/Ic'
 
-export type Destino = { tab: 'reuniones' | 'comunicados' | 'material' | 'agenda' | 'mesa' | 'sello' | 'mision'; id?: string }
+export type Destino = { tab: 'reuniones' | 'comunicados' | 'material' | 'agenda' | 'mesa' | 'sello' | 'mision' | 'tareas'; id?: string }
 export type Fila = { clave: string; icono: NombreIcono; texto: string; detalle?: string; urgente?: boolean; destino: Destino }
 
 export type ReunionR = { id: string; title: string; status: string; scheduled_at: string; invitees: string[] | null }
@@ -24,6 +24,7 @@ export function resumenPersonal(d: {
   comunicados: { total: number; importantes: number; primero?: string }
   prestamos: { total: number; vencidos: number; primero?: string }
   eventosSinResponder: EventoR[]
+  tareas: { total: number; urgentes: number; primera?: string; plazo?: string }
   misiones: { pendientes: number; primera?: { id: string; title: string } }
 }): Fila[] {
   const ahora = d.ahora ?? Date.now()
@@ -41,6 +42,14 @@ export function resumenPersonal(d: {
       texto: d.comunicados.total === 1 ? `Comunicado: ${d.comunicados.primero ?? 'sin leer'}` : `${d.comunicados.total} comunicados sin leer`,
       detalle: d.comunicados.importantes ? `${d.comunicados.importantes} importante${d.comunicados.importantes > 1 ? 's' : ''}` : undefined,
       urgente: d.comunicados.importantes > 0, destino: { tab: 'comunicados' },
+    })
+  }
+  if (d.tareas.total) {
+    filas.push({
+      clave: 'tareas', icono: 'tareas',
+      texto: d.tareas.total === 1 ? `Tarea: ${d.tareas.primera ?? ''}` : `Tienes ${d.tareas.total} tareas`,
+      detalle: d.tareas.total === 1 ? d.tareas.plazo : d.tareas.urgentes ? `${d.tareas.urgentes} para hoy o ${d.tareas.urgentes === 1 ? 'atrasada' : 'atrasadas'}` : `La primera: ${d.tareas.primera ?? ''}`,
+      urgente: d.tareas.urgentes > 0, destino: { tab: 'tareas' },
     })
   }
   if (d.prestamos.total) {

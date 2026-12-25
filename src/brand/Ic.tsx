@@ -9,7 +9,7 @@ const ICONOS = {
   enlace: I.IconoEnlace, estrella: I.IconoEstrella, fiesta: I.IconoFiesta, foto: I.IconoFoto, gente: I.IconoGente, impresora: I.IconoImpresora,
   lupa: I.IconoLupa, mano: I.IconoMano, megafono: I.IconoMegafono, micro: I.IconoMicro, movil: I.IconoMovil, nota: I.IconoNota,
   ojo: I.IconoOjo, pausa: I.IconoPausa, pizarra: I.IconoPizarra, quizas: I.IconoQuizas, reloj: I.IconoReloj, senal: I.IconoSenal,
-  sinver: I.IconoSinVer, video: I.IconoVideo, vinilo: I.IconoVinilo, voto: I.IconoVoto,
+  sinver: I.IconoSinVer, tareas: I.IconoTareas, video: I.IconoVideo, vinilo: I.IconoVinilo, voto: I.IconoVoto,
 }
 export type NombreIcono = keyof typeof ICONOS
 

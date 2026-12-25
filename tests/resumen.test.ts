@@ -28,9 +28,10 @@ test('resumen personal: lo urgente primero y solo reuniones a las que estás cit
     votadas: [], confirmadas: ['r4'],
     comunicados: { total: 0, importantes: 0 },
     prestamos: { total: 1, vencidos: 0, primero: 'JBL' },
+    tareas: { total: 2, urgentes: 1, primera: 'Sala', plazo: 'Hoy' },
     eventosSinResponder: [], misiones: { pendientes: 2, primera: { id: 't1', title: 'Foto' } },
   })
-  assert.deepEqual(filas.map((f) => f.clave), ['votar-r1', 'confirmar-r3', 'material', 'misiones'])
+  assert.deepEqual(filas.map((f) => f.clave), ['votar-r1', 'confirmar-r3', 'tareas', 'material', 'misiones'])
   assert.equal(filas[0].destino.id, 'r1')
 })
 

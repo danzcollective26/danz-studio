@@ -170,3 +170,6 @@ export const IconoBrillo = ({ className }: P) => (
 export const IconoDescargar = ({ className }: P) => (
   <svg {...base} className={className}><path d="M24 6v24M15 22l9 8 9-8" /><path d="M8 32v10h32V32" /></svg>
 )
+export const IconoTareas = ({ className }: P) => (
+  <svg {...base} className={className}><path d="M7 13l4 4 7-8M7 32l4 4 7-8" /><path d="M25 13h16M25 32h16" /></svg>
+)

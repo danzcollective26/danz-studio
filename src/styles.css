@@ -1153,3 +1153,23 @@ label.que-avisar-fila { display: flex; flex-direction: row; align-items: center;
 .button.pequeno, .prestamo-devolver, .agente-ajustes, .agente-micro, .agente-enviar, .agente-borrar, .orden-controles .chip { min-height: 44px; min-width: 44px; }
 .volver, .link, .enlace-suave, .guia-saltar, .ver-todo, .agente-borrar { display: inline-flex; align-items: center; }
 .avatar { width: 44px; height: 44px; flex: none; }
+
+/* ===== Tareas del colectivo y portada real (D086) ===== */
+.tareas-c { list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 8px; }
+.tarea-c { border: 1.5px solid var(--line); border-radius: var(--r-m); background: var(--card); padding: 6px 12px 6px 4px; }
+.tarea-c.tarde { border-color: var(--danger); }
+.tarea-c.hoy { border-color: var(--naranja); }
+.tarea-c-fila { display: flex; align-items: center; gap: 4px; }
+.tarea-c-check { flex: none; width: 48px; height: 48px; display: grid; place-items: center; background: none; border: 0; cursor: pointer; }
+.tarea-c .tarea-check { display: grid; place-items: center; }
+.tarea-c.hecha .tarea-check { background: var(--acid); border-color: var(--acid); color: var(--bg); }
+.tarea-c-abrir { flex: 1; min-width: 0; min-height: 48px; padding: 6px 0; display: flex; flex-direction: column; justify-content: center; gap: 2px; background: none; border: 0; color: var(--fg); font: inherit; text-align: left; cursor: pointer; }
+.tarea-c-abrir strong { overflow-wrap: anywhere; line-height: 1.25; }
+.tarea-c.hecha strong { font-weight: 400; color: var(--muted); text-decoration: line-through; }
+.tarea-c-datos { display: flex; flex-wrap: wrap; column-gap: 12px; color: var(--muted); font-size: .82rem; }
+.tarea-c.tarde .tarea-c-plazo { color: var(--danger); font-weight: 700; }
+.tarea-c.hoy .tarea-c-plazo { color: var(--naranja); font-weight: 700; }
+.tarea-c-editar { display: flex; flex-direction: column; gap: 12px; padding: 8px 0 8px 10px; }
+.portada-real { display: block; object-fit: cover; }
+.portada-elegir { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; }
+.portada-elegir img { width: 96px; height: 96px; border-radius: var(--r-m); }

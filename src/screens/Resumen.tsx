@@ -68,10 +68,11 @@ function Filas({ filas, onIr }: { filas: Fila[]; onIr: (d: Destino) => void }) {
 }
 
 /** Lo pendiente, el botón de apuntar (`children`) y lo próximo: todo en una pantalla (D085). */
-export function Resumen({ memberId, comunicados, prestamos, misiones, fallo = false, onReintentar, onIr, children }: {
+export function Resumen({ memberId, comunicados, prestamos, tareas, misiones, fallo = false, onReintentar, onIr, children }: {
   memberId: string
   comunicados: { total: number; importantes: number; primero?: string }
   prestamos: { total: number; vencidos: number; primero?: string }
+  tareas: { total: number; urgentes: number; primera?: string; plazo?: string }
   misiones: { pendientes: number; primera?: { id: string; title: string } }
   /** Algo de lo que llega de Inicio (comunicados, préstamos) no se ha podido cargar. */
   fallo?: boolean
@@ -91,7 +92,7 @@ export function Resumen({ memberId, comunicados, prestamos, misiones, fallo = fa
   const semana = Date.now() + 7 * 86_400_000
   const filas = resumenPersonal({
     yo: memberId, reuniones: datos.reuniones, votadas: datos.votadas, confirmadas: datos.confirmadas,
-    comunicados, prestamos, misiones,
+    comunicados, prestamos, tareas, misiones,
     eventosSinResponder: datos.eventos.filter((e) => !datos.misEventos.includes(e.id) && Date.parse(e.starts_at) < semana),
   })
   const visibles = todo ? filas : filas.slice(0, MAX_PENDIENTES)

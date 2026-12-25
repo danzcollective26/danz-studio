@@ -242,7 +242,7 @@ export function Escuchar({ reunion, onActa }: { reunion: Reunion; onActa?: () =>
 
   /** Fin de la reunión: deja de escuchar, espera al último trozo, saca el acta y la lleva a la Mesa. */
   async function fin() {
-    if (!window.confirm('¿Fin de la reunión? Se deja de escuchar, se hace el acta y se lleva a la Mesa.')) return
+    if (!window.confirm('¿Fin de la reunión? Se deja de escuchar, se cierra, se hace el acta con sus tareas y se lleva a la Mesa.')) return
     setHecho(null)
     if (sigue.current) { setTerminando('Pasando a texto lo último que se ha dicho…'); parar() }
     await new Promise((r) => window.setTimeout(r, 1500))
@@ -256,10 +256,16 @@ export function Escuchar({ reunion, onActa }: { reunion: Reunion; onActa?: () =>
     setTerminando('El agente está escribiendo el acta…')
     const ok = await sacarActa()
     if (!ok) { setTerminando(null); return }
+    // Si alguien ya la había cerrado, no pasa nada: el acta está hecha igual.
+    if (supabase && reunion.status !== 'cerrada') {
+      const { error } = await supabase.rpc('studio_meeting_close', { p_meeting: reunion.id, p_summary: null })
+      if (error && !error.message.includes('not_open')) setAviso('El acta está hecha, pero la reunión no se ha podido cerrar. Ciérrala abajo.')
+    }
     setTerminando('Llevando el acta a la Mesa…')
     const enviado = await llevarAMesa()
     setTerminando(null)
-    if (enviado) setHecho('Listo: el acta está abajo y ya está en la Mesa. El agente la ordenará en ideas en unos minutos.')
+    if (enviado) setHecho('Listo: reunión cerrada, acta en la Mesa y tareas repartidas abajo. Repasad quién lleva cada una.')
+    onActa?.()
   }
 
   const escuchadoMin = trozos.length > 1 ? Math.max(1, Math.round((Date.parse(trozos[trozos.length - 1].created_at) - Date.parse(trozos[0].created_at)) / 60_000)) : trozos.length ? 1 : 0

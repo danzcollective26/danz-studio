@@ -7,7 +7,8 @@ import { InstallButton } from '../pwa/InstallButton'
 import type { useWelcome } from '../useWelcome'
 import type { NotaModo, Tab } from '../App'
 import { DANZ_APP_URL } from '../config'
-import { plazo } from '../domain/material'
+import { hoyMadrid, plazo } from '../domain/material'
+import { resumenTareas } from '../domain/tareas'
 import { Tarea } from './Tarea'
 import { useLlamadas, enlaceSala } from './Llamada'
 import { useComunicados } from './Comunicados'
@@ -18,7 +19,7 @@ import { FichaReunion, useReunionViva } from './Reuniones'
 import { Resumen } from './Resumen'
 import {
   IconoBocadillo, IconoCalendario, IconoCheck, IconoDiana, IconoFlecha, IconoGente, IconoMegafono, IconoMenu, IconoMicro, IconoNota, IconoPizarra,
-  IconoPluma, IconoTelefono, IconoVinilo,
+  IconoPluma, IconoTareas, IconoTelefono, IconoVinilo,
 } from '../brand/Iconos'
 
 type Welcome = ReturnType<typeof useWelcome>
@@ -56,6 +57,18 @@ function useMisPrestamos(memberId: string) {
       .is('returned_at', null)
       .order('due_on')
       .then(({ data, error: e }) => { setError(Boolean(e)); if (!e) setLista((data ?? []) as unknown as MiPrestamo[]) })
+  }, [memberId])
+  useEffect(recargar, [recargar])
+  return { lista, error, recargar }
+}
+
+/** Mis tareas abiertas del colectivo, para Inicio. */
+function useMisTareas(memberId: string) {
+  const [lista, setLista] = useState<{ title: string; due_on: string | null }[]>([])
+  const [error, setError] = useState(false)
+  const recargar = useCallback(() => {
+    void supabase?.from('studio_shared_tasks').select('title, due_on').eq('owner_member_id', memberId).is('done_at', null).limit(200)
+      .then(({ data, error: e }) => { setError(Boolean(e)); if (!e) setLista(data ?? []) })
   }, [memberId])
   useEffect(recargar, [recargar])
   return { lista, error, recargar }
@@ -118,6 +131,7 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpin
   useCapa(taskId !== null, () => setTaskId(null))
   useCapa(menu, () => setMenu(false))
   const { lista: prestamos, error: sinPrestamos, recargar: recargarPrestamos } = useMisPrestamos(member.id)
+  const tareas = useMisTareas(member.id)
   const viva = useReunionViva(member.id)
   const comunicados = useComunicados()
   const sinLeer = comunicados.lista.filter((c) => c.author_id !== member.id && estadoDe(comunicados.lecturas, c.id, member.id) !== 'leido')
@@ -157,10 +171,11 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpin
 
       <Resumen
         memberId={member.id}
-        fallo={comunicados.error || sinPrestamos || welcome.error}
-        onReintentar={() => { void comunicados.recargar(); recargarPrestamos(); welcome.recargar() }}
+        fallo={comunicados.error || tareas.error || sinPrestamos || welcome.error}
+        onReintentar={() => { void comunicados.recargar(); recargarPrestamos(); tareas.recargar(); welcome.recargar() }}
         comunicados={{ total: sinLeer.length, importantes: sinLeer.filter((c) => c.important || c.options || c.deadline).length, primero: sinLeer[0]?.title }}
         prestamos={{ total: prestamos.length, vencidos: prestamos.filter((p) => plazo(p.due_on).estado === 'tarde').length, primero: primero?.studio_items?.name }}
+        tareas={resumenTareas(tareas.lista, hoyMadrid())}
         misiones={{ pendientes: pending.length, primera: pending[0] ? { id: pending[0].id, title: pending[0].title } : undefined }}
         onIr={(d) => {
           if (d.tab === 'mision') { if (d.id) setTaskId(d.id); else setVerMisiones(true) }
@@ -181,6 +196,7 @@ export function Inicio({ member, welcome, onGo, onOpenLetter, onOpenGuia, onOpin
         <Menu onClose={() => setMenu(false)}>
           <div className="baldosas">
             <Baldosa Icon={IconoPizarra} label="Reuniones" detail={enMarcha ? 'en marcha' : undefined} onClick={ir(() => onGo('reuniones'))} />
+            <Baldosa Icon={IconoTareas} label="Tareas" detail={tareas.lista.length ? `${tareas.lista.length}` : undefined} onClick={ir(() => onGo('tareas'))} />
             <Baldosa Icon={IconoCalendario} label="Agenda" onClick={ir(() => onGo('agenda'))} />
             <Baldosa Icon={IconoMegafono} label="Comunicados" detail={sinLeer.length ? `${sinLeer.length} nuevo${sinLeer.length > 1 ? 's' : ''}` : undefined} onClick={ir(() => onGo('comunicados'))} />
             <Baldosa Icon={IconoVinilo} label="Sello" onClick={ir(() => onGo('sello'))} />
