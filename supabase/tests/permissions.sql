@@ -510,6 +510,42 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000f');
 select pg_temp.check((select count(*) from public.studio_events) = 0, 'el VIP no ve la agenda');
 reset role;
 
+-- Bolos en la app pública (D087): solo un administrador publica; nadie escribe esas columnas a mano.
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  perform public.studio_publish_event('60000000-0000-0000-0000-000000000001', true);
+  raise exception 'FALLO: un miembro publicó un bolo';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  update public.studio_events set public_at = now() where id = '60000000-0000-0000-0000-000000000001';
+  raise exception 'FALLO: un miembro escribió public_at';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  insert into public.studio_events(title, kind, starts_at, created_by, public_at) values ('Colado', 'bolo', now(), '10000000-0000-0000-0000-00000000000b', now());
+  raise exception 'FALLO: un miembro creó un bolo ya publicado';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select public.studio_publish_event('60000000-0000-0000-0000-000000000001', true);
+reset role;
+select pg_temp.check((select public_at is not null and public_reviewed_at is not null from public.studio_events where id = '60000000-0000-0000-0000-000000000001'), 'el admin publica');
+update public.studio_events set updated_at = now() - interval '1 day' where id = '60000000-0000-0000-0000-000000000001';
+update public.studio_events set gcal_event_id = 'g1', gcal_synced_at = now() where id = '60000000-0000-0000-0000-000000000001';
+select pg_temp.check((select updated_at < now() - interval '1 hour' from public.studio_events where id = '60000000-0000-0000-0000-000000000001'), 'apuntar la sincronización no cuenta como cambio');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+update public.studio_events set place = 'Sala Luna' where id = '60000000-0000-0000-0000-000000000001';
+reset role;
+select pg_temp.check((select updated_at = now() and public_at is not null from public.studio_events where id = '60000000-0000-0000-0000-000000000001'), 'cambiar el lugar cuenta como cambio y sigue publicado');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+update public.studio_events set kind = 'fiesta' where id = '60000000-0000-0000-0000-000000000001';
+update public.studio_events set kind = 'bolo' where id = '60000000-0000-0000-0000-000000000001';
+reset role;
+select pg_temp.check((select public_at is null and public_reviewed_at is null and gcal_event_id is null from public.studio_events where id = '60000000-0000-0000-0000-000000000001'), 'si deja de ser bolo, hay que volver a aprobarlo');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+select public.studio_publish_event('60000000-0000-0000-0000-000000000001', false);
+reset role;
+select pg_temp.check((select public_at is null and public_reviewed_at is not null from public.studio_events where id = '60000000-0000-0000-0000-000000000001'), 'el admin descarta');
+
 -- Sello (D062).
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
 insert into public.studio_releases(id, title, artist, catalog_no, created_by) values

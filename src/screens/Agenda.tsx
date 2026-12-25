@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
 import { supabase, type Member } from '../supabase'
-import { TIPOS_EVENTO, cabeceraDia, hora, ics, porDias, tipoEvento, type EventoAgenda } from '../domain/agenda'
+import { TIPOS_EVENTO, cabeceraDia, estadoPublico, hora, ics, porDias, tipoEvento, type EventoAgenda } from '../domain/agenda'
 import { hoyMadrid, sumarDias } from '../domain/material'
 import { aLocal, desdeLocal } from '../domain/reuniones'
 import { useCapa } from '../atras'
@@ -8,10 +8,19 @@ import { SinConexion } from '../SinConexion'
 
 type Respuesta = { event_id: string; member_id: string; answer: 'voy' | 'quizas' | 'no' }
 type MiembroBreve = { id: string; display_name: string }
-type Fila = Omit<EventoAgenda, 'origen'> & { created_by: string | null }
+type Publico = { created_by: string | null; public_at?: string | null; public_reviewed_at?: string | null }
+type Fila = Omit<EventoAgenda, 'origen'> & Publico
+type EventoLista = EventoAgenda & Publico
+
+/** Envía ya los bolos publicados a la app pública. Si falla, lo repite la tarea de cada 10 minutos. */
+async function enviarANoches(): Promise<boolean> {
+  if (!supabase) return false
+  const { error } = await supabase.functions.invoke('noches', { method: 'POST', body: {} }).catch((e: unknown) => ({ error: e }))
+  return !error
+}
 
 function useAgenda(pasados: boolean) {
-  const [eventos, setEventos] = useState<(EventoAgenda & { created_by: string | null })[]>([])
+  const [eventos, setEventos] = useState<EventoLista[]>([])
   const [respuestas, setRespuestas] = useState<Respuesta[]>([])
   const [miembros, setMiembros] = useState<MiembroBreve[]>([])
   const [cargando, setCargando] = useState(Boolean(supabase))
@@ -21,7 +30,7 @@ function useAgenda(pasados: boolean) {
     const hoy = hoyMadrid()
     const desde = new Date(`${pasados ? sumarDias(hoy, -60) : sumarDias(hoy, -1)}T00:00:00Z`).toISOString()
     const [e, r, m, reu, lan] = await Promise.all([
-      supabase.from('studio_events').select('id, title, kind, starts_at, ends_at, all_day, place, notes, created_by').gte('starts_at', desde).order('starts_at').limit(200),
+      supabase.from('studio_events').select('id, title, kind, starts_at, ends_at, all_day, place, notes, created_by, public_at, public_reviewed_at').gte('starts_at', desde).order('starts_at').limit(200),
       supabase.from('studio_event_rsvps').select('event_id, member_id, answer'),
       supabase.from('studio_members').select('id, display_name').eq('active', true).neq('role', 'vip').order('display_name'),
       supabase.from('studio_meetings').select('id, title, scheduled_at, place, status').neq('status', 'propuesta').gte('scheduled_at', desde).order('scheduled_at').limit(50),
@@ -118,6 +127,7 @@ export function Agenda({ member, onVolver, onReuniones, onSello }: { member: Mem
                       <span className="agenda-hora">{e.all_day ? 'Todo el día' : hora(e.starts_at)}</span>
                       <strong>{e.title}</strong>
                       <span className="muted small">{tipoEvento(e.kind)}{e.place ? ` · ${e.place}` : ''}{e.origen === 'evento' && van ? ` · van ${van}` : ''}</span>
+                      {member.role === 'admin' && estadoPublico(e) === 'pendiente' && g.dia >= hoy && <strong className="small">Por publicar en la app</strong>}
                       {e.origen === 'evento' && !mia && g.dia >= hoy && <span className="etiqueta-nuevo agenda-responde">¿Vas?</span>}
                       {mia && <span className={`agenda-mia ${mia}`}>{mia === 'voy' ? 'Vas' : mia === 'quizas' ? 'Quizás' : 'No vas'}</span>}
                     </button>
@@ -134,7 +144,47 @@ export function Agenda({ member, onVolver, onReuniones, onSello }: { member: Mem
 
 const RESPUESTAS = [{ id: 'voy', label: 'Voy' }, { id: 'quizas', label: 'Quizás' }, { id: 'no', label: 'No puedo' }] as const
 
-function Detalle({ evento: e, member, datos, onVolver, onEditar }: { evento: EventoAgenda & { created_by: string | null }; member: Member; datos: Datos; onVolver: () => void; onEditar: () => void }) {
+const TEXTO_PUBLICO = {
+  pendiente: 'Aún no sale. Un administrador decide si se publica.',
+  publicado: 'Publicado en Noches. Si cambias el título, la fecha o el lugar, también cambia allí.',
+  interno: 'No sale en la app. Solo lo ve el colectivo.',
+} as const
+
+/** Si el bolo sale o no en DANZ Collective App. Todos lo ven; solo un administrador lo cambia. */
+function EnLaApp({ evento: e, admin, onCambio }: { evento: EventoLista; admin: boolean; onCambio: () => void }) {
+  const estado = estadoPublico(e)
+  const [ocupado, setOcupado] = useState(false)
+  const [aviso, setAviso] = useState<string | null>(null)
+  if (!estado) return null
+  async function decidir(publicar: boolean) {
+    if (!supabase) return
+    setOcupado(true)
+    setAviso(null)
+    const { error } = await supabase.rpc('studio_publish_event', { p_id: e.id, p_public: publicar })
+    if (error) setAviso('No se ha podido guardar. Inténtalo otra vez.')
+    else {
+      const eraPublico = estado === 'publicado'
+      if ((publicar || eraPublico) && !(await enviarANoches())) setAviso('Guardado. En la app se verá en unos minutos.')
+      onCambio()
+    }
+    setOcupado(false)
+  }
+  return (
+    <div className="card stack">
+      <h2 className="seccion-titulo sin-margen">En la app DANZ</h2>
+      <p className="muted">{admin && estado === 'pendiente' ? '¿Lo publicamos en Noches? Se verán el título, la fecha y el lugar. Los detalles no salen.' : TEXTO_PUBLICO[estado]}</p>
+      {admin && (
+        <div className="fila-botones">
+          {estado !== 'publicado' && <button type="button" className="button" disabled={ocupado} onClick={() => void decidir(true)}>Publicar</button>}
+          {estado !== 'interno' && <button type="button" className="button ghost" disabled={ocupado} onClick={() => void decidir(false)}>{estado === 'publicado' ? 'Quitar de la app' : 'No publicar'}</button>}
+        </div>
+      )}
+      {aviso && <p role="status" className="muted small">{aviso}</p>}
+    </div>
+  )
+}
+
+function Detalle({ evento: e, member, datos, onVolver, onEditar }: { evento: EventoLista; member: Member; datos: Datos; onVolver: () => void; onEditar: () => void }) {
   const mia = datos.respuestas.find((r) => r.event_id === e.id && r.member_id === member.id)?.answer
   const [ocupado, setOcupado] = useState(false)
 
@@ -148,8 +198,9 @@ function Detalle({ evento: e, member, datos, onVolver, onEditar }: { evento: Eve
   }
 
   async function borrar() {
-    if (!supabase || !window.confirm(`¿Borrar «${e.title}» de la agenda?`)) return
+    if (!supabase || !window.confirm(`¿Borrar «${e.title}» de la agenda?${e.public_at ? ' También se quitará de la app DANZ.' : ''}`)) return
     await supabase.from('studio_events').delete().eq('id', e.id)
+    if (e.public_at) void enviarANoches()
     void datos.recargar()
     onVolver()
   }
@@ -177,6 +228,7 @@ function Detalle({ evento: e, member, datos, onVolver, onEditar }: { evento: Eve
           ))}
         </div>
       </div>
+      <EnLaApp key={e.id} evento={e} admin={member.role === 'admin'} onCambio={() => void datos.recargar()} />
       <button type="button" className="button ghost" onClick={() => anadirACalendario(e)}>Añadir a mi calendario</button>
       <div className="card stack quien-va">
         <p><strong>Van ({grupo('voy').length}):</strong> {grupo('voy').join(', ') || '—'}</p>
@@ -195,7 +247,7 @@ function Detalle({ evento: e, member, datos, onVolver, onEditar }: { evento: Eve
   )
 }
 
-function Editar({ member, evento, onListo }: { member: Member; evento: (EventoAgenda & { created_by: string | null }) | null; onListo: (id: string | null) => void }) {
+function Editar({ member, evento, onListo }: { member: Member; evento: EventoLista | null; onListo: (id: string | null) => void }) {
   const manana = `${sumarDias(hoyMadrid(), 1)}T22:00`
   const [titulo, setTitulo] = useState(evento?.title ?? '')
   const [tipo, setTipo] = useState(evento?.kind ?? 'bolo')
@@ -217,6 +269,8 @@ function Editar({ member, evento, onListo }: { member: Member; evento: (EventoAg
       ? await supabase.from('studio_events').update(fila).eq('id', evento.id).select('id').single()
       : await supabase.from('studio_events').insert({ ...fila, created_by: member.id }).select('id').single()
     if (res.error || !res.data) return setError('No se ha podido guardar.')
+    if (evento?.public_at) void enviarANoches()
+    if (!evento && tipo === 'bolo') void supabase.functions.invoke('avisos', { method: 'POST', body: { accion: 'bolo', id: res.data.id } }).catch(() => null)
     if (!evento) await supabase.from('studio_event_rsvps').insert({ event_id: res.data.id, member_id: member.id, answer: 'voy' })
     onListo(res.data.id)
   }

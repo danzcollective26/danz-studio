@@ -23,6 +23,13 @@ export type EventoAgenda = {
   origen: 'evento' | 'reunion' | 'lanzamiento'
 }
 
+/** Un bolo, ¿sale en la app pública? Lo decide un administrador (D087). */
+export type EstadoPublico = 'pendiente' | 'publicado' | 'interno'
+export function estadoPublico(e: { kind: string; public_at?: string | null; public_reviewed_at?: string | null }): EstadoPublico | null {
+  if (e.kind !== 'bolo') return null
+  return e.public_at ? 'publicado' : e.public_reviewed_at ? 'interno' : 'pendiente'
+}
+
 export const diaMadrid = (iso: string) => new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date(iso))
 
 /** Agrupa por día (hora de Madrid), en orden. */

@@ -49,6 +49,28 @@ export function mismoSecreto(a: string, b: string): boolean {
   return diff === 0
 }
 
+// ——— Bolos (D087) ———
+export type BoloGoogle = { title: string; starts_at: string; ends_at: string | null; all_day: boolean; place: string | null }
+
+/** Google obliga a poner final: si en la app no lo había y siguen siendo las dos horas de relleno, sigue sin final. */
+export function sinFinInventado(b: BoloGoogle, finEnLaApp: string | null): BoloGoogle {
+  const relleno = !b.all_day && !finEnLaApp && b.ends_at !== null && Date.parse(b.ends_at) - Date.parse(b.starts_at) === 2 * 3_600_000
+  return relleno ? { ...b, ends_at: null } : b
+}
+
+/** Lee un bolo escrito en Google. Los de día entero se guardan a las 12:00 de Madrid, como en la app; null si algo no cuadra. */
+export function leerBolo(b: Record<string, unknown>): BoloGoogle | null {
+  const title = String(b.titulo ?? '').replace(/\s+/g, ' ').trim().slice(0, 120) || 'Bolo'
+  const iso = (v: unknown) => (typeof v === 'string' && !Number.isNaN(Date.parse(v)) ? new Date(v).toISOString() : null)
+  const starts_at = iso(b.inicio)
+  const fin = iso(b.fin)
+  if (!starts_at) return null
+  return {
+    title, starts_at, ends_at: fin && fin > starts_at ? fin : null, all_day: b.todo_dia === true,
+    place: typeof b.lugar === 'string' && b.lugar.trim() ? b.lugar.replace(/\s+/g, ' ').trim().slice(0, 80) : null,
+  }
+}
+
 export type Cuenta = { member_id: string; email: string; areas: string[] | null }
 
 /** Correos invitados a un evento: solo cuando el lanzamiento es para secciones o personas concretas (D082). */
