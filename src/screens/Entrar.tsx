@@ -59,6 +59,10 @@ export function Entrar({ onLinked, checking }: { onLinked: () => Promise<void>; 
 
   return (
     <section className="card">
+      <div className="entrada-marca">
+        <img src="/brand/danz-flower.svg" alt="" />
+        <img src="/brand/danz-collective-wordmark.png" alt="DANZ Collective" />
+      </div>
       <h1>DANZ Studio</h1>
       {mode === 'codigo' ? (
         <>

@@ -311,7 +311,7 @@ export function Escuchar({ reunion, onActa }: { reunion: Reunion; onActa?: () =>
         </div>
       )}
       {(activo || trozos.length > 0) && (
-        <button type="button" className="button fin-reunion" disabled={Boolean(terminando)} onClick={() => void fin()}>{terminando ?? <><Ic n="check" /> Fin de la reunión: acta y a la Mesa</>}</button>
+        <button type="button" className={`button fin-reunion ${reunion.status === 'cerrada' && !activo ? 'ghost' : ''}`} disabled={Boolean(terminando)} onClick={() => void fin()}>{terminando ?? <><Ic n="check" /> Fin de la reunión: acta y a la Mesa</>}</button>
       )}
       {enCola > 0 && (
         <p role="status" className="muted small">
