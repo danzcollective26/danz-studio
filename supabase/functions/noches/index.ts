@@ -2,8 +2,7 @@
 // La llaman la app (al publicar, cambiar o borrar un bolo) y una tarea cada 10 minutos con su secreto.
 // Repetirla no hace daño: la otra app deja las noches igual que esta lista.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
-import { mismoSecreto } from '../avisos/logic.ts'
-import { envioNoches, MAX_BOLOS, type BoloPublicado } from './logic.ts'
+import { envioNoches, MAX_BOLOS, mismoSecreto, type BoloPublicado } from './logic.ts'
 
 const URL_NOCHES = 'https://ttgehdknhnrxtddxpknc.supabase.co/functions/v1/studio-nights'
 const cors = {

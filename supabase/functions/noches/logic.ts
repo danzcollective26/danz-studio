@@ -7,3 +7,11 @@ export const MAX_BOLOS = 500
 export function envioNoches(bolos: BoloPublicado[]): { version: 1; nights: BoloPublicado[] } {
   return { version: 1, nights: bolos.map(({ id, title, starts_at, ends_at, place, all_day }) => ({ id, title, starts_at, ends_at, place, all_day })) }
 }
+
+/** Comparación de secretos sin filtrar por tiempos. */
+export function mismoSecreto(a: string, b: string): boolean {
+  if (!a || !b || a.length !== b.length) return false
+  let diff = 0
+  for (let i = 0; i < a.length; i += 1) diff |= a.charCodeAt(i) ^ b.charCodeAt(i)
+  return diff === 0
+}
