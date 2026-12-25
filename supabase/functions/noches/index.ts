@@ -31,8 +31,8 @@ Deno.serve(async (req) => {
     if (delEquipo !== true) return json({ error: 'forbidden' }, 403)
   }
 
-  const token = Deno.env.get('STUDIO_NIGHTS_TOKEN') ?? ''
-  if (!token) return json({ error: 'sin_clave' }, 503)
+  const { data: token } = await db.rpc('studio_noches_token')
+  if (typeof token !== 'string' || !token) return json({ error: 'sin_clave' }, 503)
   const { data, error } = await db.from('studio_events').select('id, title, starts_at, ends_at, place, all_day')
     .eq('kind', 'bolo').not('public_at', 'is', null).order('starts_at', { ascending: false }).limit(MAX_BOLOS)
   // Sin lista fiable no se envía nada: una lista vacía por error ocultaría todas las noches.

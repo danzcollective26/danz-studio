@@ -57,7 +57,10 @@ Los eventos que se repiten (series) no se copian. La descripción que se escriba
 ### Instalación
 1. Migración `20261225150000_studio_bolos_publicos.sql` **antes** de publicar la web (la Agenda lee columnas nuevas).
 2. En DANZ Collective App: su migración `20261225140000_danz_studio_nights.sql` y la función `studio-nights`.
-3. El mismo secreto `STUDIO_NIGHTS_TOKEN` en las Edge Functions de los dos proyectos de Supabase.
+3. La clave se genera dentro de Supabase y no la ve nadie. En danz-studio, si no existe ya:
+   `select vault.create_secret(encode(extensions.gen_random_bytes(32), 'hex'), 'studio_noches_token');`
+   La otra app solo guarda su huella: `select encode(extensions.digest(public.studio_noches_token(), 'sha256'), 'hex');`
+   va a `danz_private.studio_nights_key` (ver el README de `studio-nights`).
 4. Publicar las funciones `noches`, `avisos` y `calendario` (las tres con `verify_jwt` desactivado; comprueban ellas).
 5. Tarea de cada 10 minutos (se configura en Supabase, no en Git, como la de `docs/AVISOS.md`):
    ```sql

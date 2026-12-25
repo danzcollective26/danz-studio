@@ -49,5 +49,16 @@ begin
     where id = p_id and kind = 'bolo';
   if not found then raise exception 'not_found' using errcode = 'P0002'; end if;
 end $$;
+-- Clave para hablar con la otra app: se genera y vive en Supabase Vault (`studio_noches_token`), nunca en Git.
+create or replace function public.studio_noches_token() returns text
+language plpgsql security definer set search_path = public as $$
+declare v text;
+begin
+  select decrypted_secret into v from vault.decrypted_secrets where name = 'studio_noches_token';
+  return v;
+end $$;
+revoke all on function public.studio_noches_token() from public, anon, authenticated;
+-- La clave de servicio conserva su permiso por defecto en Supabase; nadie más la lee.
+
 revoke all on function public.studio_publish_event(uuid, boolean) from public, anon;
 grant execute on function public.studio_publish_event(uuid, boolean) to authenticated;

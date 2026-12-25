@@ -546,6 +546,13 @@ select public.studio_publish_event('60000000-0000-0000-0000-000000000001', false
 reset role;
 select pg_temp.check((select public_at is null and public_reviewed_at is not null from public.studio_events where id = '60000000-0000-0000-0000-000000000001'), 'el admin descarta');
 
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
+do $$ begin
+  perform public.studio_noches_token();
+  raise exception 'FALLO: un usuario leyó la clave de Noches';
+exception when others then if sqlerrm like 'FALLO%' or sqlstate <> '42501' then raise; end if; end $$;
+reset role;
+
 -- Sello (D062).
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
 insert into public.studio_releases(id, title, artist, catalog_no, created_by) values
