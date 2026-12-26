@@ -108,3 +108,50 @@ test('Tareas: quedarse una sin dueño y terminar una propia', async () => {
   assert.deepEqual(escrituras.at(-1).datos, { owner_member_id: 'm0' })
   await cerrar()
 })
+
+test('Mesa: poner una foto a una idea y verla', async () => {
+  const { pagina, errores, escrituras, cerrar } = await abrir({ pestana: 'mesa' })
+  await pagina.getByRole('button', { name: 'Abrir Idea nueva' }).click()
+  await pagina.getByRole('button', { name: 'Foto', exact: true }).click()
+  await pagina.getByLabel('Hacer foto').setInputFiles(foto)
+  await pagina.getByAltText('Foto de Idea nueva').waitFor()
+  const cambio = escrituras.find((e) => e.tabla === 'studio_board_items')
+  assert.match(cambio.datos.photo_data, /^data:image\/jpeg;base64,/)
+  await pagina.getByRole('button', { name: 'Cambiar foto' }).waitFor()
+  assert.deepEqual(errores, [])
+  await cerrar()
+})
+
+const PROPUESTAS = [
+  {
+    propuesta: { tipo: 'tarea', title: 'Llamar a la sala', due_on: null }, boton: 'Crear tarea', hecho: 'Apuntada en Tareas.',
+    cambia: (p) => p.getByLabel('Para cuándo').fill(dia(2)),
+    escribe: { metodo: 'POST', tabla: 'studio_shared_tasks', datos: { title: 'Llamar a la sala', owner_member_id: 'm0', due_on: dia(2), created_by: 'm0' } },
+  },
+  {
+    propuesta: { tipo: 'prestamo', item_id: 'it2', name: 'Cámara', reason: 'Sesión de fotos', due_on: dia(3) }, boton: 'Me lo llevo', hecho: 'Te lo llevas.',
+    escribe: { metodo: 'RPC', tabla: 'studio_take_item', datos: { p_item: 'it2', p_reason: 'Sesión de fotos', p_due: dia(3) } },
+  },
+  {
+    propuesta: { tipo: 'evento', title: 'Viaje a la feria', kind: 'viaje', day: dia(9), time: null, place: null }, boton: 'Añadir', hecho: 'Ya está en la Agenda',
+    escribe: { metodo: 'POST', tabla: 'studio_events', datos: { title: 'Viaje a la feria', kind: 'viaje', all_day: true, ends_at: null, place: null, notes: null, created_by: 'm0' } },
+  },
+]
+for (const { propuesta, boton, hecho, cambia, escribe } of PROPUESTAS) {
+  test(`Agente: propone ${propuesta.tipo} y solo se guarda al confirmar`, async () => {
+    const { pagina, errores, escrituras, cerrar } = await abrir({ pestana: 'agente', funciones: { agente: { ok: true, respuesta: 'Te lo preparo.', propuesta, id: 'x1', restantes: 20 } } })
+    await pagina.getByLabel('Tu mensaje').fill('Apúntamelo')
+    await pagina.getByRole('button', { name: 'Enviar' }).click()
+    const guardar = pagina.getByRole('button', { name: boton, exact: true })
+    await guardar.waitFor()
+    assert.equal(escrituras.length, 0, 'antes de confirmar no se guarda nada')
+    await cambia?.(pagina)
+    await guardar.click()
+    await pagina.getByText(hecho).waitFor()
+    const { starts_at, ...datos } = escrituras[0].datos
+    assert.deepEqual({ ...escrituras[0], datos }, escribe)
+    if (propuesta.tipo === 'evento') assert.ok(starts_at.startsWith(dia(9)))
+    assert.deepEqual(errores, [])
+    await cerrar()
+  })
+}

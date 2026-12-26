@@ -1,6 +1,6 @@
 import { test } from 'node:test'
 import assert from 'node:assert/strict'
-import { AGENTE_SYSTEM, contextoMiembro, extraerIdea, inicioDiaMadrid, limpiarMensaje, reunionesDe } from '../supabase/functions/agente/logic.ts'
+import { AGENTE_SYSTEM, contextoMiembro, extraerIdea, extraerPropuesta, inicioDiaMadrid, limpiarMensaje, reunionesDe } from '../supabase/functions/agente/logic.ts'
 
 test('el sistema incluye los recursos de crisis y los límites de privacidad', () => {
   assert.match(AGENTE_SYSTEM, /024/)
@@ -93,4 +93,22 @@ test('sin tareas ni reuniones lo dice; si no se han podido leer, no afirma nada'
 test('solo cuentan las reuniones a las que está citado', () => {
   const r = (title: string, invitees: string[] | null) => ({ title, invitees, scheduled_at: '', status: 'preparada', place: null })
   assert.deepEqual(reunionesDe([r('todos', null), r('mía', ['a', 'b']), r('de otros', ['c'])], 'a').map((x) => x.title), ['todos', 'mía'])
+})
+
+const libres = [{ id: 'i1', name: 'Cámara Sony' }]
+test('el agente propone una tarea, un préstamo o un evento y la marca no se ve', () => {
+  const t = extraerPropuesta('Claro.\n\n[[TAREA: Llamar a la sala | 2026-12-28]]', '2026-12-26', libres)
+  assert.deepEqual(t, { texto: 'Claro.', propuesta: { tipo: 'tarea', title: 'Llamar a la sala', due_on: '2026-12-28' } })
+  assert.deepEqual(extraerPropuesta('[[PRESTAMO: camara sony | Sesión de fotos | 2026-12-30]]', '2026-12-26', libres).propuesta,
+    { tipo: 'prestamo', item_id: 'i1', name: 'Cámara Sony', reason: 'Sesión de fotos', due_on: '2026-12-30' })
+  assert.deepEqual(extraerPropuesta('[[EVENTO: Sesión en la playa | Sesión | 2027-01-10 | 10:30 | ]]', '2026-12-26', libres).propuesta,
+    { tipo: 'evento', title: 'Sesión en la playa', kind: 'sesion', day: '2027-01-10', time: '10:30', place: null })
+})
+
+test('una propuesta incompleta o imposible no se enseña, pero la marca se quita', () => {
+  for (const mala of ['[[PRESTAMO: Altavoz | Fiesta | 2026-12-30]]', '[[PRESTAMO: Cámara Sony | Fotos | 2027-06-30]]', '[[EVENTO: Bolo | bolo | 2026-02-31 | | ]]', '[[EVENTO: Bolo | bolo | 2026-12-01 | | ]]']) {
+    assert.deepEqual(extraerPropuesta(`Vale. ${mala}`, '2026-12-26', libres), { texto: 'Vale.', propuesta: null })
+  }
+  // Una fecha pasada en una tarea se queda sin fecha: la persona la elige.
+  assert.equal((extraerPropuesta('[[TAREA: Recoger discos | 2026-01-01]]', '2026-12-26', libres).propuesta as { due_on: null }).due_on, null)
 })

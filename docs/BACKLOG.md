@@ -19,6 +19,7 @@
 - [ ] Crear proyecto Supabase y publicar en Vercel (requiere autorización; ver PUESTA_EN_MARCHA.md).
 - [x] Generar package-lock.json y pasar la CI a npm ci.
 - [x] Alta rápida de material con foto (D087), fecha para decidir ideas y paso a tarea (D088), agente con tus tareas y reuniones, carga por partes y pruebas de pantallas (D089).
+- [x] Botones y textos cortos, ocho tamaños de letra y foto en las ideas (D091); el agente propone tarea, préstamo o evento (D092).
 - [x] Tareas del colectivo, acta que crea tareas, aviso de los lunes y portada real (D086). Falta verlo con un acta y un lunes reales.
 - [x] Liberar los móviles de un miembro desde Yo → Estreno (D084).
 - [x] Mejora gráfica: Inicio en una pantalla, paleta corta, letra e iconos propios, botones de 44 px (D085).

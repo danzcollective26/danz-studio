@@ -5,6 +5,7 @@ import { useAgentSettings } from '../useAgentSettings'
 import { useDictation } from '../useDictation'
 import { YeppoFlor } from '../brand/YeppoFlor'
 import { IconoMicro } from '../brand/Iconos'
+import { PropuestaAgente, type Propuesta } from './PropuestaAgente'
 import { useBorrador } from '../borrador'
 
 type Mensaje = { id: string; role: 'user' | 'assistant'; content: string }
@@ -17,6 +18,7 @@ const SUGERENCIAS = [
   '¿Qué hay ahora en la mesa?',
   'Tengo una idea para el colectivo',
   'Prepárame para la próxima reunión',
+  'Apúntame una tarea',
 ]
 
 const ERRORES: Record<string, string> = {
@@ -34,10 +36,11 @@ function inicioDiaMadrid(): Date {
   return new Date(Date.parse(`${hoy}T00:00:00Z`) - offset * 3_600_000)
 }
 
-type Propuesta = { title: string; summary: string; estado: 'pregunta' | 'subiendo' | 'subida' | 'descartada' | 'error' }
+type IdeaPropuesta = { title: string; summary: string; estado: 'pregunta' | 'subiendo' | 'subida' | 'descartada' | 'error' }
 
-export function Agente({ member, onAjustes, onMesa }: { member: Member; onAjustes: () => void; onMesa: () => void }) {
-  const [propuesta, setPropuesta] = useState<Propuesta | null>(null)
+export function Agente({ member, onAjustes, onMesa, onVer }: { member: Member; onAjustes: () => void; onMesa: () => void; onVer: (tipo: Propuesta['tipo']) => void }) {
+  const [propuesta, setPropuesta] = useState<IdeaPropuesta | null>(null)
+  const [ficha, setFicha] = useState<{ id: string; datos: Propuesta } | null>(null)
   const { settings } = useAgentSettings(member.id)
   const [mensajes, setMensajes] = useState<Mensaje[]>([])
   const [texto, setTexto] = useBorrador(`agente-${member.id}`)
@@ -95,6 +98,7 @@ export function Agente({ member, onAjustes, onMesa }: { member: Member; onAjuste
     setRestantes(typeof data?.restantes === 'number' ? data.restantes : null)
     setMensajes((prev) => [...prev, { id: data?.id ?? `r-${Date.now()}`, role: 'assistant', content: String(data?.respuesta ?? '') }])
     if (data?.idea?.title) setPropuesta({ title: String(data.idea.title), summary: String(data.idea.summary ?? ''), estado: 'pregunta' })
+    if (data?.propuesta?.tipo) setFicha({ id: String(data.id ?? Date.now()), datos: data.propuesta as Propuesta })
   }
 
   async function subirIdea(anonima: boolean) {
@@ -164,6 +168,8 @@ export function Agente({ member, onAjustes, onMesa }: { member: Member; onAjuste
         </div>
       )}
 
+      {ficha && <PropuestaAgente key={ficha.id} inicial={ficha.datos} member={member} onVer={onVer} onDescartar={() => setFicha(null)} />}
+
       {(vacio || mensajes.length < 2) && !pensando && (
         <div className="agente-sugerencias">
           {SUGERENCIAS.map((s) => <button key={s} type="button" className="sugerencia" onClick={() => void enviar(s)}>{s}</button>)}
@@ -191,7 +197,7 @@ export function Agente({ member, onAjustes, onMesa }: { member: Member; onAjuste
       </form>
 
       {mensajes.length > 0 && <button type="button" className="agente-borrar" onClick={() => void borrarTodo()}>Borrar mi conversación</button>}
-      <p className="muted small agente-nota">Tu conversación solo la ves tú en la app. Para contestarte, tu mensaje, tus últimas notas (también las «Solo yo»), tus tareas, tus reuniones y lo de la Mesa se envían a Claude, la IA de Anthropic. Si borras, tarda unos 14 días en salir de las copias de seguridad.</p>
+      <p className="muted small agente-nota">Tu conversación solo la ves tú en la app. Para contestarte, tu mensaje, tus últimas notas (también las «Solo yo»), tus tareas, tus reuniones, el material libre y lo de la Mesa se envían a Claude, la IA de Anthropic. Si borras, tarda unos 14 días en salir de las copias de seguridad.</p>
       <p className="muted small agente-nota">No soy un psicólogo. Si algo pesa mucho, háblalo con alguien de confianza o con un profesional. Si estás en peligro: 112. Atención a la conducta suicida: 024.</p>
     </section>
   )

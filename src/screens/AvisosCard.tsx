@@ -155,7 +155,7 @@ export function AvisosImportantes() {
         <p className="avisos-solo">Solo se enviarán decisiones importantes, como fechas de reuniones o eventos importantes.</p>
         <p className="muted small">Luego, en Yo (tu foto, arriba a la derecha), eliges qué más quieres que te avise.</p>
         {estado === 'apagados' && (
-          <button type="button" className="button grande" disabled={ocupado} onClick={() => void activar()}>{ocupado ? 'Activando…' : <><Ic n="campana" /> Activar notificaciones</>}</button>
+          <button type="button" className="button grande" disabled={ocupado} onClick={() => void activar()}>{ocupado ? 'Activando…' : <><Ic n="campana" /> Activar avisos</>}</button>
         )}
         {estado === 'instalar_primero' && (
           <ol className="avisos-pasos">

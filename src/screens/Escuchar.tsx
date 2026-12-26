@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
+import { ComoFunciona } from '../ComoFunciona'
 import { supabase } from '../supabase'
 import { Ic } from '../brand/Ic'
 import type { Reunion } from '../domain/reuniones'
@@ -294,14 +295,15 @@ export function Escuchar({ reunion, onActa }: { reunion: Reunion; onActa?: () =>
       </div>
       {!cerrada && !activo && (
         <>
-          <p className="muted small">Deja este móvil en el centro de la mesa, con la pantalla encendida y la app abierta. Lo que se dice se pasa a texto cada 45 segundos y, al acabar, el agente hace el acta y lleva las ideas a la Mesa.</p>
+          <p className="muted small">Deja este móvil en el centro, con la pantalla encendida y la app abierta.</p>
+          <ComoFunciona><p>Lo que se dice se pasa a texto cada 45 segundos. Al acabar, el agente hace el acta, reparte las tareas y lleva las ideas a la Mesa.</p></ComoFunciona>
           <button type="button" className="button ghost" onClick={() => void empezar()}><Ic n="micro" /> Escuchar</button>
         </>
       )}
       {activo && (
         <>
           <p className="muted small">No bloquees el móvil ni cambies de app mientras escucha.{enviando > 0 ? ' Pasando a texto…' : ''}</p>
-          <button type="button" className="button ghost" onClick={parar}>■ Parar de escuchar</button>
+          <button type="button" className="button ghost" onClick={parar}>■ Parar</button>
         </>
       )}
       {trozos.length > 0 && (
@@ -311,7 +313,7 @@ export function Escuchar({ reunion, onActa }: { reunion: Reunion; onActa?: () =>
         </div>
       )}
       {(activo || trozos.length > 0) && (
-        <button type="button" className={`button fin-reunion ${reunion.status === 'cerrada' && !activo ? 'ghost' : ''}`} disabled={Boolean(terminando)} onClick={() => void fin()}>{terminando ?? <><Ic n="check" /> Fin de la reunión: acta y a la Mesa</>}</button>
+        <button type="button" className={`button fin-reunion ${reunion.status === 'cerrada' && !activo ? 'ghost' : ''}`} disabled={Boolean(terminando)} onClick={() => void fin()}>{terminando ?? <><Ic n="check" /> Terminar reunión</>}</button>
       )}
       {enCola > 0 && (
         <p role="status" className="muted small">
@@ -324,9 +326,9 @@ export function Escuchar({ reunion, onActa }: { reunion: Reunion; onActa?: () =>
         <div className="fila-botones escuchar-acciones">
           <button type="button" className="chip" disabled={haciendoActa} onClick={() => void sacarActa()}>{haciendoActa ? 'Escribiendo…' : ai.ai_minutes ? <><Ic n="nota" /> Rehacer acta</> : <><Ic n="nota" /> Sacar acta</>}</button>
           {ai.ai_minutes && <button type="button" className="chip" onClick={() => void copiar(textoActa, 'Acta')}><Ic n="copiar" /> Copiar acta</button>}
-          <button type="button" className="chip" onClick={() => void copiar(textoEscuchado, 'Todo lo escuchado')}><Ic n="copiar" /> Copiar todo lo escuchado</button>
+          <button type="button" className="chip" onClick={() => void copiar(textoEscuchado, 'Todo lo escuchado')}><Ic n="copiar" /> Copiar todo</button>
           <button type="button" className="chip" onClick={() => void compartir(textoActa || textoEscuchado)}><Ic n="compartir" /> Compartir</button>
-          {ai.ai_minutes && <button type="button" className="chip" disabled={enMesa} onClick={() => void llevarAMesa().then((ok) => { if (ok) setHecho('El acta ya está en la Mesa. El agente la ordenará en ideas en unos minutos.') })}>{enMesa ? '✓ En la Mesa' : <><Ic n="pizarra" /> Llevar a la Mesa</>}</button>}
+          {ai.ai_minutes && <button type="button" className="chip" disabled={enMesa} onClick={() => void llevarAMesa().then((ok) => { if (ok) setHecho('El acta ya está en la Mesa. El agente la ordenará en ideas en unos minutos.') })}>{enMesa ? '✓ En la Mesa' : <><Ic n="pizarra" /> A la Mesa</>}</button>}
         </div>
       )}
       {ai.ai_minutes && (

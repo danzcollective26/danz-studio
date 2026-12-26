@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react'
+import { ComoFunciona } from '../ComoFunciona'
 import { supabase, type Member } from '../supabase'
 import { Ic } from '../brand/Ic'
 import {
@@ -77,9 +78,14 @@ function Lista({ datos, onVolver, onAbrir, onNuevo }: { datos: Datos; onVolver: 
       <header className="hero">
         <p className="eyebrow">DANZ Records</p>
         <h1 className="titulo-grande">Sello</h1>
-        <p className="muted small"><Ic n="calendario" /> Los lanzamientos con fecha salen también en el Google Calendar «DANZ Sello» del colectivo. Si allí cambias la fecha o el título, cambia aquí (tarda hasta 10 minutos).</p>
+        <p className="muted small">Cada lanzamiento, con su fecha y sus tareas.</p>
+        <ComoFunciona>
+          <p>Pon la fecha y la app reparte las tareas: máster, arte, distribuidora (con 4 semanas para optar a playlists), presave, redes y prensa.</p>
+          <p>Los que tienen fecha salen también en el Google Calendar «DANZ Sello». Si allí cambias la fecha o el título, cambia aquí (tarda hasta 10 minutos).</p>
+          <p>¿Quieres datos de escuchas o de otros sellos y artistas? Pídeselo a Claude: tiene conectado Viberate y te prepara un informe.</p>
+        </ComoFunciona>
       </header>
-      <button type="button" className="button" onClick={onNuevo}>+ Nuevo lanzamiento</button>
+      <button type="button" className="button" onClick={onNuevo}>+ Nuevo</button>
       {activos.length > 0 && (
         <div className="fases" role="group" aria-label="Fases">
           <button type="button" className={fase === 'todas' ? 'chip on' : 'chip'} onClick={() => setFase('todas')}>En marcha ({activos.length})</button>
@@ -92,7 +98,7 @@ function Lista({ datos, onVolver, onAbrir, onNuevo }: { datos: Datos; onVolver: 
       {datos.cargando && <p className="muted">Cargando…</p>}
       {datos.error && <SinConexion onReintentar={() => void datos.recargar()} />}
       {!datos.cargando && !datos.error && datos.lista.length === 0 && (
-        <div className="card"><p className="muted">Apunta cada lanzamiento con su fecha y la app reparte las tareas: máster, arte, distribuidora (con 4 semanas para optar a playlists), presave, redes y prensa.</p></div>
+        <div className="card"><p className="muted">Aún no hay lanzamientos. Apunta el primero.</p></div>
       )}
       <div className="discos-sello">
         {visibles.map((l) => {
@@ -126,7 +132,6 @@ function Lista({ datos, onVolver, onAbrir, onNuevo }: { datos: Datos; onVolver: 
           </div>
         </div>
       )}
-      <p className="muted small">¿Quieres datos de escuchas o de otros sellos y artistas? Pídeselo a Claude: tiene conectado Viberate y te prepara un informe.</p>
     </section>
   )
 }

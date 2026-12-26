@@ -42,10 +42,11 @@ function cumple(valor, op, dato) {
 }
 
 /**
- * Abre la app con sesión iniciada. `falla` es una expresión con las tablas que darán error.
+ * Abre la app con sesión iniciada. `falla` es una expresión con las tablas que darán error;
+ * `funciones`, lo que contesta cada función del servidor.
  * Devuelve la página, lo que la app ha escrito y los errores que han salido.
  */
-export async function abrir({ movil = 'iPhone', pestana = '', falla } = {}) {
+export async function abrir({ movil = 'iPhone', pestana = '', falla, funciones = {} } = {}) {
   const db = base()
   const errores = []
   const escrituras = []
@@ -83,6 +84,7 @@ export async function abrir({ movil = 'iPhone', pestana = '', falla } = {}) {
       }
       return responde(null)
     }
+    if (destino.pathname.includes('/functions/') && funciones[tabla]) return responde(funciones[tabla])
     if (!destino.pathname.includes('/rest/')) return responde({ ok: true })
     if (falla?.test(tabla)) return responde({ message: 'fallo de prueba' }, 500)
     const filas = (db[tabla] ??= [])
@@ -92,8 +94,9 @@ export async function abrir({ movil = 'iPhone', pestana = '', falla } = {}) {
       const datos = metodo === 'DELETE' ? null : peticion.postDataJSON()
       escrituras.push({ metodo, tabla, datos })
       if (metodo === 'POST') filas.push({ id: `nuevo${filas.length}`, status: 'disponible', has_photo: Boolean(datos.photo_data), updated_at: new Date().toISOString(), ...datos })
-      if (metodo === 'PATCH') elegidas.forEach((f) => Object.assign(f, datos))
+      if (metodo === 'PATCH') elegidas.forEach((f) => Object.assign(f, datos, 'photo_data' in datos ? { has_photo: Boolean(datos.photo_data) } : {}))
       if (metodo === 'DELETE') db[tabla] = filas.filter((f) => !elegidas.includes(f))
+      if (metodo === 'POST' && peticion.headers().accept?.includes('vnd.pgrst.object')) return responde(filas.at(-1), 201)
       return responde([], metodo === 'POST' ? 201 : 200)
     }
     if (peticion.headers().accept?.includes('vnd.pgrst.object')) return elegidas.length ? responde(elegidas[0]) : responde({ code: 'PGRST116', message: 'none', details: '0 rows' }, 406)

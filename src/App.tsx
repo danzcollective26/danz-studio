@@ -221,7 +221,7 @@ export function App() {
             {tab === 'comunicados' && <Comunicados key={comunicadoId ?? 'lista'} member={member} inicial={comunicadoId} onVolver={() => go('inicio')} />}
             {tab === 'reuniones' && <Reuniones member={member} inicial={reunionId} onVolver={() => go('mesa')} />}
             {tab === 'material' && <Material member={member} />}
-            {tab === 'agente' && <Agente member={member} onAjustes={() => go('yo')} onMesa={() => go('mesa')} />}
+            {tab === 'agente' && <Agente member={member} onAjustes={() => go('yo')} onMesa={() => go('mesa')} onVer={(tipo) => go(tipo === 'tarea' ? 'tareas' : tipo === 'prestamo' ? 'material' : 'agenda')} />}
             {tab === 'yo' && <Yo member={member} onVolver={() => go('inicio')} onOpinion={() => setOpinion(true)} />}
           </Suspense>
         </FalloPantalla>

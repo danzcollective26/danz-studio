@@ -997,6 +997,13 @@ with i as (insert into public.studio_board_items(title) values ('Idea con fecha'
 select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
 update public.studio_board_items set decide_by = current_date + 7 where id = (select id from idea);
 select pg_temp.check((select decide_by = current_date + 7 from public.studio_board_items where id = (select id from idea)), 'un miembro pone la fecha para decidir');
+-- Foto en una idea (D091): la pone cualquiera del colectivo; solo imágenes pequeñas.
+update public.studio_board_items set photo_data = 'data:image/jpeg;base64,AAAA' where id = (select id from idea);
+select pg_temp.check((select has_photo from public.studio_board_items where id = (select id from idea)), 'un miembro pone la foto de una idea');
+do $$ begin
+  update public.studio_board_items set photo_data = 'javascript:alert(1)' where id = (select id from idea);
+  raise exception 'FALLO: aceptó en una idea una foto que no es imagen';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
 do $$ begin
   insert into public.studio_shared_tasks(title, board_item_id, created_by) values ('Falsa de una idea', (select id from idea), '10000000-0000-0000-0000-00000000000b');
   raise exception 'FALLO: colgó una tarea de una idea sin aceptarla';

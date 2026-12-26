@@ -32,12 +32,12 @@ export function Comunicados({ member, inicial, onVolver }: { member: Member; ini
         <p className="eyebrow">Para todo el colectivo</p>
         <h1 className="titulo-grande">Comunicados</h1>
       </header>
-      <button type="button" className="button" onClick={() => setEscribiendo(true)}>+ Enviar un comunicado</button>
+      <button type="button" className="button" onClick={() => setEscribiendo(true)}>+ Nuevo</button>
       {datos.cargando && <p className="muted">Cargando…</p>}
       {datos.error && <SinConexion onReintentar={() => void datos.recargar()} />}
       {!datos.cargando && !datos.error && datos.lista.length === 0 && (
         <div className="card">
-          <p className="muted">Aquí llegan los avisos importantes para todos: cambios de llaves, fechas, normas del estudio… Cada uno ve si lo has abierto y lo ha leído, y le llega un aviso al móvil.</p>
+          <p className="muted">Aquí llegan los avisos importantes para todos: llaves, fechas, normas del estudio…</p>
         </div>
       )}
       <ul className="comunicados">
@@ -271,7 +271,7 @@ function Nuevo({ member, onListo }: { member: Member; onListo: (id: string | nul
           <p className="muted small">Les llega un recordatorio antes de que acabe el plazo.</p>
         </div>
       )}
-      <p className="muted small">Le llega un aviso al móvil a todo el colectivo y podrás ver quién lo ha abierto y quién lo ha leído.</p>
+      <p className="muted small">Les llega un aviso al móvil y verás quién lo ha leído.</p>
       {error && <p role="alert" className="alert">{error}</p>}
       <button className="button" disabled={ocupado || !titulo.trim() || !cuerpo.trim() || (modo === 'test' && opciones.filter((o) => o.trim()).length < 2)}><IconoPluma className="boton-icono" /> {ocupado ? 'Enviando…' : 'Enviar a todos'}</button>
     </form>

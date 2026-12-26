@@ -163,7 +163,7 @@ export function Notas({ member, startNew, startDictation = false }: { member: Me
           </ul>
         )}
         <label className="button ghost file-button">
-          Adjuntar audio, foto o vídeo
+          Adjuntar
           <input type="file" accept="audio/*,image/*,video/*,.opus,.ogg,.m4a" multiple onChange={(e) => { addFiles(e.target.files); e.target.value = '' }} />
         </label>
         {dictation.supported && (

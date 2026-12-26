@@ -18,3 +18,5 @@ async function cuadrada(file: File, lado: number, max: number): Promise<string> 
 export const portadaCuadrada = (file: File) => cuadrada(file, 600, 290_000)
 /** Foto de una cosa de Material: más pequeña, porque se ven muchas a la vez. */
 export const fotoMaterial = (file: File) => cuadrada(file, 360, 59_000)
+/** Foto de una idea de la Mesa. */
+export const fotoIdea = (file: File) => cuadrada(file, 480, 59_000)

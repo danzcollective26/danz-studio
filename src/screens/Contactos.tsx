@@ -77,7 +77,7 @@ function Lista({ datos, onVolver, onAbrir, onNuevo }: { datos: Datos; onVolver: 
         <p className="eyebrow">La red del colectivo</p>
         <h1 className="titulo-grande">Contactos</h1>
       </header>
-      <button type="button" className="button" onClick={onNuevo}>+ Añadir contacto</button>
+      <button type="button" className="button" onClick={onNuevo}>+ Añadir</button>
       <input type="search" value={buscar} onChange={(e) => setBuscar(e.target.value)} placeholder="Buscar: nombre, ciudad, empresa…" aria-label="Buscar contactos" />
       {tiposConGente.length > 1 && (
         <div className="chips material-filtros">
@@ -89,7 +89,7 @@ function Lista({ datos, onVolver, onAbrir, onNuevo }: { datos: Datos; onVolver: 
       {datos.error && <SinConexion onReintentar={() => void datos.recargar()} />}
       {!datos.cargando && !datos.error && datos.contactos.length === 0 && (
         <div className="card">
-          <p className="muted">Fotógrafos, salas, promotores, talleres, proveedores… Apunta con quién habéis trabajado, quién lo conoce y qué tal fue. Así cualquiera sabe a quién llamar.</p>
+          <p className="muted">Fotógrafos, salas, promotores, talleres… Apunta con quién habéis trabajado y qué tal fue.</p>
         </div>
       )}
       <ul className="contactos">

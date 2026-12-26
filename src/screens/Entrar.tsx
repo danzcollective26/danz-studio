@@ -97,7 +97,7 @@ export function Entrar({ onLinked, checking }: { onLinked: () => Promise<void>; 
             </label>
             <button className={iphoneBrowser ? 'button ghost' : 'button'} disabled={!code || busy}>{busy ? 'Entrando…' : iphoneBrowser ? 'Entrar aquí en Safari' : 'Entrar'}</button>
           </form>
-          <button type="button" className="button ghost entrar-correo" onClick={() => setMode('correo')}>Prefiero entrar con mi correo</button>
+          <button type="button" className="button ghost entrar-correo" onClick={() => setMode('correo')}>Entrar con mi correo</button>
         </>
       ) : (
         <CorreoForm onBack={() => setMode('codigo')} />

@@ -2,7 +2,7 @@ import * as I from './Iconos'
 
 /** Iconos propios por nombre, para ponerlos dentro de un texto o de un botón. */
 const ICONOS = {
-  alerta: I.IconoAlerta, bocadillo: I.IconoBocadillo, bombilla: I.IconoBombilla, brillo: I.IconoBrillo, caja: I.IconoCaja,
+  alerta: I.IconoAlerta, camara: I.IconoCamara, bocadillo: I.IconoBocadillo, bombilla: I.IconoBombilla, brillo: I.IconoBrillo, caja: I.IconoCaja,
   calendario: I.IconoCalendario, camiseta: I.IconoCamiseta, campana: I.IconoCampana, casa: I.IconoCasa, cascos: I.IconoCascos,
   check: I.IconoCheck, chincheta: I.IconoChincheta, cohete: I.IconoCohete, compartir: I.IconoCompartir, copiar: I.IconoCopiar,
   cruz: I.IconoCruz, debate: I.IconoDebate, diana: I.IconoDiana, dinero: I.IconoDinero, duda: I.IconoDuda, edificio: I.IconoEdificio,

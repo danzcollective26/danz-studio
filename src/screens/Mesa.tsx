@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useRef, useState, type FormEvent } from 'react'
+import { ComoFunciona } from '../ComoFunciona'
 import { supabase, type Member } from '../supabase'
 import { Ic } from '../brand/Ic'
 import { YeppoFlor } from '../brand/YeppoFlor'
@@ -9,13 +10,16 @@ import { hoyMadrid, sumarDias } from '../domain/material'
 import { textoPlazoTarea } from '../domain/tareas'
 import { useCapa } from '../atras'
 import { SinConexion } from '../SinConexion'
+import { ElegirFoto } from './ElegirFoto'
+import { fotoIdea } from '../domain/imagen'
+import { useFotos } from '../useFotos'
 import { Campos, usePersonas } from './CamposTarea'
 import { FichaReunion, useReunionViva } from './ReunionViva'
 
 type Column = 'nuevas' | 'debate' | 'aceptadas' | 'aparcadas'
 type Item = {
   id: string; title: string; summary: string; area: string | null; board_column: Column; note_count: number; updated_at: string
-  origin: 'agente' | 'miembro'; author_id: string | null; score: number | null; verdict: string | null; next_step: string | null; decide_by: string | null
+  origin: 'agente' | 'miembro'; author_id: string | null; score: number | null; verdict: string | null; next_step: string | null; decide_by: string | null; has_photo: boolean
   studio_members: { display_name: string } | null
 }
 type Voto = { item_id: string; member_id: string }
@@ -80,7 +84,7 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
     if (!supabase) return
     const [{ data, error }, v, c, l] = await Promise.all([
       supabase.from('studio_board_items')
-        .select('id, title, summary, area, board_column, note_count, updated_at, origin, author_id, score, verdict, next_step, decide_by, studio_members!studio_board_items_author_id_fkey(display_name)')
+        .select('id, title, summary, area, board_column, note_count, updated_at, origin, author_id, score, verdict, next_step, decide_by, has_photo, studio_members!studio_board_items_author_id_fkey(display_name)')
         .order('updated_at', { ascending: false }).limit(200),
       supabase.from('studio_board_votes').select('item_id, member_id'),
       supabase.from('studio_board_comments').select('item_id'),
@@ -143,6 +147,14 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
     if (error) void load()
   }
 
+  const fotoDe = useFotos('studio_board_items', items)
+  async function ponerFoto(id: string, foto: string | null) {
+    if (!supabase) return
+    const { error } = await supabase.from('studio_board_items').update({ photo_data: foto, updated_at: new Date().toISOString() }).eq('id', id)
+    if (error) setStatus('No se ha podido guardar la foto.')
+    else await load()
+  }
+
   const apoyos = (id: string) => votos.filter((v) => v.item_id === id).length
   const meMola = (id: string) => votos.some((v) => v.item_id === id && v.member_id === member.id)
   const detalle = items.find((i) => i.id === abierta)
@@ -155,7 +167,7 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
     return (
       <IdeaDetalle
         key={detalle.id}
-        item={detalle} member={member} apoyos={apoyos(detalle.id)} mio={meMola(detalle.id)}
+        item={detalle} foto={fotoDe(detalle)} onFoto={(f) => ponerFoto(detalle.id, f)} member={member} apoyos={apoyos(detalle.id)} mio={meMola(detalle.id)}
         relacionadas={relacionadas(detalle.id)} onAbrir={(id) => { setAbierta(id); window.scrollTo(0, 0) }}
         onApoyar={() => void apoyar(detalle.id)} onMover={(to) => void move(detalle.id, to)} onFecha={(f) => void ponerFecha(detalle.id, f)} onAceptada={() => void load()} estado={status}
         onVolver={() => { setAbierta(null); void load() }}
@@ -174,12 +186,16 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
       <header className="hero">
         <p className="eyebrow">Pizarra del colectivo</p>
         <h1 className="titulo-grande">Mesa</h1>
-        <p className="mesa-lema">Vuestras ideas, valoradas y con su hilo. Apoyad las que os molen, contestad y decidid juntos.</p>
+        <p className="mesa-lema">Vuestras ideas: apoyad, contestad y decidid juntos.</p>
+        <ComoFunciona>
+          <p>Cualquiera propone una idea, con su nombre o anónima. El agente revisa cada hora las notas «Para todos», saca las ideas que encuentra y valora cada una.</p>
+          <p>Ponedle fecha para decidir y, si es que sí, sale una tarea con quién y para cuándo.</p>
+        </ComoFunciona>
       </header>
 
       {viva && <FichaReunion viva={viva} onAbrir={(id) => onReuniones(id)} />}
 
-      <button type="button" className="button proponer" onClick={() => setProponer(true)}><Ic n="bombilla" /> Proponer una idea</button>
+      <button type="button" className="button proponer" onClick={() => setProponer(true)}><Ic n="bombilla" /> Proponer</button>
 
       <div className="mesa-atajos">
         <button type="button" className="atajo" onClick={() => onReuniones()}><IconoPizarra className="atajo-icono" />Reuniones</button>
@@ -201,7 +217,7 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
           )
         })}
       </div>
-      <p className="muted small">{current.help} El agente revisa las notas nuevas solo, cada hora.</p>
+      <p className="muted small">{current.help}</p>
 
       {fallo && <SinConexion onReintentar={() => void load()} />}
       {!fallo && shown.length === 0 && (
@@ -217,11 +233,12 @@ export function Mesa({ member, onReuniones, onLlamada, inicial }: { member: Memb
           const n = apoyos(item.id)
           const mio = meMola(item.id)
           const plazo = textoDecidir(item, hoy)
+          const foto = fotoDe(item)
           return (
             <li key={item.id} className={`idea-tarjeta tono-${tono}`}>
               <button type="button" className="idea-abrir" onClick={() => setAbierta(item.id)} aria-label={`Abrir ${item.title}`}>
                 <div className="idea-top">
-                  <span className="idea-emoji" aria-hidden="true"><Ic n={icono} /></span>
+                  {foto ? <img className="idea-foto" src={foto} alt="" /> : <span className="idea-emoji" aria-hidden="true"><Ic n={icono} /></span>}
                   <div className="idea-cab">
                     <span className="idea-area">{autoria(item)}{item.area ? ` · ${item.area}` : ''}</span>
                     <h2 className="idea-titulo">{item.title}</h2>
@@ -257,6 +274,7 @@ function Proponer({ onClose, onHecho }: { onClose: () => void; onHecho: (id: str
   const [detalle, setDetalle] = useState('')
   const [area, setArea] = useState<string | null>(null)
   const [anonima, setAnonima] = useState(false)
+  const [foto, setFoto] = useState<string | null>(null)
   const [estado, setEstado] = useState<string | null>(null)
   const [ocupado, setOcupado] = useState(false)
 
@@ -265,6 +283,8 @@ function Proponer({ onClose, onHecho }: { onClose: () => void; onHecho: (id: str
     if (!supabase || titulo.trim().length < 3) return
     setOcupado(true)
     const { data, error } = await supabase.rpc('studio_propose_idea', { p_title: titulo.trim(), p_summary: detalle.trim(), p_area: area, p_anonymous: anonima })
+    // La idea ya está subida: si la foto falla, se puede poner luego desde la propia idea.
+    if (!error && foto) await supabase.from('studio_board_items').update({ photo_data: foto }).eq('id', data as string)
     setOcupado(false)
     if (error) setEstado(/too_many/.test(error.message) ? 'Ya has subido muchas ideas hoy. Mañana más' : 'No se ha podido subir. Prueba otra vez.')
     else onHecho(data as string)
@@ -281,13 +301,14 @@ function Proponer({ onClose, onHecho }: { onClose: () => void; onHecho: (id: str
           <div className="fila-chips">
             {AREAS_ELEGIR.map((a) => <button key={a} type="button" className={area === a ? 'chip on' : 'chip'} onClick={() => setArea(area === a ? null : a)}>{a}</button>)}
           </div>
+          <ElegirFoto foto={foto} preparar={fotoIdea} onFoto={setFoto} onError={setEstado} />
           <div className="fila-chips">
             <button type="button" className={!anonima ? 'chip on' : 'chip'} onClick={() => setAnonima(false)}>Con mi nombre</button>
             <button type="button" className={anonima ? 'chip on' : 'chip'} onClick={() => setAnonima(true)}>Anónima</button>
           </div>
           {estado && <p role="alert" className="muted small">{estado}</p>}
           <button className="button" disabled={ocupado || titulo.trim().length < 3}>{ocupado ? 'Subiendo…' : 'Subir a la Mesa'}</button>
-          <p className="muted small">El agente la valorará en la próxima revisión y todos podréis contestar en su hilo.</p>
+          <p className="muted small">El agente la valorará en menos de una hora.</p>
         </form>
       </div>
     </div>
@@ -330,8 +351,8 @@ function Aceptar({ item, onHecho, onCerrar }: { item: Item; onHecho: () => void;
 }
 
 /** Una idea abierta: valoración, hilo, respuestas rápidas y análisis a fondo. */
-function IdeaDetalle({ item, member, apoyos, mio, relacionadas, onAbrir, onApoyar, onMover, onFecha, onAceptada, estado, onVolver }: {
-  item: Item; member: Member; apoyos: number; mio: boolean; relacionadas: { enlace: Enlace; otra: Item }[]; onAbrir: (id: string) => void
+function IdeaDetalle({ item, foto, onFoto, member, apoyos, mio, relacionadas, onAbrir, onApoyar, onMover, onFecha, onAceptada, estado, onVolver }: {
+  item: Item; foto: string | undefined; onFoto: (foto: string | null) => Promise<void>; member: Member; apoyos: number; mio: boolean; relacionadas: { enlace: Enlace; otra: Item }[]; onAbrir: (id: string) => void
   onApoyar: () => void; onMover: (to: Column) => void; onFecha: (fecha: string | null) => void; onAceptada: () => void; estado: string | null; onVolver: () => void
 }) {
   const [hilo, setHilo] = useState<Comentario[]>([])
@@ -351,6 +372,7 @@ function IdeaDetalle({ item, member, apoyos, mio, relacionadas, onAbrir, onApoya
   }, [item.id])
   useEffect(() => { void cargar() }, [cargar])
 
+  const [cambiandoFoto, setCambiandoFoto] = useState(false)
   const [aceptando, setAceptando] = useState(false)
   useCapa(aceptando, () => setAceptando(false))
   const [tarea, setTarea] = useState<TareaIdea | null | 'cargando'>('cargando')
@@ -406,12 +428,18 @@ function IdeaDetalle({ item, member, apoyos, mio, relacionadas, onAbrir, onApoya
             <h1 className="idea-titulo">{item.title}</h1>
           </div>
         </div>
+        {foto && <img className="idea-foto-grande" src={foto} alt={`Foto de ${item.title}`} />}
         {item.summary && <p className="idea-texto">{item.summary}</p>}
         <div className="idea-pie">
           <button type="button" className={mio ? 'apoyo on' : 'apoyo'} aria-pressed={mio} onClick={onApoyar}>
             <IconoCorazon className="apoyo-icono" /> {apoyos > 0 ? apoyos : ''} {mio ? 'Te mola' : 'Me mola'}
           </button>
+          <button type="button" className="mover" aria-expanded={cambiandoFoto} onClick={() => setCambiandoFoto((v) => !v)}><Ic n="camara" /> {item.has_photo ? 'Cambiar foto' : 'Foto'}</button>
         </div>
+        {cambiandoFoto && (
+          <ElegirFoto foto={null} preparar={fotoIdea} onError={setAviso} onFoto={(f) => { setCambiandoFoto(false); void onFoto(f) }} />
+        )}
+        {cambiandoFoto && item.has_photo && <button type="button" className="enlace-suave" onClick={() => { if (window.confirm('¿Quitar la foto de esta idea?')) { setCambiandoFoto(false); void onFoto(null) } }}>Quitar la foto</button>}
       </article>
 
       {item.score ? (
@@ -439,7 +467,7 @@ function IdeaDetalle({ item, member, apoyos, mio, relacionadas, onAbrir, onApoya
       )}
 
       <button type="button" className="button ghost" onClick={() => void analizar()} disabled={analizando}>
-        {analizando ? 'Pensando…' : <><Ic n="lupa" /> Darle una vuelta a fondo</>}
+        {analizando ? 'Pensando…' : <><Ic n="lupa" /> Analizar a fondo</>}
       </button>
 
       {tarea && tarea !== 'cargando' && (

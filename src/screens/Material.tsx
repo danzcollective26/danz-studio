@@ -6,6 +6,7 @@ import {
 } from '../domain/material'
 import { Anillo } from '../brand/Portada'
 import { fotoMaterial } from '../domain/imagen'
+import { ElegirFoto } from './ElegirFoto'
 import { useCapa } from '../atras'
 import { SinConexion } from '../SinConexion'
 import {
@@ -110,7 +111,7 @@ function Lista({ member, datos, aviso, onCerrarAviso, onAbrir, onNuevo, onPuntos
           <div className="card material-vacio">
             <IconoCaja className="material-vacio-icono" />
             <h3>Aún no hay nada</h3>
-            <p className="muted">Empieza por lo que más se presta: altavoces, cámaras, ropa de las sesiones o el filamento de la impresora.</p>
+            <p className="muted">Empieza por lo que más se presta: altavoces, cámaras o ropa.</p>
             <button type="button" className="button" onClick={onNuevo}>Añadir lo primero</button>
           </div>
         ) : visibles.length === 0 ? <p className="muted">Nada coincide con la búsqueda.</p> : (
@@ -331,36 +332,10 @@ function Ficha({ item, member, datos, onVolver }: { item: Item; member: Member; 
           {item.status === 'reparacion'
             ? <button type="button" className="chip" disabled={ocupado} onClick={() => void cambiarEstado('disponible')}>Ya está arreglado</button>
             : !item.consumable && <button type="button" className="chip" disabled={ocupado} onClick={() => void cambiarEstado('reparacion')}>Necesita arreglo</button>}
-          <button type="button" className="chip" disabled={ocupado} onClick={() => { if (window.confirm(`¿Quitar «${item.name}» del inventario?`)) void cambiarEstado('baja') }}>Quitar del inventario</button>
+          <button type="button" className="chip" disabled={ocupado} onClick={() => { if (window.confirm(`¿Quitar «${item.name}» del inventario?`)) void cambiarEstado('baja') }}>Quitar</button>
         </div>
       )}
     </section>
-  )
-}
-
-/** Elegir foto: la cámara directa y, aparte, la galería (en Android y en iPhone cada una abre lo suyo). */
-function ElegirFoto({ foto, onFoto, onError }: { foto: string | null; onFoto: (foto: string | null) => void; onError: (texto: string | null) => void }) {
-  const [preparando, setPreparando] = useState(false)
-  async function elegir(input: HTMLInputElement) {
-    const file = input.files?.[0]
-    if (!file) return
-    setPreparando(true)
-    try { onFoto(await fotoMaterial(file)); onError(null) } catch { onError('Esa foto no se puede usar. Prueba con otra.') }
-    setPreparando(false)
-    // Para poder elegir otra vez la misma foto.
-    input.value = ''
-  }
-  return (
-    <div className="foto-elegir">
-      <label className={foto ? 'foto-hueco con-foto' : 'foto-hueco'}>
-        {foto ? <img src={foto} alt="Foto elegida" /> : <><IconoCamara className="foto-icono" /><span>{preparando ? 'Preparando…' : 'Hacer foto'}</span></>}
-        <input type="file" accept="image/*" capture="environment" aria-label={foto ? 'Repetir la foto' : 'Hacer foto'} onChange={(e) => void elegir(e.target)} />
-      </label>
-      <div className="foto-otras">
-        <label className="chip file-button">Galería<input type="file" accept="image/*" aria-label="Elegir de la galería" onChange={(e) => void elegir(e.target)} /></label>
-        {foto && <button type="button" className="chip" onClick={() => onFoto(null)}>Quitar foto</button>}
-      </div>
-    </div>
   )
 }
 
@@ -425,7 +400,7 @@ function Nuevo({ member, onVolver }: { member: Member; onVolver: (texto?: string
           </div>
         </div>
       )}
-      <ElegirFoto foto={foto} onFoto={setFoto} onError={setError} />
+      <ElegirFoto foto={foto} preparar={fotoMaterial} onFoto={setFoto} onError={setError} />
       <label>¿Qué es?<input value={nombre} onChange={(e) => setNombre(e.target.value)} maxLength={80} placeholder="Ej.: Altavoz JBL grande" enterKeyHint="done" required /></label>
       <div className="chips material-filtros" role="group" aria-label="Tipo">
         {CATEGORIAS.map((c) => (
