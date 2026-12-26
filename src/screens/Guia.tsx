@@ -128,7 +128,7 @@ export function Guia({ nombre, onClose, onPrimeraNota }: { nombre: string; onClo
         {i > 0 && <button type="button" className="button ghost" onClick={() => setI(i - 1)}>Atrás</button>}
         {ultimo ? (
           <>
-            <button type="button" className="button" onClick={() => cerrar(onPrimeraNota)}>Escribir mi primera nota</button>
+            <button type="button" className="button" onClick={() => cerrar(onPrimeraNota)}>Mi primera nota</button>
             <button type="button" className="button ghost" onClick={() => cerrar(onClose)}>Ir a Inicio</button>
           </>
         ) : (

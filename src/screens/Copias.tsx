@@ -40,7 +40,7 @@ export function Copias() {
         Cada noche se guarda una copia completa de todo (se conservan las 14 últimas).
         {ultima?.created_at ? ` Última: ${fecha(ultima.created_at)} · ${tam(ultima.size_bytes)}.` : ' La primera se hará esta noche.'}
       </p>
-      <button type="button" className="button ghost" onClick={() => void descargar()}>Descargar copia ahora</button>
+      <button type="button" className="button ghost" onClick={() => void descargar()}>Descargar copia</button>
       <p className="muted small">La copia que descargas no lleva los chats con los agentes ni las notas anónimas o «solo yo» de nadie. Las copias de cada noche sí los llevan, se borran a los 14 días y no se pueden abrir desde la app.</p>
       {estado && <p role="status" className="muted small">{estado}</p>}
     </div>

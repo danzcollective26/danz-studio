@@ -3,6 +3,7 @@ import { supabase, type Member } from '../supabase'
 import { TIPOS_EVENTO, cabeceraDia, estadoPublico, hora, ics, porDias, tipoEvento, type EventoAgenda } from '../domain/agenda'
 import { hoyMadrid, sumarDias } from '../domain/material'
 import { aLocal, desdeLocal } from '../domain/reuniones'
+import { crearEvento } from '../eventos'
 import { useCapa } from '../atras'
 import { SinConexion } from '../SinConexion'
 
@@ -98,7 +99,7 @@ export function Agenda({ member, onVolver, onReuniones, onSello }: { member: Mem
         <p className="eyebrow">Lo que viene</p>
         <h1 className="titulo-grande">Agenda</h1>
       </header>
-      <button type="button" className="button" onClick={() => ir({ tipo: 'editar', id: null })}>+ Añadir a la agenda</button>
+      <button type="button" className="button ghost" onClick={() => ir({ tipo: 'editar', id: null })}>+ Añadir</button>
       <div className="chips">
         <button type="button" className={!pasados ? 'chip on' : 'chip'} onClick={() => setPasados(false)}>Próximo</button>
         <button type="button" className={pasados ? 'chip on' : 'chip'} onClick={() => setPasados(true)}>Con lo pasado</button>
@@ -106,7 +107,7 @@ export function Agenda({ member, onVolver, onReuniones, onSello }: { member: Mem
       {datos.cargando && <p className="muted">Cargando…</p>}
       {datos.error && <SinConexion onReintentar={() => void datos.recargar()} />}
       {!datos.cargando && !datos.error && grupos.length === 0 && (
-        <div className="card"><p className="muted">Nada a la vista. Apunta bolos, fiestas, sesiones, entregas o lanzamientos y cada uno dirá si va.</p></div>
+        <div className="card"><p className="muted">Nada a la vista. Apunta algo y cada uno dirá si va.</p></div>
       )}
       <div className="agenda">
         {grupos.map((g) => {
@@ -229,7 +230,7 @@ function Detalle({ evento: e, member, datos, onVolver, onEditar }: { evento: Eve
         </div>
       </div>
       <EnLaApp key={e.id} evento={e} admin={member.role === 'admin'} onCambio={() => void datos.recargar()} />
-      <button type="button" className="button ghost" onClick={() => anadirACalendario(e)}>Añadir a mi calendario</button>
+      <button type="button" className="button ghost" onClick={() => anadirACalendario(e)}>A mi calendario</button>
       <div className="card stack quien-va">
         <p><strong>Van ({grupo('voy').length}):</strong> {grupo('voy').join(', ') || '—'}</p>
         <p><strong>Quizás:</strong> {grupo('quizas').join(', ') || '—'}</p>
@@ -265,14 +266,12 @@ function Editar({ member, evento, onListo }: { member: Member; evento: EventoLis
     const ends = fin ? (todoDia ? desdeLocal(`${fin.slice(0, 10)}T12:00`) : desdeLocal(fin)) : null
     if (ends && ends < starts) return setError('El final tiene que ser después del inicio.')
     const fila = { title: titulo.trim(), kind: tipo, starts_at: starts, ends_at: ends, all_day: todoDia, place: lugar.trim() || null, notes: notas.trim() || null }
-    const res = evento
-      ? await supabase.from('studio_events').update(fila).eq('id', evento.id).select('id').single()
-      : await supabase.from('studio_events').insert({ ...fila, created_by: member.id }).select('id').single()
-    if (res.error || !res.data) return setError('No se ha podido guardar.')
+    const id = evento
+      ? (await supabase.from('studio_events').update(fila).eq('id', evento.id).select('id').single()).data?.id
+      : await crearEvento(fila, member.id)
+    if (!id) return setError('No se ha podido guardar.')
     if (evento?.public_at) void enviarANoches()
-    if (!evento && tipo === 'bolo') void supabase.functions.invoke('avisos', { method: 'POST', body: { accion: 'bolo', id: res.data.id } }).catch(() => null)
-    if (!evento) await supabase.from('studio_event_rsvps').insert({ event_id: res.data.id, member_id: member.id, answer: 'voy' })
-    onListo(res.data.id)
+    onListo(id)
   }
 
   return (

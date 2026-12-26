@@ -77,7 +77,7 @@ function Presentes({ member, base, datos, setError }: Pick<DetalleProps, 'member
       ) : (
         <div className="presencia-yo">
           <span>{yo.place === 'estudio' ? <><Ic n="edificio" /> Estás en el estudio</> : <><Ic n="casa" /> Estás desde casa</>}</span>
-          {yo.place === 'casa' && <a className="button" href={enlace} target="_blank" rel="noopener noreferrer"><IconoVideo className="boton-icono" /> Abrir la videollamada</a>}
+          {yo.place === 'casa' && <a className="button" href={enlace} target="_blank" rel="noopener noreferrer"><IconoVideo className="boton-icono" /> Videollamada</a>}
           <button type="button" className="chip" onClick={() => void entrar(yo.place === 'estudio' ? 'casa' : 'estudio')}>{yo.place === 'estudio' ? 'Estoy en casa' : 'Estoy en el estudio'}</button>
         </div>
       )}
@@ -256,7 +256,7 @@ export function Sala({ member, base, datos, error, setError }: DetalleProps) {
             <button className="button ghost" disabled={ocupado || texto.trim().length < 3}>Apuntar la tarea</button>
           </form>
           <div className="fila-botones">
-            <button type="button" className="button" disabled={ocupado} onClick={() => void siguiente('hablado')}>Hecho, siguiente</button>
+            <button type="button" className="button" disabled={ocupado} onClick={() => void siguiente('hablado')}>Siguiente</button>
             <button type="button" className="button ghost" disabled={ocupado} onClick={() => void siguiente('aplazado')}><IconoPausa className="boton-icono" /> Aplazar</button>
           </div>
           <button type="button" className="chip mas-tiempo" onClick={() => void masTiempo()}>+5 minutos</button>
@@ -285,7 +285,7 @@ export function Sala({ member, base, datos, error, setError }: DetalleProps) {
 
       <div className="card cerrar-reunion">
         <label>Algo más para el acta <span className="muted small">(opcional)</span><textarea className="motivo" value={resumen} onChange={(e) => setResumen(e.target.value)} maxLength={20000} placeholder="Ambiente, próxima fecha, lo que quede pendiente…" /></label>
-        <button type="button" className="button" disabled={ocupado} onClick={() => { if (window.confirm('¿Cerrar la reunión? El acta ya no se podrá cambiar.')) void cerrar() }}>Cerrar reunión y hacer el acta</button>
+        <button type="button" className="button" disabled={ocupado} onClick={() => { if (window.confirm('¿Cerrar la reunión? El acta ya no se podrá cambiar.')) void cerrar() }}>Cerrar y hacer acta</button>
       </div>
       {error && <p role="alert" className="alert">{error}</p>}
       <p className="muted small center">Todo se ve en los móviles de todos en unos segundos, estéis en el estudio o en casa.</p>

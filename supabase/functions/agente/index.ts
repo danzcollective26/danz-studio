@@ -2,7 +2,7 @@
 // y contexto propio (sus notas, la pizarra común y sus misiones). La clave de Claude vive
 // en los secretos del proyecto (ANTHROPIC_API_KEY), nunca en el navegador ni en Git.
 import { createClient } from 'npm:@supabase/supabase-js@2.119.0'
-import { AGENTE_SYSTEM, LIMITE_DIARIO, contextoMiembro, extraerIdea, inicioDiaMadrid, limpiarMensaje, recortarHistorial, reunionesDe } from './logic.ts'
+import { AGENTE_SYSTEM, LIMITE_DIARIO, contextoMiembro, extraerIdea, extraerPropuesta, inicioDiaMadrid, limpiarMensaje, recortarHistorial, reunionesDe } from './logic.ts'
 
 const MODEL = Deno.env.get('AGENTE_MODEL') ?? 'claude-haiku-5-5'
 const LIMITE = Number(Deno.env.get('AGENTE_LIMITE') ?? LIMITE_DIARIO)
@@ -40,7 +40,7 @@ Deno.serve(async (req) => {
   const apiKey = Deno.env.get('ANTHROPIC_API_KEY')
   if (!apiKey) return json({ error: 'sin_clave', restantes: LIMITE - usados }, 503)
 
-  const [miembro, ajustes, historial, notas, mesa, colectivo, misiones, prestamos, tareas, reuniones] = await Promise.all([
+  const [miembro, ajustes, historial, notas, mesa, colectivo, misiones, prestamos, tareas, reuniones, material] = await Promise.all([
     db.from('studio_members').select('display_name').eq('id', memberId).single(),
     db.from('studio_agent_settings').select('settings').eq('member_id', memberId).maybeSingle(),
     db.from('studio_agent_messages').select('role, content').eq('member_id', memberId).order('created_at', { ascending: false }).limit(20),
@@ -51,13 +51,16 @@ Deno.serve(async (req) => {
     db.from('studio_loans').select('due_on, studio_items(name)').eq('member_id', memberId).is('returned_at', null),
     db.from('studio_shared_tasks').select('title, due_on').eq('owner_member_id', memberId).is('done_at', null).order('due_on', { nullsFirst: false }).limit(30),
     db.from('studio_meetings').select('title, scheduled_at, status, place, invitees').in('status', ['propuesta', 'preparada', 'en_curso']).gte('scheduled_at', new Date(Date.now() - 3 * 3_600_000).toISOString()).order('scheduled_at').limit(20),
+    db.from('studio_items').select('id, name').eq('status', 'disponible').eq('consumable', false).order('name').limit(150),
   ])
+  const hoy = new Intl.DateTimeFormat('en-CA', { timeZone: 'Europe/Madrid' }).format(new Date())
 
   const nombre = miembro.data?.display_name ?? 'colega'
   const contexto = contextoMiembro(nombre, ajustes.data?.settings ?? {}, notas.data ?? [], mesa.data ?? [], colectivo.data ?? [], (misiones.data ?? []).map((m: { title: string }) => m.title),
     (prestamos.data ?? []).map((p: { due_on: string; studio_items: { name?: string } | null }) => `${p.studio_items?.name ?? 'Material'} (hasta el ${p.due_on})`),
     // Si algo no se ha podido leer, no se le cuenta «no tienes nada».
-    tareas.error || reuniones.error ? undefined : { hoy: new Date(), tareas: tareas.data ?? [], reuniones: reunionesDe(reuniones.data ?? [], memberId).slice(0, 10) })
+    tareas.error || reuniones.error ? undefined : { hoy: new Date(), tareas: tareas.data ?? [], reuniones: reunionesDe(reuniones.data ?? [], memberId).slice(0, 10) },
+    material.data ?? [])
   const previos = (historial.data ?? []).reverse().map((m: { role: 'user' | 'assistant'; content: string }) => ({ role: m.role, content: recortarHistorial(m.content) }))
   while (previos.length && previos[0].role !== 'user') previos.shift()
 
@@ -85,13 +88,16 @@ Deno.serve(async (req) => {
     const extraida = extraerIdea(bruta)
     const idea = extraida.idea
     // Si solo propone una idea (sin texto), se responde igual; si no hay nada, se apunta el motivo.
-    const respuesta = extraida.texto || (idea ? `Te propongo llevar esto a la Mesa: «${idea.title}».` : '')
+    const conPropuesta = extraerPropuesta(extraida.texto, hoy, material.data ?? [])
+    // Una sola ficha por respuesta: si hay idea, manda la idea.
+    const propuesta = idea ? null : conPropuesta.propuesta
+    const respuesta = conPropuesta.texto || (propuesta ? 'Te lo dejo preparado: revísalo y confírmalo.' : '') || (idea ? `Te propongo llevar esto a la Mesa: «${idea.title}».` : '')
     if (!respuesta) throw new Error(`vacia ${data.stop_reason ?? ''} ${(data.content ?? []).map((p: { type: string }) => p.type).join(',')} in=${data.usage?.input_tokens ?? 0} out=${data.usage?.output_tokens ?? 0}`)
     const { data: fila } = await db.from('studio_agent_messages').insert({
       member_id: memberId, role: 'assistant', content: respuesta.slice(0, 20000),
       input_tokens: data.usage?.input_tokens ?? 0, output_tokens: data.usage?.output_tokens ?? 0,
     }).select('id, created_at').single()
-    return json({ ok: true, respuesta, idea, id: fila?.id, restantes: LIMITE - usados - 1 })
+    return json({ ok: true, respuesta, idea, propuesta, id: fila?.id, restantes: LIMITE - usados - 1 })
   } catch (error) {
     console.error('agente', String(error).slice(0, 300))
     // Si Claude no responde, el mensaje no cuenta: se borra para que pueda reintentarlo.

@@ -57,7 +57,7 @@ function Lista({ member, onAbrir, onProponer, onVolver }: { member: Member; onAb
         <p className="eyebrow">Proponer, votar fecha y reunirse</p>
         <h1 className="titulo-grande">Reuniones</h1>
       </header>
-      <button type="button" className="button grande" onClick={onProponer}><Ic n="calendario" /> Proponer una reunión</button>
+      <button type="button" className="button grande" onClick={onProponer}><Ic n="calendario" /> Proponer</button>
       {cargando && <p className="muted">Cargando…</p>}
       {fallo && <SinConexion onReintentar={cargar} />}
       {enCurso.map((r) => (
@@ -196,7 +196,7 @@ function Votacion({ member, base, datos, onVolver, error, setError }: DetallePro
         })}
       </ul>
       {r.faltan.length > 0 && <Faltan titulo="Faltan por votar" ids={r.faltan} kind="reunion_votar" vistos={datos.vistos} nombre={base.nombre} />}
-      {gestiona && <p className="muted small">Cuando veas una fecha clara, fíjala y les llegará un aviso a todos. Después preparáis el orden del día.</p>}
+      {gestiona && <p className="muted small">Cuando haya una fecha clara, fíjala: les llega un aviso a todos.</p>}
       {error && <p role="alert" className="alert">{error}</p>}
       {gestiona && <button type="button" className="agente-borrar" onClick={() => void borrar()}>Borrar esta propuesta</button>}
     </section>
@@ -291,7 +291,7 @@ function Preparar({ member, base, datos, onVolver, error, setError }: DetallePro
         <div className="card stack">
           <Calendario marcados={[dia]} onCambiar={(d) => setDia(d[0] ?? dia)} varios={false} />
           <Horas elegidas={[horaSel]} onCambiar={(h) => setHoraSel(h[0] ?? horaSel)} varias={false} />
-          <button type="button" className="button" onClick={() => void guardarFecha()}>Guardar fecha y avisar</button>
+          <button type="button" className="button" onClick={() => void guardarFecha()}>Guardar y avisar</button>
         </div>
       )}
       <Confirmar member={member} base={base} datos={datos} setError={setError} />
@@ -346,7 +346,7 @@ function Preparar({ member, base, datos, onVolver, error, setError }: DetallePro
       {error && <p role="alert" className="alert">{error}</p>}
       <div className="card empezar-caja">
         <p className="muted small">{faltaMin > 60 ? `Todavía faltan ${faltaMin > 1440 ? `${Math.round(faltaMin / 1440)} días` : `${Math.round(faltaMin / 60)} h`}. El día de la reunión, quien la lleve pulsa aquí y a los de casa les llega el aviso para conectarse.` : 'Cuando estéis listos, empezad: a los de casa les llega el aviso para conectarse.'}</p>
-        <button type="button" className={faltaMin > 60 ? 'button ghost' : 'button grande'} disabled={puntos.length === 0} onClick={() => void empezar()}>▶ Empezar la reunión</button>
+        <button type="button" className={faltaMin > 60 ? 'button ghost' : 'button grande'} disabled={puntos.length === 0} onClick={() => void empezar()}>▶ Empezar</button>
       </div>
       {gestiona && <button type="button" className="agente-borrar" onClick={() => void borrar()}>Borrar esta reunión</button>}
     </section>
