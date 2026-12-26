@@ -63,6 +63,11 @@
 - [ ] Instalar el Apps Script en la cuenta del sello: `CALENDARIO_TOKEN` aún no existe, así que Google no sincroniza nada.
 - [ ] Probar en móvil con un bolo real.
 
+## Copia semanal fuera de Supabase (D093)
+- [x] Función, cifrado, tarea semanal, pantalla y programa para abrirla, probados con datos inventados.
+- [ ] Instalarla (repositorio privado, migración, función) cuando el propietario confirme el sitio.
+- [ ] Hacer la primera copia y abrirla para comprobar que sirve.
+
 ## Ideas por evaluar
 Muestrario digital, recetas, certificados de ediciones limitadas, reposición,
 simulador de tiradas.
