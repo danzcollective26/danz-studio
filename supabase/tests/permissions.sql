@@ -658,6 +658,32 @@ select pg_temp.act_as('00000000-0000-0000-0000-00000000000a');
 select pg_temp.check(not (public.studio_backup_export()->'tables' ? 'studio_agent_messages'), 'la descarga no lleva chats con el agente');
 select pg_temp.check(not exists (select 1 from jsonb_array_elements(public.studio_backup_export()->'tables'->'studio_notes') n where n->>'visibility' <> 'publica'), 'la descarga solo lleva notas para todos');
 select pg_temp.check((select count(*) from public.studio_backup_status()) = 1, 'el admin ve el estado de las copias');
+-- Copia fuera de Supabase (D093): solo un admin pone la llave, y solo la pública.
+select public.studio_offsite_set_key(jsonb_build_object('kty', 'RSA', 'e', 'AQAB', 'n', repeat('A', 683)));
+select pg_temp.check((select has_key and not connected from public.studio_offsite_status()), 'el admin pone la llave');
+do $$ begin
+  perform public.studio_offsite_set_key(jsonb_build_object('kty', 'RSA', 'e', 'AQAB', 'n', repeat('A', 683), 'd', 'x'));
+  raise exception 'FALLO: aceptó una llave privada';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  perform public.studio_offsite_data();
+  raise exception 'FALLO: se pidió la copia desde el navegador';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  update public.studio_offsite_backup set repository_id = '1';
+  raise exception 'FALLO: se cambió el destino desde el navegador';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+reset role;
+select pg_temp.check(not (public.studio_offsite_data()->'tables' ? 'studio_agent_messages'), 'la copia de fuera no lleva chats');
+select pg_temp.act_as('00000000-0000-0000-0000-00000000000b');
+do $$ begin
+  perform public.studio_offsite_set_key(jsonb_build_object('kty', 'RSA', 'e', 'AQAB', 'n', repeat('B', 683)));
+  raise exception 'FALLO: un miembro cambió la llave de las copias';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
+do $$ begin
+  perform * from public.studio_offsite_status();
+  raise exception 'FALLO: un miembro vio el estado de la copia de fuera';
+exception when others then if sqlerrm like 'FALLO%' then raise; end if; end $$;
 reset role;
 
 -- El código vale en Safari y días después en la app instalada (D065, D077).

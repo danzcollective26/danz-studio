@@ -1,6 +1,7 @@
 // Pruebas de pantallas (D089): abren la app de verdad en un móvil de mentira y tocan lo principal.
 // `npm run test:pantallas` usa Chromium (Android); con NAVEGADOR=webkit, el motor de Safari (iPhone).
 import assert from 'node:assert/strict'
+import { readFileSync } from 'node:fs'
 import { after, before, test } from 'node:test'
 import { abrir, arrancar, MOVILES, parar } from './app.mjs'
 import { dia, FOTO } from './datos.mjs'
@@ -155,3 +156,18 @@ for (const { propuesta, boton, hecho, cambia, escribe } of PROPUESTAS) {
     await cerrar()
   })
 }
+
+test('Copias: la llave privada se descarga y solo se sube la pública', async () => {
+  const { pagina, errores, escrituras, cerrar } = await abrir({ pestana: 'yo' })
+  pagina.on('dialog', (d) => void d.accept())
+  const descarga = pagina.waitForEvent('download', { timeout: 20_000 })
+  await pagina.getByRole('button', { name: 'Crear llave' }).click()
+  const archivo = JSON.parse(readFileSync(await (await descarga).path(), 'utf8'))
+  await pagina.getByText('Llave lista. La copia sale').waitFor()
+  const { p_key: subida } = escrituras.find((e) => e.tabla === 'studio_offsite_set_key').datos
+  assert.deepEqual(Object.keys(subida).sort(), ['e', 'kty', 'n'])
+  assert.equal(archivo.privada.n, subida.n)
+  assert.ok(archivo.privada.d)
+  assert.deepEqual(errores, [])
+  await cerrar()
+})

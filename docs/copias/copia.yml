@@ -1,0 +1,59 @@
+# Copia semanal de DANZ Studio (D093). Este archivo va en el repositorio PRIVADO, en .github/workflows/copia.yml.
+# No necesita claves: GitHub firma cada ejecución. Lo que guarda ya llega cifrado y se borra solo a los 14 días.
+name: Copia semanal
+
+on:
+  schedule:
+    - cron: '17 4 * * 0'
+  workflow_dispatch:
+
+permissions:
+  id-token: write
+
+concurrency: copia
+
+jobs:
+  copia:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - name: Pedir la copia
+        env:
+          FUNCION: https://ltybcnnwinmegbvdseag.supabase.co/functions/v1/copia
+        run: |
+          set -euo pipefail
+          mkdir copia
+          # Un pase nuevo por petición: caducan en pocos minutos. Nunca se escriben nombres en el registro.
+          pedir() {
+            local pase
+            pase=$(curl -sSf --retry 3 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=danz-studio-copia" | jq -r .value)
+            curl -sS --retry 3 -o "$2" -w '%{http_code}' -X POST -H "Authorization: Bearer $pase" -H 'Content-Type: application/json' -d "$1" "$FUNCION"
+          }
+          estado=$(pedir '{"accion":"datos"}' copia/0000.danz)
+          [ "$estado" = 200 ] || { echo "No se han podido pedir los datos ($estado)"; exit 1; }
+          estado=$(pedir '{"accion":"inventario"}' "$RUNNER_TEMP/inventario.json")
+          [ "$estado" = 200 ] || { echo "No se ha podido pedir el inventario ($estado)"; exit 1; }
+          n=0; faltan=0
+          while IFS= read -r peticion; do
+            n=$((n + 1)); archivo=$(printf 'copia/%04d.danz' "$n")
+            estado=$(pedir "$peticion" "$archivo")
+            if [ "$estado" = 404 ]; then rm "$archivo"; faltan=$((faltan + 1))
+            elif [ "$estado" != 200 ]; then echo "Ha fallado el adjunto $n ($estado)"; exit 1; fi
+          done < <(jq -c '.adjuntos[] | {accion: "adjunto", ruta: .}' "$RUNNER_TEMP/inventario.json")
+          echo "ARCHIVOS=$(ls copia | wc -l)" >> "$GITHUB_ENV"
+          echo "BYTES=$(cat copia/* | wc -c)" >> "$GITHUB_ENV"
+          echo "Adjuntos: $n. Ya no estaban: $faltan."
+      - name: Guardarla 14 días
+        uses: actions/upload-artifact@v4
+        with:
+          name: copia-danz-studio
+          path: copia
+          retention-days: 14
+          compression-level: 0
+          if-no-files-found: error
+      - name: Avisar a la app de que está hecha
+        run: |
+          set -euo pipefail
+          pase=$(curl -sSf --retry 3 -H "Authorization: bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=danz-studio-copia" | jq -r .value)
+          curl -sSf --retry 3 -X POST -H "Authorization: Bearer $pase" -H 'Content-Type: application/json' \
+            -d "{\"accion\":\"fin\",\"archivos\":$ARCHIVOS,\"bytes\":$BYTES}" https://ltybcnnwinmegbvdseag.supabase.co/functions/v1/copia

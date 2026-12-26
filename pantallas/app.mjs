@@ -76,12 +76,13 @@ export async function abrir({ movil = 'iPhone', pestana = '', falla, funciones =
       if (tabla === 'studio_current_member') return responde('m0')
       if (tabla === 'studio_current_role') return responde('admin')
       const datos = peticion.postDataJSON()
-      if (tabla !== 'studio_track') escrituras.push({ metodo: 'RPC', tabla, datos })
+      if (!['studio_track', 'studio_offsite_status', 'studio_backup_status'].includes(tabla)) escrituras.push({ metodo: 'RPC', tabla, datos })
       if (tabla === 'studio_accept_idea') {
         db.studio_board_items.find((i) => i.id === datos.p_item).board_column = 'aceptadas'
         const dueno = db.studio_members.find((m) => m.id === datos.p_owner)
         db.studio_shared_tasks.push({ id: 's9', title: datos.p_title, owner_member_id: datos.p_owner, due_on: datos.p_due, done_at: null, board_item_id: datos.p_item, source: 'idea', created_at: new Date().toISOString(), studio_members: dueno ?? null })
       }
+      if (tabla === 'studio_offsite_status') return responde([{ has_key: false, key_set_at: null, connected: false, last_at: null, last_files: null, last_bytes: null }])
       return responde(null)
     }
     if (destino.pathname.includes('/functions/') && funciones[tabla]) return responde(funciones[tabla])

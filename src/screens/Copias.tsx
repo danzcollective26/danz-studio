@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react'
 import { supabase } from '../supabase'
+import { fechaHora, tam } from '../domain/copias'
+import { CopiaFuera } from './CopiaFuera'
 
 type Copia = { created_at: string; tables: number; size_bytes: number }
-
-const fecha = (iso: string) => new Intl.DateTimeFormat('es-ES', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit', timeZone: 'Europe/Madrid' }).format(new Date(iso))
-const tam = (b: number) => (b > 1_000_000 ? `${(b / 1_000_000).toFixed(1)} MB` : `${Math.max(1, Math.round(b / 1000))} KB`)
 
 /** Copias de seguridad: estado de las nocturnas y descarga manual (solo admin). */
 export function Copias() {
@@ -38,11 +37,12 @@ export function Copias() {
       <h2>Copias de seguridad</h2>
       <p className="muted small">
         Cada noche se guarda una copia completa de todo (se conservan las 14 últimas).
-        {ultima?.created_at ? ` Última: ${fecha(ultima.created_at)} · ${tam(ultima.size_bytes)}.` : ' La primera se hará esta noche.'}
+        {ultima?.created_at ? ` Última: ${fechaHora(ultima.created_at)} · ${tam(ultima.size_bytes)}.` : ' La primera se hará esta noche.'}
       </p>
       <button type="button" className="button ghost" onClick={() => void descargar()}>Descargar copia</button>
       <p className="muted small">La copia que descargas no lleva los chats con los agentes ni las notas anónimas o «solo yo» de nadie. Las copias de cada noche sí los llevan, se borran a los 14 días y no se pueden abrir desde la app.</p>
       {estado && <p role="status" className="muted small">{estado}</p>}
+      <CopiaFuera />
     </div>
   )
 }
